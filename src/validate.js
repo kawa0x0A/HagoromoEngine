@@ -19,6 +19,7 @@ function validate(prog, cfg) {
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "レイヤーの名前がありません" });
         else if (c.args[1] && !cfg.images[c.args[1]] && !looksFile(c.args[1])) P.push({ file, line: c.line, level: "warn", msg: `画像「${c.args[1]}」が config.md の # 画像 にありません（仮の画像で表示します）` });
         break;
+      case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
       case "scene": if (!cfg.scenes[a0]) P.push({ file, line: c.line, level: "error", msg: `場面「${a0 || ""}」が config.md にありません` }); break;
@@ -38,6 +39,19 @@ function validate(prog, cfg) {
     if (!c.name) P.push({ file: "config", line: it.line, level: "error", msg: `場面「${name}」: 「${c.head}」という命令はありません` });
     else checkCmd(c, "config");
   });
+  // # 画面：動作の飛び先、画像、領域の大きさ
+  for (const [name, sc] of Object.entries(cfg.screens)) for (const it of sc.items) {
+    const a = it.action;
+    if (a && a.type === "jump" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 飛び先のラベル「${a.label}」がありません` });
+    if (a && a.type === "screen" && !cfg.screens[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 画面「${a.name}」がありません` });
+    if (it.kind === "area" && !(it.opts.w && it.opts.h) && !it.opts.image) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 領域には 幅= と 高さ= を書いてください` });
+    for (const nm of [it.kind === "bg" || it.kind === "image" ? it.text : null, it.opts.image, it.opts.hover]) {
+      if (!nm) continue;
+      const f = screenImageFile(cfg, nm);
+      if (!f) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${nm}」が # 画像 にありません（仮の画像で表示します）` });
+      else if (!resolveFile(f)) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${f}」が読み込まれていません` });
+    }
+  }
   // # UI の画像・フォント
   for (const k of UI_IMAGE_KEYS) {
     const it = cfg.ui[k];

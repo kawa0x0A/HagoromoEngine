@@ -395,6 +395,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 }
 .stage.sk-wait .msg .next { border: 0; width: var(--fs); height: var(--fs); background: var(--ui-wait) center / contain no-repeat; }
 .stage.sk-color .msg, .stage.sk-color .choices button { color: var(--ui-color); }
+.stage.sk-choice .scr-btn:not(.img) { background: none; border-radius: 0; border-style: solid; border-color: transparent; border-image-width: 1; border-image-repeat: stretch;
+  border-width: var(--ui-choice-bw); border-image-source: var(--ui-choice); border-image-slice: var(--ui-choice-sl) fill; }
 
 
 /* 遊びやすさの機能：枠の右上の小さなボタン、履歴、枠を隠す */
@@ -413,6 +415,23 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .bl-item p { margin: 0; white-space: pre-wrap; }
 .bl-item rt { font-size: .5em; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
+
+
+/* 画面定義：タイトル・マップなど */
+.stage > .screen { position: absolute; inset: 0; z-index: 5; }
+.stage.screen-open .msg, .stage.screen-open .qm { visibility: hidden; }
+.scr-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.scr-el { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; }
+.scr-el > img { display: block; max-width: none; pointer-events: none; }
+.scr-text { font-size: var(--fs); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); white-space: nowrap; }
+.scr-btn { font: inherit; font-size: calc(var(--fs) * .95); color: #fff; padding: calc(var(--fs) * .4) calc(var(--fs) * 1.3); border-radius: 99px;
+  border: 1px solid rgba(255,255,255,.45); background: rgba(20,26,44,.82); cursor: pointer; white-space: nowrap; transition: background .15s, transform .15s; }
+.scr-btn:hover, .scr-btn:focus-visible { background: rgba(60,90,170,.92); outline: none; transform: translate(-50%, -50%) scale(1.03); }
+.scr-btn.img, .scr-area { padding: 0; border: 0; background: none; border-radius: 0; cursor: pointer; }
+.scr-btn.img:hover, .scr-btn.img:focus-visible { background: none; }
+.scr-btn .on, .scr-area .on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .12s; pointer-events: none; }
+.scr-btn:hover .on, .scr-btn:focus-visible .on, .scr-area:hover .on, .scr-area:focus-visible .on { opacity: 1; }
+.scr-area:focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 2px; }
 
 </style>
 <script type="text/plain" id="hagoromo-stage-css-src">
@@ -517,6 +536,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 }
 .stage.sk-wait .msg .next { border: 0; width: var(--fs); height: var(--fs); background: var(--ui-wait) center / contain no-repeat; }
 .stage.sk-color .msg, .stage.sk-color .choices button { color: var(--ui-color); }
+.stage.sk-choice .scr-btn:not(.img) { background: none; border-radius: 0; border-style: solid; border-color: transparent; border-image-width: 1; border-image-repeat: stretch;
+  border-width: var(--ui-choice-bw); border-image-source: var(--ui-choice); border-image-slice: var(--ui-choice-sl) fill; }
 /*#end*/
 /*#if comfort*/
 /* 遊びやすさの機能：枠の右上の小さなボタン、履歴、枠を隠す */
@@ -535,6 +556,23 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .bl-item p { margin: 0; white-space: pre-wrap; }
 .bl-item rt { font-size: .5em; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
+/*#end*/
+/*#if screens*/
+/* 画面定義：タイトル・マップなど */
+.stage > .screen { position: absolute; inset: 0; z-index: 5; }
+.stage.screen-open .msg, .stage.screen-open .qm { visibility: hidden; }
+.scr-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.scr-el { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; }
+.scr-el > img { display: block; max-width: none; pointer-events: none; }
+.scr-text { font-size: var(--fs); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); white-space: nowrap; }
+.scr-btn { font: inherit; font-size: calc(var(--fs) * .95); color: #fff; padding: calc(var(--fs) * .4) calc(var(--fs) * 1.3); border-radius: 99px;
+  border: 1px solid rgba(255,255,255,.45); background: rgba(20,26,44,.82); cursor: pointer; white-space: nowrap; transition: background .15s, transform .15s; }
+.scr-btn:hover, .scr-btn:focus-visible { background: rgba(60,90,170,.92); outline: none; transform: translate(-50%, -50%) scale(1.03); }
+.scr-btn.img, .scr-area { padding: 0; border: 0; background: none; border-radius: 0; cursor: pointer; }
+.scr-btn.img:hover, .scr-btn.img:focus-visible { background: none; }
+.scr-btn .on, .scr-area .on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .12s; pointer-events: none; }
+.scr-btn:hover .on, .scr-btn:focus-visible .on, .scr-area:hover .on, .scr-area:focus-visible .on { opacity: 1; }
+.scr-area:focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 2px; }
 /*#end*/
 </script>
 
@@ -615,6 +653,18 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         <tr><td><code>@レイヤー消去 雲 時間=500</code></td><td>レイヤーを消す。<code>全部</code> ですべて。背景・画面・キャラは元の状態に戻ります</td></tr>
       </table></div>
       <p>英語では <code>@layer</code> / <code>@unlayer</code>、<code>x y scale rotate opacity blend z parent ease wait time</code>。</p>
+      <h3>画面定義（config.md の # 画面）</h3>
+      <p>タイトル画面やマップ（クリックで行き先を選ぶ画面）などを、部品を並べて作れます。<code>## 画面名</code> の下に <code>- 部品: 内容 オプション → 動作</code> を並べ、シナリオでは <code>@画面 名前</code> で出します。<code>## タイトル</code> を作ると、書き出したゲームの標準のタイトル画面の代わりになり、エディタの「最初から」もそこから始まります。</p>
+      <div class="tw"><table>
+        <tr><th>部品</th><th>例</th></tr>
+        <tr><td><code>背景</code></td><td><code>- 背景: 町の地図</code>（# 画像・# 背景 の登録名かファイル）</td></tr>
+        <tr><td><code>画像</code></td><td><code>- 画像: ロゴ 横=50 縦=30</code></td></tr>
+        <tr><td><code>文字</code></td><td><code>- 文字: どこへ行く？ 横=50 縦=10 大きさ=1.4 色=#fff</code>（<code>{変数}</code> も使えます）</td></tr>
+        <tr><td><code>ボタン</code></td><td><code>- ボタン: はじめる 横=50 縦=70 → 開始</code>、画像のボタンは <code>画像=ボタン 選択中=ボタン_光</code></td></tr>
+        <tr><td><code>領域</code></td><td><code>- 領域: 横=30 縦=45 幅=20 高さ=20 選択中=学校_光 → 学校</code>（見えないクリック範囲。クリッカブルマップ用）</td></tr>
+        <tr><td><code>BGM</code></td><td><code>- BGM: タイトル曲</code></td></tr>
+      </table></div>
+      <p>横・縦は画面に対する中心の位置（%）、幅・高さは画面に対する大きさ（%）。動作は、ラベル名（そこへ移動）、<code>戻る</code>（画面を閉じて次の行へ）、<code>画面 名前</code>（別の画面へ）、<code>開始</code>（最初から始める）、<code>タイトル</code>。末尾に <code>もし 条件</code> を付けると、条件を満たすときだけ出します（例：<code>→ おまけ もし 共通.クリア</code>）。画面での選択も不具合報告の記録と再現の対象です。</p>
       <h3>UIの見た目（config.md の # UI）</h3>
       <p>何も書かなければ、画像なしの標準の見た目と端末のフォントで表示します。書いたものだけが変わります。</p>
       <div class="tw"><table>
@@ -774,6 +824,7 @@ defCmd("end", ["終了"]);
 defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
+defCmd("screen", ["画面"]);
 defCmd("unlayer", ["レイヤー消去"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
@@ -791,7 +842,45 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens" };
+// # 画面 の部品
+const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm" };
+const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
+  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol" };
+// 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
+function parseScreenItem(kindRaw, rest, line) {
+  const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM）`, line };
+  const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
+  let body = rest, act = null;
+  const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
+  if (am) { body = am[1]; act = am[2].trim(); }
+  if (act) {
+    const cm = act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
+    if (cm) { act = (cm[1] || "").trim(); it.condSrc = cm[2]; }
+    const a = act.split(/\s+/);
+    if (/^(開始|start)$/i.test(a[0])) it.action = { type: "start" };
+    else if (/^(戻る|back|close)$/i.test(a[0])) it.action = { type: "back" };
+    else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
+    else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
+    else if (act) it.action = { type: "jump", label: act };
+  } else {
+    // 動作のない部品にも「もし」を付けられる
+    const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
+    if (cm) { body = cm[1]; it.condSrc = cm[2]; }
+  }
+  const words = [];
+  for (const t of body.trim().split(/[\s\u3000]+/).filter(Boolean)) {
+    const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+    if (m) { const k = SCREEN_KEY[m[1]] || KEY[m[1].toLowerCase()] || KEY[m[1]] || m[1]; it.opts[k] = m[2]; }
+    else words.push(t);
+  }
+  it.text = words.join(" ");
+  if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
+  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル）を書いてください";
+  return it;
+}
 // # UI の項目
 const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name", name: "name", "選択肢": "choice", choice: "choice",
   "選択肢（選択中）": "choiceOn", "選択肢(選択中)": "choiceOn", "choice-hover": "choiceOn", "クリック待ち": "wait", wait: "wait",
@@ -1064,7 +1153,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -1081,6 +1170,7 @@ function parseConfig(src) {
       cur = m[1].trim(); sub = null;
       if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line };
       if (sec === "scenes") cfg.scenes[cur] = [];
+      if (sec === "screens") cfg.screens[cur] = { items: [], line };
       return;
     }
     if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : m[1].trim(); return; }
@@ -1088,6 +1178,14 @@ function parseConfig(src) {
     const item = m[1].trim();
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
+      return;
+    }
+    if (sec === "screens") {
+      if (!cur) return;
+      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+      const it = km ? parseScreenItem(km[1].trim(), km[2], line) : { error: "「- 部品: 内容」の形で書いてください", line };
+      if (it.error) cfg.problems.push({ file: "config", line, level: "error", msg: `画面「${cur}」: ${it.error}` });
+      if (it.kind) { it.bi = cfg.screens[cur].items.length; cfg.screens[cur].items.push(it); }
       return;
     }
     const kv = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
@@ -1191,6 +1289,7 @@ function cmdAssets(c, cfg, out) {
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
     case "layer": if (c.args[1]) push(fileOf(cfg.images, c.args[1]), "img"); break;
+    case "screen": screenAssets(cfg, a0).forEach(x => out.push(x)); break;
     case "scene":
       for (const it of cfg.scenes[a0] || []) {
         const cc = parseCommand(it.text, it.line);
@@ -1210,9 +1309,22 @@ function nodeAssets(n, cfg) {
   return out;
 }
 function annotate(prog, cfg) { prog.assets = prog.nodes.map(n => nodeAssets(n, cfg)); return prog; }
-// UI の画像とフォント。ゲーム開始時に必ず使うので、先読みでは最優先にする
+// 画面定義で使う画像と音楽
+function screenImageFile(cfg, name) { return name ? (cfg.images[name] ?? cfg.bg[name] ?? (looksFile(name) ? name : null)) : null; }
+function screenAssets(cfg, name) {
+  const def = cfg.screens && cfg.screens[name], out = [];
+  if (!def) return out;
+  const push = (p, kind) => { p = normPath(p); if (p) out.push({ path: p, kind }); };
+  for (const it of def.items) {
+    if (it.kind === "bg" || it.kind === "image") push(screenImageFile(cfg, it.text), "img");
+    if (it.kind === "bgm") push(cfg.bgm[it.text] ?? (looksFile(it.text) ? it.text : null), "bgm");
+    push(screenImageFile(cfg, it.opts.image), "img"); push(screenImageFile(cfg, it.opts.hover), "img");
+  }
+  return out;
+}
+// UI の画像とフォント（とタイトル画面）。ゲーム開始時に必ず使うので、先読みでは最優先にする
 function uiAssets(cfg) {
-  const ui = cfg.ui || {}, out = [];
+  const ui = cfg.ui || {}, out = screenAssets(cfg, "タイトル");
   for (const k of UI_IMAGE_KEYS) { const p = ui[k] && normPath(ui[k].path); if (p) out.push({ path: p, kind: "img" }); }
   const f = ui.font && normPath(ui.font.path); if (f) out.push({ path: f, kind: "font" });
   return out;
@@ -1445,6 +1557,7 @@ class Player {
       flashL: q(".flashlayer"), msg: q(".msg"), nameEl: q(".name"), textEl: q(".text"), nextEl: q(".next"),
       choicesEl: q(".choices"), endEl: q(".endcard"), toastsEl: q(".toasts"), loadingEl: q(".loading") });
     el.addEventListener("click", () => this.advance());
+    el.addEventListener("pointerdown", () => { if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; } });
     el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.advance(); } });
     
     this.history = []; this.autoPlay = false; this.skipMode = false; this.forceSkip = false;
@@ -1579,6 +1692,7 @@ class Player {
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
     if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
+    if (this.state === "screen") return;
     
     if (this.suppressClick) { this.suppressClick = false; return; }
     if (!this.blEl.hidden) return this.closeBacklog();
@@ -1714,6 +1828,7 @@ class Player {
     this.stopBgm(0);
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.bgName = null;
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
+    this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -1793,6 +1908,17 @@ class Player {
         if (!opt.target) { i++; this.prefetchFrom(i); continue; }
         if (!(opt.target in labels)) return fail(`ラベル「${opt.target}」が見つかりません`);
         i = labels[opt.target]; this.prefetchFrom(i);
+      
+      } else if (n.name === "screen") {
+        const act = await this.runScreen(n.args[0], n.line); this.check(tok); guard = 0;
+        if (act.type === "jump") {
+          if (!(act.label in labels)) return fail(`ラベル「${act.label}」が見つかりません`);
+          this.emit("jump", { line: n.line, to: act.label });
+          i = labels[act.label]; this.prefetchFrom(i);
+        } else if (act.type === "start") return this.start(this.prog, this.cfg, 0);
+        else if (act.type === "title") return this.onTitle ? this.onTitle() : this.showTitle(this.prog, this.cfg);
+        else i++;
+      
       } else if (n.bad) {
         this.emit("error", { line: n.line, msg: `@${n.head}: ${n.bad}（この行は飛ばします）` }); i++;
       
@@ -1993,6 +2119,105 @@ class Player {
   
 
   
+  // ---- 画面定義：タイトル・マップなど、config.md の # 画面 で組んだ画面を出し、押された部品の動作を返す ----
+  async showScreen(name, line) {
+    const def = this.cfg.screens && this.cfg.screens[name];
+    if (!def) { this.emit("error", { line, msg: `画面「${name}」が config.md の # 画面 にありません` }); return { type: "back" }; }
+    const shown = def.items.filter(it => !it.cond || !!evalExpr(it.cond, this.vars));
+    const pickable = shown.filter(it => it.action);
+    // 不具合報告の再現：記録した選択をそのまま使う
+    if (this.rp && this.rp.choices.length) {
+      const want = this.rp.choices.shift(), it = want.screen === name ? pickable.find(x => x.bi === want.bi) : null;
+      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); return it.action; }
+      this.emit("replay", { phase: "mismatch", line, want: want.text || want.screen || "" });
+      this.endReplay("mismatch");
+    } else if (this.rp) this.endReplay("reached");
+    const gen = this.tok, box = document.createElement("div");
+    box.className = "screen";
+    const place = (el, it) => {
+      el.classList.add("scr-el");
+      el.style.left = num(it.opts.x, 50) + "%"; el.style.top = num(it.opts.y, 50) + "%";
+      if (it.opts.w) el.style.width = num(it.opts.w, 10) + "%";
+      if (it.opts.h) el.style.height = num(it.opts.h, 10) + "%";
+    };
+    const img = async (nm, cls) => {
+      const u = (await this.url(screenImageFile(this.cfg, nm))) || phLayer(nm);
+      const im = document.createElement("img"); im.alt = ""; im.src = u; if (cls) im.className = cls;
+      try { await im.decode(); } catch (e) {}
+      im.style.width = `calc(${im.naturalWidth || 320} * 100cqmin / 720)`;
+      return im;
+    };
+    let picked;
+    const done = new Promise(res => { picked = res; });
+    for (const it of shown) {
+      if (it.kind === "bgm") { this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+      let el;
+      if (it.kind === "bg") {
+        el = document.createElement("div"); el.className = "scr-bg";
+        el.style.backgroundImage = `url("${(await this.url(screenImageFile(this.cfg, it.text))) || phBg(it.text)}")`;
+      } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
+      else if (it.kind === "text") {
+        el = document.createElement("div"); el.className = "scr-text"; el.textContent = interp(it.text, this.vars);
+        if (it.opts.size) el.style.fontSize = `calc(var(--fs) * ${num(it.opts.size, 1)})`;
+        if (it.opts.color) el.style.color = it.opts.color;
+        place(el, it);
+      } else {
+        el = document.createElement("button"); el.type = "button";
+        el.className = it.kind === "area" ? "scr-area" : "scr-btn";
+        const label = interp(it.text, this.vars);
+        if (it.opts.image) { el.classList.add("img"); el.append(await img(it.opts.image)); el.setAttribute("aria-label", label || it.opts.image); }
+        else if (it.kind === "button") el.textContent = label;
+        else el.setAttribute("aria-label", label || "領域");
+        if (it.opts.hover) el.append(await img(it.opts.hover, "on"));
+        if (it.opts.size) el.style.fontSize = `calc(var(--fs) * .95 * ${num(it.opts.size, 1)})`;
+        place(el, it);
+        el.addEventListener("click", e => { e.stopPropagation(); picked(it); });
+      }
+      box.append(el);
+    }
+    if (gen !== this.tok) return { type: "back" };
+    this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
+    this.emit("screen", { line, name });
+    const first = box.querySelector("button"); if (first) first.focus({ preventScroll: true });
+    const it = await done;
+    box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
+    this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text });
+    this.emit("screen-pick", { line, name, text: it.text || it.opts.image || "領域" });
+    return it.action;
+  }
+  // 「画面 名前」で別の画面に切り替えながら、ラベル移動・戻る・開始・タイトルのどれかが選ばれるまで出し続ける
+  async runScreen(name, line) {
+    for (let k = 0; k < 100; k++) {
+      const act = await this.showScreen(name, line);
+      if (act.type !== "screen") return act;
+      name = act.name;
+    }
+    return { type: "back" };
+  }
+  // ## タイトル があればそれを出し、なければすぐ始める
+  async showTitle(prog, cfg) {
+    if (!(cfg.screens && cfg.screens["タイトル"])) return this.start(prog, cfg, 0);
+    const tok = ++this.tok;
+    this.prog = prog; this.cfg = cfg; this.reset();
+    if (!prog.assets) annotate(prog, cfg);
+    this.vars = Object.create(null);
+    
+    this.loadGlobals();
+    
+    this.loadPersist(); this.trace = { start: 0, choices: [] }; this.pos = null;
+    this.emit("start", { line: null, label: "（タイトル画面）" });
+    this.prefetchFrom(0);
+    try {
+      await this.applyUi(); this.check(tok);
+      const act = await this.runScreen("タイトル", null); this.check(tok);
+      if (act.type === "jump" && act.label in prog.labels) return this.start(prog, cfg, prog.labels[act.label]);
+      if (act.type === "title") return this.showTitle(prog, cfg);
+      return this.start(prog, cfg, 0);
+    } catch (e) { if (e !== CANCEL) { console.error(e); this.finish(`エラー: ${e.message}`); } }
+  }
+  
+
+  
   // ---- レイヤー：画像を自由に置いて、位置・拡大・回転・透明度・合成方法をアニメーションで変える ----
   // 名前が「背景」「画面」や登場中のキャラ名なら、その要素自体を動かす
   layerTarget(name) {
@@ -2143,7 +2368,7 @@ class Player {
     this.emit("choice", { line: n.line, options: shown.map(o => interp(o.text, this.vars)), hidden: n.options.length - shown.length });
     if (!shown.length) { this.emit("error", { line: n.line, msg: "表示できる選択肢がないので、次の行へ進みます" }); return null; }
     if (this.rp && this.rp.choices.length) {
-      const want = this.rp.choices.shift(), o = shown.find(x => x.oi === want.oi);
+      const want = this.rp.choices.shift(), o = want.screen ? null : shown.find(x => x.oi === want.oi);
       // 選択肢は番号で照合する。同じ言語の記録なら文言も一致するか確かめる
       if (o && (!this.rp.sameLang || o.text === want.text)) return o;
       this.emit("replay", { phase: "mismatch", line: n.line, want: want.text });
@@ -2232,6 +2457,7 @@ defCmd("end", ["終了"]);
 defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
+defCmd("screen", ["画面"]);
 defCmd("unlayer", ["レイヤー消去"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
@@ -2249,7 +2475,45 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens" };
+// # 画面 の部品
+const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm" };
+const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
+  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol" };
+// 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
+function parseScreenItem(kindRaw, rest, line) {
+  const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM）`, line };
+  const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
+  let body = rest, act = null;
+  const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
+  if (am) { body = am[1]; act = am[2].trim(); }
+  if (act) {
+    const cm = act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
+    if (cm) { act = (cm[1] || "").trim(); it.condSrc = cm[2]; }
+    const a = act.split(/\s+/);
+    if (/^(開始|start)$/i.test(a[0])) it.action = { type: "start" };
+    else if (/^(戻る|back|close)$/i.test(a[0])) it.action = { type: "back" };
+    else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
+    else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
+    else if (act) it.action = { type: "jump", label: act };
+  } else {
+    // 動作のない部品にも「もし」を付けられる
+    const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
+    if (cm) { body = cm[1]; it.condSrc = cm[2]; }
+  }
+  const words = [];
+  for (const t of body.trim().split(/[\s\u3000]+/).filter(Boolean)) {
+    const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+    if (m) { const k = SCREEN_KEY[m[1]] || KEY[m[1].toLowerCase()] || KEY[m[1]] || m[1]; it.opts[k] = m[2]; }
+    else words.push(t);
+  }
+  it.text = words.join(" ");
+  if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
+  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル）を書いてください";
+  return it;
+}
 // # UI の項目
 const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name", name: "name", "選択肢": "choice", choice: "choice",
   "選択肢（選択中）": "choiceOn", "選択肢(選択中)": "choiceOn", "choice-hover": "choiceOn", "クリック待ち": "wait", wait: "wait",
@@ -2527,7 +2791,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -2544,6 +2808,7 @@ function parseConfig(src) {
       cur = m[1].trim(); sub = null;
       if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line };
       if (sec === "scenes") cfg.scenes[cur] = [];
+      if (sec === "screens") cfg.screens[cur] = { items: [], line };
       return;
     }
     if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : m[1].trim(); return; }
@@ -2551,6 +2816,14 @@ function parseConfig(src) {
     const item = m[1].trim();
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
+      return;
+    }
+    if (sec === "screens") {
+      if (!cur) return;
+      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+      const it = km ? parseScreenItem(km[1].trim(), km[2], line) : { error: "「- 部品: 内容」の形で書いてください", line };
+      if (it.error) cfg.problems.push({ file: "config", line, level: "error", msg: `画面「${cur}」: ${it.error}` });
+      if (it.kind) { it.bi = cfg.screens[cur].items.length; cfg.screens[cur].items.push(it); }
       return;
     }
     const kv = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
@@ -2658,6 +2931,7 @@ function cmdAssets(c, cfg, out) {
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
     case "layer": if (c.args[1]) push(fileOf(cfg.images, c.args[1]), "img"); break;
+    case "screen": screenAssets(cfg, a0).forEach(x => out.push(x)); break;
     case "scene":
       for (const it of cfg.scenes[a0] || []) {
         const cc = parseCommand(it.text, it.line);
@@ -2677,9 +2951,22 @@ function nodeAssets(n, cfg) {
   return out;
 }
 function annotate(prog, cfg) { prog.assets = prog.nodes.map(n => nodeAssets(n, cfg)); return prog; }
-// UI の画像とフォント。ゲーム開始時に必ず使うので、先読みでは最優先にする
+// 画面定義で使う画像と音楽
+function screenImageFile(cfg, name) { return name ? (cfg.images[name] ?? cfg.bg[name] ?? (looksFile(name) ? name : null)) : null; }
+function screenAssets(cfg, name) {
+  const def = cfg.screens && cfg.screens[name], out = [];
+  if (!def) return out;
+  const push = (p, kind) => { p = normPath(p); if (p) out.push({ path: p, kind }); };
+  for (const it of def.items) {
+    if (it.kind === "bg" || it.kind === "image") push(screenImageFile(cfg, it.text), "img");
+    if (it.kind === "bgm") push(cfg.bgm[it.text] ?? (looksFile(it.text) ? it.text : null), "bgm");
+    push(screenImageFile(cfg, it.opts.image), "img"); push(screenImageFile(cfg, it.opts.hover), "img");
+  }
+  return out;
+}
+// UI の画像とフォント（とタイトル画面）。ゲーム開始時に必ず使うので、先読みでは最優先にする
 function uiAssets(cfg) {
-  const ui = cfg.ui || {}, out = [];
+  const ui = cfg.ui || {}, out = screenAssets(cfg, "タイトル");
   for (const k of UI_IMAGE_KEYS) { const p = ui[k] && normPath(ui[k].path); if (p) out.push({ path: p, kind: "img" }); }
   const f = ui.font && normPath(ui.font.path); if (f) out.push({ path: f, kind: "font" });
   return out;
@@ -2914,6 +3201,7 @@ class Player {
       flashL: q(".flashlayer"), msg: q(".msg"), nameEl: q(".name"), textEl: q(".text"), nextEl: q(".next"),
       choicesEl: q(".choices"), endEl: q(".endcard"), toastsEl: q(".toasts"), loadingEl: q(".loading") });
     el.addEventListener("click", () => this.advance());
+    el.addEventListener("pointerdown", () => { if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; } });
     el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.advance(); } });
     /*#if comfort*/
     this.history = []; this.autoPlay = false; this.skipMode = false; this.forceSkip = false;
@@ -3048,6 +3336,7 @@ class Player {
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
     if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
+    if (this.state === "screen") return;
     /*#if comfort*/
     if (this.suppressClick) { this.suppressClick = false; return; }
     if (!this.blEl.hidden) return this.closeBacklog();
@@ -3185,6 +3474,7 @@ class Player {
     this.stopBgm(0);
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.bgName = null;
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
+    this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -3264,6 +3554,17 @@ class Player {
         if (!opt.target) { i++; this.prefetchFrom(i); continue; }
         if (!(opt.target in labels)) return fail(`ラベル「${opt.target}」が見つかりません`);
         i = labels[opt.target]; this.prefetchFrom(i);
+      /*#if screens*/
+      } else if (n.name === "screen") {
+        const act = await this.runScreen(n.args[0], n.line); this.check(tok); guard = 0;
+        if (act.type === "jump") {
+          if (!(act.label in labels)) return fail(`ラベル「${act.label}」が見つかりません`);
+          this.emit("jump", { line: n.line, to: act.label });
+          i = labels[act.label]; this.prefetchFrom(i);
+        } else if (act.type === "start") return this.start(this.prog, this.cfg, 0);
+        else if (act.type === "title") return this.onTitle ? this.onTitle() : this.showTitle(this.prog, this.cfg);
+        else i++;
+      /*#end*/
       } else if (n.bad) {
         this.emit("error", { line: n.line, msg: `@${n.head}: ${n.bad}（この行は飛ばします）` }); i++;
       /*#if flags*/
@@ -3465,6 +3766,108 @@ class Player {
   async fade() {} async shake() {} async flash() {}
   /*#end*/
 
+  /*#if screens*/
+  // ---- 画面定義：タイトル・マップなど、config.md の # 画面 で組んだ画面を出し、押された部品の動作を返す ----
+  async showScreen(name, line) {
+    const def = this.cfg.screens && this.cfg.screens[name];
+    if (!def) { this.emit("error", { line, msg: `画面「${name}」が config.md の # 画面 にありません` }); return { type: "back" }; }
+    const shown = def.items.filter(it => !it.cond || !!evalExpr(it.cond, this.vars));
+    const pickable = shown.filter(it => it.action);
+    // 不具合報告の再現：記録した選択をそのまま使う
+    if (this.rp && this.rp.choices.length) {
+      const want = this.rp.choices.shift(), it = want.screen === name ? pickable.find(x => x.bi === want.bi) : null;
+      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); return it.action; }
+      this.emit("replay", { phase: "mismatch", line, want: want.text || want.screen || "" });
+      this.endReplay("mismatch");
+    } else if (this.rp) this.endReplay("reached");
+    const gen = this.tok, box = document.createElement("div");
+    box.className = "screen";
+    const place = (el, it) => {
+      el.classList.add("scr-el");
+      el.style.left = num(it.opts.x, 50) + "%"; el.style.top = num(it.opts.y, 50) + "%";
+      if (it.opts.w) el.style.width = num(it.opts.w, 10) + "%";
+      if (it.opts.h) el.style.height = num(it.opts.h, 10) + "%";
+    };
+    const img = async (nm, cls) => {
+      const u = (await this.url(screenImageFile(this.cfg, nm))) || phLayer(nm);
+      const im = document.createElement("img"); im.alt = ""; im.src = u; if (cls) im.className = cls;
+      try { await im.decode(); } catch (e) {}
+      im.style.width = `calc(${im.naturalWidth || 320} * 100cqmin / 720)`;
+      return im;
+    };
+    let picked;
+    const done = new Promise(res => { picked = res; });
+    for (const it of shown) {
+      if (it.kind === "bgm") { this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+      let el;
+      if (it.kind === "bg") {
+        el = document.createElement("div"); el.className = "scr-bg";
+        el.style.backgroundImage = `url("${(await this.url(screenImageFile(this.cfg, it.text))) || phBg(it.text)}")`;
+      } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
+      else if (it.kind === "text") {
+        el = document.createElement("div"); el.className = "scr-text"; el.textContent = interp(it.text, this.vars);
+        if (it.opts.size) el.style.fontSize = `calc(var(--fs) * ${num(it.opts.size, 1)})`;
+        if (it.opts.color) el.style.color = it.opts.color;
+        place(el, it);
+      } else {
+        el = document.createElement("button"); el.type = "button";
+        el.className = it.kind === "area" ? "scr-area" : "scr-btn";
+        const label = interp(it.text, this.vars);
+        if (it.opts.image) { el.classList.add("img"); el.append(await img(it.opts.image)); el.setAttribute("aria-label", label || it.opts.image); }
+        else if (it.kind === "button") el.textContent = label;
+        else el.setAttribute("aria-label", label || "領域");
+        if (it.opts.hover) el.append(await img(it.opts.hover, "on"));
+        if (it.opts.size) el.style.fontSize = `calc(var(--fs) * .95 * ${num(it.opts.size, 1)})`;
+        place(el, it);
+        el.addEventListener("click", e => { e.stopPropagation(); picked(it); });
+      }
+      box.append(el);
+    }
+    if (gen !== this.tok) return { type: "back" };
+    this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
+    this.emit("screen", { line, name });
+    const first = box.querySelector("button"); if (first) first.focus({ preventScroll: true });
+    const it = await done;
+    box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
+    this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text });
+    this.emit("screen-pick", { line, name, text: it.text || it.opts.image || "領域" });
+    return it.action;
+  }
+  // 「画面 名前」で別の画面に切り替えながら、ラベル移動・戻る・開始・タイトルのどれかが選ばれるまで出し続ける
+  async runScreen(name, line) {
+    for (let k = 0; k < 100; k++) {
+      const act = await this.showScreen(name, line);
+      if (act.type !== "screen") return act;
+      name = act.name;
+    }
+    return { type: "back" };
+  }
+  // ## タイトル があればそれを出し、なければすぐ始める
+  async showTitle(prog, cfg) {
+    if (!(cfg.screens && cfg.screens["タイトル"])) return this.start(prog, cfg, 0);
+    const tok = ++this.tok;
+    this.prog = prog; this.cfg = cfg; this.reset();
+    if (!prog.assets) annotate(prog, cfg);
+    this.vars = Object.create(null);
+    /*#if flags*/
+    this.loadGlobals();
+    /*#end*/
+    this.loadPersist(); this.trace = { start: 0, choices: [] }; this.pos = null;
+    this.emit("start", { line: null, label: "（タイトル画面）" });
+    this.prefetchFrom(0);
+    try {
+      await this.applyUi(); this.check(tok);
+      const act = await this.runScreen("タイトル", null); this.check(tok);
+      if (act.type === "jump" && act.label in prog.labels) return this.start(prog, cfg, prog.labels[act.label]);
+      if (act.type === "title") return this.showTitle(prog, cfg);
+      return this.start(prog, cfg, 0);
+    } catch (e) { if (e !== CANCEL) { console.error(e); this.finish(`エラー: ${e.message}`); } }
+  }
+  /*#else*/
+  async runScreen() { return { type: "back" }; }
+  showTitle(prog, cfg) { return this.start(prog, cfg, 0); }
+  /*#end*/
+
   /*#if layers*/
   // ---- レイヤー：画像を自由に置いて、位置・拡大・回転・透明度・合成方法をアニメーションで変える ----
   // 名前が「背景」「画面」や登場中のキャラ名なら、その要素自体を動かす
@@ -3620,7 +4023,7 @@ class Player {
     this.emit("choice", { line: n.line, options: shown.map(o => interp(o.text, this.vars)), hidden: n.options.length - shown.length });
     if (!shown.length) { this.emit("error", { line: n.line, msg: "表示できる選択肢がないので、次の行へ進みます" }); return null; }
     if (this.rp && this.rp.choices.length) {
-      const want = this.rp.choices.shift(), o = shown.find(x => x.oi === want.oi);
+      const want = this.rp.choices.shift(), o = want.screen ? null : shown.find(x => x.oi === want.oi);
       // 選択肢は番号で照合する。同じ言語の記録なら文言も一致するか確かめる
       if (o && (!this.rp.sameLang || o.text === want.text)) return o;
       this.emit("replay", { phase: "mismatch", line: n.line, want: want.text });
@@ -3776,13 +4179,22 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
   /*#end*/
 
   var menuBtn = document.getElementById("gmenuBtn"), menu = document.getElementById("gmenu");
-  function toTitle() { player.stop(); menu.hidden = true; menuBtn.hidden = true; title.hidden = false; startBtn.focus(); }
+  var toTitle = function () { player.stop(); menu.hidden = true; menuBtn.hidden = true; title.hidden = false; startBtn.focus(); };
   startBtn.addEventListener("click", function () {
     title.hidden = true; menuBtn.hidden = false;
     player.start(prog, cfg, 0);
     stage.focus();
   });
   player.onRestart = toTitle;
+  /*#if screens*/
+  // config.md に ## タイトル の画面があれば、標準のタイトル画面の代わりに使う
+  if (cfg.screens && cfg.screens["タイトル"]) {
+    toTitle = function () { menu.hidden = true; menuBtn.hidden = false; title.hidden = true; player.showTitle(prog, cfg); stage.focus(); };
+    player.onRestart = toTitle; player.onTitle = toTitle;
+    title.hidden = true; menuBtn.hidden = false;
+    player.showTitle(prog, cfg);
+  }
+  /*#end*/
 
   document.getElementById("gmTitle").addEventListener("click", function (e) { e.stopPropagation(); toTitle(); });
   document.getElementById("gmClose").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; stage.focus(); });
@@ -3869,6 +4281,7 @@ function validate(prog, cfg) {
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "レイヤーの名前がありません" });
         else if (c.args[1] && !cfg.images[c.args[1]] && !looksFile(c.args[1])) P.push({ file, line: c.line, level: "warn", msg: `画像「${c.args[1]}」が config.md の # 画像 にありません（仮の画像で表示します）` });
         break;
+      case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
       case "scene": if (!cfg.scenes[a0]) P.push({ file, line: c.line, level: "error", msg: `場面「${a0 || ""}」が config.md にありません` }); break;
@@ -3888,6 +4301,19 @@ function validate(prog, cfg) {
     if (!c.name) P.push({ file: "config", line: it.line, level: "error", msg: `場面「${name}」: 「${c.head}」という命令はありません` });
     else checkCmd(c, "config");
   });
+  // # 画面：動作の飛び先、画像、領域の大きさ
+  for (const [name, sc] of Object.entries(cfg.screens)) for (const it of sc.items) {
+    const a = it.action;
+    if (a && a.type === "jump" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 飛び先のラベル「${a.label}」がありません` });
+    if (a && a.type === "screen" && !cfg.screens[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 画面「${a.name}」がありません` });
+    if (it.kind === "area" && !(it.opts.w && it.opts.h) && !it.opts.image) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 領域には 幅= と 高さ= を書いてください` });
+    for (const nm of [it.kind === "bg" || it.kind === "image" ? it.text : null, it.opts.image, it.opts.hover]) {
+      if (!nm) continue;
+      const f = screenImageFile(cfg, nm);
+      if (!f) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${nm}」が # 画像 にありません（仮の画像で表示します）` });
+      else if (!resolveFile(f)) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${f}」が読み込まれていません` });
+    }
+  }
   // # UI の画像・フォント
   for (const k of UI_IMAGE_KEYS) {
     const it = cfg.ui[k];
@@ -4169,7 +4595,8 @@ function indexForLine(line) {
 }
 function play(line, instantFirst) {
   compile(); lastStartLine = line;
-  player.start(prog, cfg, line <= 1 ? 0 : indexForLine(line), { instantFirst });
+  if (line <= 1 && cfg.screens && cfg.screens["タイトル"]) player.showTitle(prog, cfg); // タイトル画面があればそこから
+  else player.start(prog, cfg, line <= 1 ? 0 : indexForLine(line), { instantFirst });
 }
 function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(edS.caretLine(), true); }
 
@@ -4208,6 +4635,7 @@ function analyzeUsage() {
   const declared = new Set();
   const add = p => { p = normPath(p); if (p) declared.add(p); };
   Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add);
+  Object.keys(cfg.screens).forEach(n => screenAssets(cfg, n).forEach(a => add(a.path)));
   uiAssets(cfg).forEach(a => add(a.path));
   Object.values(cfg.chars).forEach(c => Object.values(c.faces).forEach(add));
   const unusedDeclared = [...declared].filter(p => !used.has(p));
@@ -4380,6 +4808,7 @@ const FEATURES = {
   font: "フォント",
   comfort: "遊びやすさ（履歴・オート・既読スキップ・隠す）",
   layers: "レイヤー演出",
+  screens: "画面定義（タイトル・マップなど）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -4391,6 +4820,10 @@ function detectFeatures(prog, cfg, u) {
     if (["set", "if", "elseif", "else", "endif"].includes(c.name)) mark("flags", `@${c.head}（${where}）`);
     if (["bgm", "stopbgm", "se"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
+    if (c.name === "screen") {
+      mark("screens", `@${c.head}（${where}）`);
+      for (const a of screenAssets(cfg, c.args[0])) if (!resolveFile(a.path) && a.kind === "img") mark("placeholders", `画面「${c.args[0]}」の画像「${a.path}」がない`);
+    }
     if (c.name === "layer" || c.name === "unlayer") {
       mark("layers", `@${c.head}（${where}）`);
       const im = c.args[1];
@@ -4419,6 +4852,7 @@ function detectFeatures(prog, cfg, u) {
       if (ch && !resolveFile(ch.faces[n.face || ch.def || ch.order[0]])) mark("placeholders", `「${n.speaker}」の立ち絵の画像がない（${where}）`);
     }
   }
+  if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
   const ui = cfg.ui || {};
   const skinKey = UI_IMAGE_KEYS.find(k => ui[k] && resolveFile(ui[k].path));
   if (skinKey) mark("skin", `# UI の画像（config.md:${ui[skinKey].line}）`);
@@ -4460,6 +4894,7 @@ function collectChars(prog, cfg) {
     else if (n.type === "cmd") lits(n.expr);
   }
   add(cfg.settings.title); Object.keys(cfg.chars).forEach(add);
+  Object.values(cfg.screens || {}).forEach(sc => sc.items.forEach(it => { if (it.kind === "text" || it.kind === "button") add(it.text); }));
   UI_TEXT_KEYS.forEach(k => add(tr(cfg, k)));
   set.delete("\n");
   return [...set].join("");
@@ -4637,7 +5072,7 @@ $("#liveBuild").addEventListener("change", e => { if (e.target.checked) openLive
 
 
 // ---------- デバッグパネル（エンジンの「観察される口」につなぐだけ） ----------
-const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり" };
+const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり", screen: "画面" };
 const POS_JA = { left: "左", center: "中央", right: "右" };
 let dockTab = "problems";
 // デバッグパネルが観察する相手。エディタのプレビューか、読み込んだリリース版
@@ -4750,6 +5185,8 @@ function describe(ev) {
     case "jump": return { ty: "移動", msg: "→ " + ev.to };
     case "end": return { ty: "終了", msg: "おわり" };
     case "error": return { ty: "エラー", msg: ev.msg, cls: "error" };
+    case "screen": return { ty: "画面", msg: `「${ev.name}」を表示` };
+    case "screen-pick": return { ty: "画面", msg: `「${ev.name}」で「${ev.text}」を選択` };
     case "var": return { ty: "変数", msg: `${ev.name}: ${ev.from === undefined ? "なし" : fmtVal(ev.from)} → ${fmtVal(ev.to)}${ev.by ? `（${ev.by}から変更）` : ""}` };
     case "cond": return { ty: "条件", msg: `${ev.text} → ${ev.result ? "成立" : "不成立"}` };
     case "replay":

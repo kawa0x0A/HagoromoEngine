@@ -35,13 +35,22 @@
   /*#end*/
 
   var menuBtn = document.getElementById("gmenuBtn"), menu = document.getElementById("gmenu");
-  function toTitle() { player.stop(); menu.hidden = true; menuBtn.hidden = true; title.hidden = false; startBtn.focus(); }
+  var toTitle = function () { player.stop(); menu.hidden = true; menuBtn.hidden = true; title.hidden = false; startBtn.focus(); };
   startBtn.addEventListener("click", function () {
     title.hidden = true; menuBtn.hidden = false;
     player.start(prog, cfg, 0);
     stage.focus();
   });
   player.onRestart = toTitle;
+  /*#if screens*/
+  // config.md に ## タイトル の画面があれば、標準のタイトル画面の代わりに使う
+  if (cfg.screens && cfg.screens["タイトル"]) {
+    toTitle = function () { menu.hidden = true; menuBtn.hidden = false; title.hidden = true; player.showTitle(prog, cfg); stage.focus(); };
+    player.onRestart = toTitle; player.onTitle = toTitle;
+    title.hidden = true; menuBtn.hidden = false;
+    player.showTitle(prog, cfg);
+  }
+  /*#end*/
 
   document.getElementById("gmTitle").addEventListener("click", function (e) { e.stopPropagation(); toTitle(); });
   document.getElementById("gmClose").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; stage.focus(); });

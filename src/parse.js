@@ -19,6 +19,7 @@ defCmd("end", ["終了"]);
 defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
+defCmd("screen", ["画面"]);
 defCmd("unlayer", ["レイヤー消去"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
@@ -36,7 +37,45 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens" };
+// # 画面 の部品
+const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm" };
+const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
+  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol" };
+// 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
+function parseScreenItem(kindRaw, rest, line) {
+  const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM）`, line };
+  const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
+  let body = rest, act = null;
+  const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
+  if (am) { body = am[1]; act = am[2].trim(); }
+  if (act) {
+    const cm = act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
+    if (cm) { act = (cm[1] || "").trim(); it.condSrc = cm[2]; }
+    const a = act.split(/\s+/);
+    if (/^(開始|start)$/i.test(a[0])) it.action = { type: "start" };
+    else if (/^(戻る|back|close)$/i.test(a[0])) it.action = { type: "back" };
+    else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
+    else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
+    else if (act) it.action = { type: "jump", label: act };
+  } else {
+    // 動作のない部品にも「もし」を付けられる
+    const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
+    if (cm) { body = cm[1]; it.condSrc = cm[2]; }
+  }
+  const words = [];
+  for (const t of body.trim().split(/[\s\u3000]+/).filter(Boolean)) {
+    const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+    if (m) { const k = SCREEN_KEY[m[1]] || KEY[m[1].toLowerCase()] || KEY[m[1]] || m[1]; it.opts[k] = m[2]; }
+    else words.push(t);
+  }
+  it.text = words.join(" ");
+  if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
+  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル）を書いてください";
+  return it;
+}
 // # UI の項目
 const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name", name: "name", "選択肢": "choice", choice: "choice",
   "選択肢（選択中）": "choiceOn", "選択肢(選択中)": "choiceOn", "choice-hover": "choiceOn", "クリック待ち": "wait", wait: "wait",
@@ -314,7 +353,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -331,6 +370,7 @@ function parseConfig(src) {
       cur = m[1].trim(); sub = null;
       if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line };
       if (sec === "scenes") cfg.scenes[cur] = [];
+      if (sec === "screens") cfg.screens[cur] = { items: [], line };
       return;
     }
     if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : m[1].trim(); return; }
@@ -338,6 +378,14 @@ function parseConfig(src) {
     const item = m[1].trim();
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
+      return;
+    }
+    if (sec === "screens") {
+      if (!cur) return;
+      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+      const it = km ? parseScreenItem(km[1].trim(), km[2], line) : { error: "「- 部品: 内容」の形で書いてください", line };
+      if (it.error) cfg.problems.push({ file: "config", line, level: "error", msg: `画面「${cur}」: ${it.error}` });
+      if (it.kind) { it.bi = cfg.screens[cur].items.length; cfg.screens[cur].items.push(it); }
       return;
     }
     const kv = item.match(/^(.+?)\s*[:：]\s*(.*)$/);

@@ -75,6 +75,18 @@
         <tr><td><code>@レイヤー消去 雲 時間=500</code></td><td>レイヤーを消す。<code>全部</code> ですべて。背景・画面・キャラは元の状態に戻ります</td></tr>
       </table></div>
       <p>英語では <code>@layer</code> / <code>@unlayer</code>、<code>x y scale rotate opacity blend z parent ease wait time</code>。</p>
+      <h3>画面定義（config.md の # 画面）</h3>
+      <p>タイトル画面やマップ（クリックで行き先を選ぶ画面）などを、部品を並べて作れます。<code>## 画面名</code> の下に <code>- 部品: 内容 オプション → 動作</code> を並べ、シナリオでは <code>@画面 名前</code> で出します。<code>## タイトル</code> を作ると、書き出したゲームの標準のタイトル画面の代わりになり、エディタの「最初から」もそこから始まります。</p>
+      <div class="tw"><table>
+        <tr><th>部品</th><th>例</th></tr>
+        <tr><td><code>背景</code></td><td><code>- 背景: 町の地図</code>（# 画像・# 背景 の登録名かファイル）</td></tr>
+        <tr><td><code>画像</code></td><td><code>- 画像: ロゴ 横=50 縦=30</code></td></tr>
+        <tr><td><code>文字</code></td><td><code>- 文字: どこへ行く？ 横=50 縦=10 大きさ=1.4 色=#fff</code>（<code>{変数}</code> も使えます）</td></tr>
+        <tr><td><code>ボタン</code></td><td><code>- ボタン: はじめる 横=50 縦=70 → 開始</code>、画像のボタンは <code>画像=ボタン 選択中=ボタン_光</code></td></tr>
+        <tr><td><code>領域</code></td><td><code>- 領域: 横=30 縦=45 幅=20 高さ=20 選択中=学校_光 → 学校</code>（見えないクリック範囲。クリッカブルマップ用）</td></tr>
+        <tr><td><code>BGM</code></td><td><code>- BGM: タイトル曲</code></td></tr>
+      </table></div>
+      <p>横・縦は画面に対する中心の位置（%）、幅・高さは画面に対する大きさ（%）。動作は、ラベル名（そこへ移動）、<code>戻る</code>（画面を閉じて次の行へ）、<code>画面 名前</code>（別の画面へ）、<code>開始</code>（最初から始める）、<code>タイトル</code>。末尾に <code>もし 条件</code> を付けると、条件を満たすときだけ出します（例：<code>→ おまけ もし 共通.クリア</code>）。画面での選択も不具合報告の記録と再現の対象です。</p>
       <h3>UIの見た目（config.md の # UI）</h3>
       <p>何も書かなければ、画像なしの標準の見た目と端末のフォントで表示します。書いたものだけが変わります。</p>
       <div class="tw"><table>

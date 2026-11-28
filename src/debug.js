@@ -1,6 +1,6 @@
 
 // ---------- デバッグパネル（エンジンの「観察される口」につなぐだけ） ----------
-const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり" };
+const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり", screen: "画面" };
 const POS_JA = { left: "左", center: "中央", right: "右" };
 let dockTab = "problems";
 // デバッグパネルが観察する相手。エディタのプレビューか、読み込んだリリース版
@@ -113,6 +113,8 @@ function describe(ev) {
     case "jump": return { ty: "移動", msg: "→ " + ev.to };
     case "end": return { ty: "終了", msg: "おわり" };
     case "error": return { ty: "エラー", msg: ev.msg, cls: "error" };
+    case "screen": return { ty: "画面", msg: `「${ev.name}」を表示` };
+    case "screen-pick": return { ty: "画面", msg: `「${ev.name}」で「${ev.text}」を選択` };
     case "var": return { ty: "変数", msg: `${ev.name}: ${ev.from === undefined ? "なし" : fmtVal(ev.from)} → ${fmtVal(ev.to)}${ev.by ? `（${ev.by}から変更）` : ""}` };
     case "cond": return { ty: "条件", msg: `${ev.text} → ${ev.result ? "成立" : "不成立"}` };
     case "replay":

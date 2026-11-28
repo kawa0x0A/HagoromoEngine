@@ -100,6 +100,8 @@
 }
 .stage.sk-wait .msg .next { border: 0; width: var(--fs); height: var(--fs); background: var(--ui-wait) center / contain no-repeat; }
 .stage.sk-color .msg, .stage.sk-color .choices button { color: var(--ui-color); }
+.stage.sk-choice .scr-btn:not(.img) { background: none; border-radius: 0; border-style: solid; border-color: transparent; border-image-width: 1; border-image-repeat: stretch;
+  border-width: var(--ui-choice-bw); border-image-source: var(--ui-choice); border-image-slice: var(--ui-choice-sl) fill; }
 /*#end*/
 /*#if comfort*/
 /* 遊びやすさの機能：枠の右上の小さなボタン、履歴、枠を隠す */
@@ -118,4 +120,21 @@
 .bl-item p { margin: 0; white-space: pre-wrap; }
 .bl-item rt { font-size: .5em; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
+/*#end*/
+/*#if screens*/
+/* 画面定義：タイトル・マップなど */
+.stage > .screen { position: absolute; inset: 0; z-index: 5; }
+.stage.screen-open .msg, .stage.screen-open .qm { visibility: hidden; }
+.scr-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.scr-el { position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; }
+.scr-el > img { display: block; max-width: none; pointer-events: none; }
+.scr-text { font-size: var(--fs); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); white-space: nowrap; }
+.scr-btn { font: inherit; font-size: calc(var(--fs) * .95); color: #fff; padding: calc(var(--fs) * .4) calc(var(--fs) * 1.3); border-radius: 99px;
+  border: 1px solid rgba(255,255,255,.45); background: rgba(20,26,44,.82); cursor: pointer; white-space: nowrap; transition: background .15s, transform .15s; }
+.scr-btn:hover, .scr-btn:focus-visible { background: rgba(60,90,170,.92); outline: none; transform: translate(-50%, -50%) scale(1.03); }
+.scr-btn.img, .scr-area { padding: 0; border: 0; background: none; border-radius: 0; cursor: pointer; }
+.scr-btn.img:hover, .scr-btn.img:focus-visible { background: none; }
+.scr-btn .on, .scr-area .on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .12s; pointer-events: none; }
+.scr-btn:hover .on, .scr-btn:focus-visible .on, .scr-area:hover .on, .scr-area:focus-visible .on { opacity: 1; }
+.scr-area:focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 2px; }
 /*#end*/

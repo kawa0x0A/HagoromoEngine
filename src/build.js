@@ -13,6 +13,7 @@ const FEATURES = {
   font: "フォント",
   comfort: "遊びやすさ（履歴・オート・既読スキップ・隠す）",
   layers: "レイヤー演出",
+  screens: "画面定義（タイトル・マップなど）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -24,6 +25,10 @@ function detectFeatures(prog, cfg, u) {
     if (["set", "if", "elseif", "else", "endif"].includes(c.name)) mark("flags", `@${c.head}（${where}）`);
     if (["bgm", "stopbgm", "se"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
+    if (c.name === "screen") {
+      mark("screens", `@${c.head}（${where}）`);
+      for (const a of screenAssets(cfg, c.args[0])) if (!resolveFile(a.path) && a.kind === "img") mark("placeholders", `画面「${c.args[0]}」の画像「${a.path}」がない`);
+    }
     if (c.name === "layer" || c.name === "unlayer") {
       mark("layers", `@${c.head}（${where}）`);
       const im = c.args[1];
@@ -52,6 +57,7 @@ function detectFeatures(prog, cfg, u) {
       if (ch && !resolveFile(ch.faces[n.face || ch.def || ch.order[0]])) mark("placeholders", `「${n.speaker}」の立ち絵の画像がない（${where}）`);
     }
   }
+  if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
   const ui = cfg.ui || {};
   const skinKey = UI_IMAGE_KEYS.find(k => ui[k] && resolveFile(ui[k].path));
   if (skinKey) mark("skin", `# UI の画像（config.md:${ui[skinKey].line}）`);
@@ -93,6 +99,7 @@ function collectChars(prog, cfg) {
     else if (n.type === "cmd") lits(n.expr);
   }
   add(cfg.settings.title); Object.keys(cfg.chars).forEach(add);
+  Object.values(cfg.screens || {}).forEach(sc => sc.items.forEach(it => { if (it.kind === "text" || it.kind === "button") add(it.text); }));
   UI_TEXT_KEYS.forEach(k => add(tr(cfg, k)));
   set.delete("\n");
   return [...set].join("");
