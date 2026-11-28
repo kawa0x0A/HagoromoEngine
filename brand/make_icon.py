@@ -7,7 +7,7 @@ def bez(p, t):
     a, b, c, d = p; mt = 1 - t
     return tuple(mt**3*a[i] + 3*mt*mt*t*b[i] + 3*mt*t*t*c[i] + t**3*d[i] for i in range(2))
 
-def ribbon(segs, width, cuts=(), steps=90):
+def ribbon(segs, width, cuts=(), steps=36):
     """中心線（3次ベジェの列）と幅の関数 width(u)（u は長さの割合 0〜1）から、布の輪郭を作る。
     cuts（長さの割合）で区切った部分ごとの輪郭（表地・裏地を交互に塗るため）と、ひだの線も返す"""
     pts = []
