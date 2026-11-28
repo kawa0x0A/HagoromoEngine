@@ -1,0 +1,51 @@
+
+[hidden] { display: none !important; }
+:root {
+  --font-ui: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Yu Gothic", "Noto Sans JP", Meiryo, sans-serif;
+  --font-brand: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  color-scheme: dark;
+}
+html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webkit-text-size-adjust: 100%; }
+#game {
+  position: fixed; inset: 0; container-type: size; display: grid; place-items: center; box-sizing: border-box;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+.title {
+  position: fixed; inset: 0; z-index: 20; display: grid; place-content: center; justify-items: center; gap: 18px;
+  padding: 24px; text-align: center; color: #f4f1ea; font-family: var(--font-game, var(--font-ui));
+  background: radial-gradient(120% 90% at 50% 30%, #2a3150 0%, #0d0f18 70%);
+}
+.title h1 { margin: 0 0 12px; font-family: var(--font-game, var(--font-brand)); font-size: clamp(28px, 6vmin, 56px); letter-spacing: .12em; font-weight: 700; }
+.title button {
+  font: inherit; font-size: 17px; color: #fff; min-width: 240px; padding: 12px 28px; border-radius: 99px;
+  border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.06); cursor: pointer;
+}
+.title button.main { background: #f4f1ea; color: #141826; border-color: #f4f1ea; font-weight: 700; }
+.title button:disabled { opacity: .6; cursor: default; }
+.title button:focus-visible { outline: 2px solid #9db4ff; outline-offset: 3px; }
+.title .note { margin: 0; font-size: 13px; color: #aab3c7; min-height: 1.5em; font-variant-numeric: tabular-nums; }
+.stage, .stage img { -webkit-touch-callout: none; -webkit-user-drag: none; }
+.gmenu-btn {
+  position: fixed; z-index: 15; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
+  width: 40px; height: 40px; border-radius: 50%; border: 1px solid rgba(255,255,255,.3); background: rgba(0,0,0,.45); color: #f4f1ea;
+  font-size: 20px; line-height: 1; cursor: pointer;
+}
+.gmenu {
+  position: fixed; z-index: 16; top: calc(56px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px));
+  display: grid; gap: 2px; padding: 6px; border-radius: 10px; background: rgba(16,19,30,.95); border: 1px solid rgba(255,255,255,.18);
+  font-family: var(--font-ui);
+}
+.gmenu button { font: inherit; font-size: 14px; color: #f4f1ea; background: none; border: 0; text-align: left; padding: 10px 14px; border-radius: 6px; cursor: pointer; }
+.gmenu button:hover, .gmenu button:focus-visible { background: rgba(255,255,255,.1); outline: none; }
+/*#if report*/
+.title .link { min-width: 0; border: 0; background: none; padding: 4px 8px; font-size: 13px; color: #aab3c7; text-decoration: underline; text-underline-offset: 3px; position: fixed; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); }
+.sheet { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px; background: rgba(0,0,0,.6); font-family: var(--font-ui); }
+.sheet-box { width: min(560px, 100%); display: grid; gap: 10px; padding: 18px; border-radius: 12px; background: #161a27; color: #f4f1ea; border: 1px solid rgba(255,255,255,.15); box-sizing: border-box; }
+.sheet-box h2 { margin: 0; font-size: 17px; }
+.sheet-box p { margin: 0; font-size: 13px; color: #aab3c7; line-height: 1.6; }
+.sheet-box textarea { width: 100%; box-sizing: border-box; height: 140px; resize: vertical; font: 12px/1.5 ui-monospace, monospace; color: #dfe4ef; background: #0d1018; border: 1px solid rgba(255,255,255,.15); border-radius: 6px; padding: 8px; }
+.sheet-row { display: flex; gap: 8px; justify-content: flex-end; }
+.sheet-row button { font: inherit; font-size: 14px; padding: 8px 18px; border-radius: 99px; border: 1px solid rgba(255,255,255,.4); background: none; color: #fff; cursor: pointer; }
+.sheet-row button:first-child { background: #f4f1ea; color: #141826; border-color: #f4f1ea; font-weight: 700; }
+.sheet-row button:disabled { opacity: .5; }
+/*#end*/

@@ -1,0 +1,227 @@
+
+// ---------- デバッグパネル（エンジンの「観察される口」につなぐだけ） ----------
+const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり" };
+const POS_JA = { left: "左", center: "中央", right: "右" };
+let dockTab = "problems";
+// デバッグパネルが観察する相手。エディタのプレビューか、読み込んだリリース版
+const editorTarget = {
+  name: "プレビュー",
+  get player() { return player; },
+  get prog() { return prog; },
+  jump(l) { compile(); player.start(prog, cfg, prog.labels[l]); lastStartLine = prog.labelLines[l] || 1; },
+  clearCache() { editorRes.clear(); play(lastStartLine, false); },
+  replay(rec) { compile(); player.replay(rec, prog, cfg); },
+  meta() { return { title: cfg.settings.title || "", source: "editor" }; },
+};
+let dbgTarget = editorTarget, dbgUnsub = null;
+function setDebugTarget(t) {
+  if (dbgUnsub) dbgUnsub();
+  dbgTarget = t;
+  const k = +($("#dbgSpeed [aria-pressed=true]") || { dataset: { k: 1 } }).dataset.k;
+  t.player.setTimeScale(k); t.player.setAuto($("#dbgAuto").checked);
+  dbgUnsub = t.player.on(() => {
+    if (dbgRaf) return;
+    dbgRaf = requestAnimationFrame(() => { dbgRaf = 0; renderDebug(); renderLog(false); });
+  });
+  fillLabels(); renderDebug(); renderLog(true);
+}
+function showDock(t) {
+  dockTab = t;
+  for (const k of ["problems", "debug"]) $("#dtab-" + k).setAttribute("aria-selected", String(k === t));
+  $("#problems").hidden = t !== "problems";
+  $("#debug").hidden = t !== "debug";
+  $("#dock").classList.toggle("wide", t === "debug");
+  store.set("hagoromo.dock", t);
+  if (t === "debug") { renderDebug(); renderLog(true); }
+}
+$("#dtab-problems").addEventListener("click", () => showDock("problems"));
+$("#dtab-debug").addEventListener("click", () => showDock("debug"));
+
+function fillLabels() {
+  const sel = $("#dbgLabel"), cur = sel.value, pg = dbgTarget.prog;
+  if (!pg) return;
+  const names = Object.keys(pg.labels).sort((a, b) => pg.labels[a] - pg.labels[b]);
+  sel.innerHTML = names.length ? names.map(n => `<option>${esc(n)}</option>`).join("") : `<option value="">（ラベルなし）</option>`;
+  if (names.includes(cur)) sel.value = cur;
+}
+const lineLink = line => line ? `<button type="button" class="ln2" data-line="${line}">scenario.md:${line}</button>` : "";
+function bindLineLinks(root) {
+  root.querySelectorAll("[data-line]").forEach(b => b.addEventListener("click", () => {
+    showTab("scenario"); edS.goLine(+b.dataset.line);
+    if (rel && !rel.sameText) notify("エディタの内容は書き出し時と違うため、行がずれている可能性があります。");
+  }));
+}
+
+function renderDebug() {
+  if (dockTab !== "debug") return;
+  const s = dbgTarget.player.snapshot();
+  const charas = s.charas.length ? s.charas.map(c => `${esc(c.name)}（${esc(c.face || "—")}・${POS_JA[c.pos] || c.pos}）`).join("、") : "なし";
+  $("#dbgState").innerHTML = `
+    <dt>状態</dt><dd><span class="st ${s.state}">${STATE_JA[s.state] || s.state}</span>${s.replaying ? ' <span class="st loading">記録から再現中</span>' : ""}</dd>
+    <dt>位置</dt><dd>${s.label ? `# ${esc(s.label)}　` : ""}${lineLink(s.line) || "—"}</dd>
+    <dt>背景</dt><dd>${s.bg ? esc(s.bg) : "なし"}</dd>
+    <dt>立ち絵</dt><dd>${charas}</dd>
+    <dt>BGM</dt><dd>${s.bgm ? esc(s.bgm) : "なし"}</dd>
+    <dt>レイヤー</dt><dd>${s.layers && s.layers.length ? s.layers.map(esc).join("、") : "なし"}</dd>`;
+  bindLineLinks($("#dbgState"));
+  renderVars(s.vars);
+  const a = s.assets;
+  if (a) {
+    const total = a.done + a.loading.length + a.queued.length + a.missing || 1;
+    const pct = n => (n / total * 100).toFixed(1) + "%";
+    $("#dbgAssets").innerHTML = `
+      <div class="abar" aria-hidden="true"><i class="d" style="width:${pct(a.done)}"></i><i class="l" style="width:${pct(a.loading.length)}"></i><i class="m" style="width:${pct(a.missing)}"></i></div>
+      <div class="anums"><span>読み込み済み <b>${a.done}</b></span><span>読み込み中 <b>${a.loading.length}</b></span><span>先読み待ち <b>${a.queued.length}</b></span><span>ファイルなし <b>${a.missing}</b></span></div>
+      <ul class="aq">${a.loading.slice(0, 3).map(p => `<li class="now">↓ ${esc(p)}</li>`).join("")}${a.queued.slice(0, 4).map(p => `<li>… ${esc(p)}</li>`).join("")}</ul>`;
+  }
+}
+
+// 変数の一覧。入力中は描き直さない（打っている途中の値を消さないように）
+function renderVars(vars) {
+  const box = $("#dbgVars");
+  if (box.contains(document.activeElement)) return;
+  const names = Object.keys(vars).sort();
+  if (!names.length) { box.innerHTML = '<p class="sub">まだ変数はありません。</p>'; return; }
+  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}</td><td><input data-var="${esc(n)}" value="${esc(fmtVal(vars[n]))}" aria-label="${esc(n)} の値" autocomplete="off"></td></tr>`).join("")}</table>`;
+  box.querySelectorAll("input[data-var]").forEach(inp => {
+    inp.addEventListener("change", () => { dbgTarget.player.setVar(inp.dataset.var, parseVal(inp.value)); inp.blur(); });
+    inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
+  });
+}
+// 入力された値を、数・true/false・文字列のどれかとして読む
+function parseVal(t) {
+  const v = toHalf(String(t).trim());
+  if (/^-?\d+(\.\d+)?$/.test(v)) return parseFloat(v);
+  if (/^(true|真)$/i.test(v)) return true;
+  if (/^(false|偽)$/i.test(v)) return false;
+  const q = String(t).trim().match(/^(?:"(.*)"|「(.*)」)$/);
+  return q ? (q[1] ?? q[2]) : String(t).trim();
+}
+
+function fmtTime(t) {
+  const d = new Date(t);
+  return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0").slice(0, 1);
+}
+const ASSET_JA = { request: "要求", done: "完了", missing: "ファイルなし", retry: "再試行", "give-up": "先読み中断", clear: "キャッシュ消去" };
+function describe(ev) {
+  switch (ev.type) {
+    case "start": return { ty: "開始", msg: (ev.label ? `# ${ev.label} から再生` : "再生開始") + (ev.unreachable ? "（冒頭から辿り着けない位置のため、状態は上から順に再現）" : ""), cls: ev.unreachable ? "start warn" : "start" };
+    case "say": return { ty: "表示", msg: (ev.speaker ? ev.speaker + " " : "") + ev.text };
+    case "cmd": return { ty: "命令", msg: "@" + ev.text };
+    case "choice": return { ty: "選択肢", msg: ev.options.join(" / ") };
+    case "chosen": return { ty: "選択", msg: `「${ev.text}」→ ${ev.target || "次の行"}` };
+    case "jump": return { ty: "移動", msg: "→ " + ev.to };
+    case "end": return { ty: "終了", msg: "おわり" };
+    case "error": return { ty: "エラー", msg: ev.msg, cls: "error" };
+    case "var": return { ty: "変数", msg: `${ev.name}: ${ev.from === undefined ? "なし" : fmtVal(ev.from)} → ${fmtVal(ev.to)}${ev.by ? `（${ev.by}から変更）` : ""}` };
+    case "cond": return { ty: "条件", msg: `${ev.text} → ${ev.result ? "成立" : "不成立"}` };
+    case "replay":
+      if (ev.phase === "start") return { ty: "再現", msg: `記録から再現を開始（選択 ${ev.n}回）`, cls: "start" };
+      if (ev.phase === "mismatch") return { ty: "再現", msg: `記録の選択「${ev.want}」がこの選択肢にないため、再現を止めました`, cls: "warn" };
+      if (ev.phase === "end" && ev.reason === "reached") return { ty: "再現", msg: "記録の位置に着きました。ここから操作できます" + (ev.diff && ev.diff.length ? `。変数が記録と違います: ${ev.diff.join("、")}` : ""), cls: ev.diff && ev.diff.length ? "warn" : "" };
+      if (ev.phase === "end" && ev.reason === "cancel") return { ty: "再現", msg: "再現を中止しました" };
+      return { ty: "再現", msg: "再現を止めました" };
+    case "wait": return { ty: "素材待ち", msg: ev.path, cls: "warn" };
+    case "ready": return { ty: "素材", msg: `${ev.path}（${ev.ms}ms 待った）`, cls: ev.ok ? "" : "warn" };
+    case "asset": {
+      const t = ASSET_JA[ev.kind] || ev.kind;
+      if (ev.kind === "retry") return { ty: "素材", msg: `${t} ${ev.attempt}回目: ${ev.path}（${ev.error}）`, cls: "warn" };
+      if (ev.kind === "give-up") return { ty: "素材", msg: `${t}: ${ev.path}`, cls: "warn" };
+      if (ev.kind === "missing") return { ty: "素材", msg: `${t}: ${ev.path}`, cls: "warn" };
+      return { ty: "素材", msg: `${t}: ${ev.path || ""}` };
+    }
+  }
+  return { ty: ev.type, msg: "" };
+}
+const isAssetEv = ev => ev.type === "asset" || ev.type === "wait" || ev.type === "ready";
+function visibleLog() {
+  const showAssets = $("#dbgAssetLog").checked;
+  return dbgTarget.player.log.filter(ev => showAssets || !isAssetEv(ev));
+}
+function renderLog(force) {
+  if (dockTab !== "debug") return;
+  const ol = $("#dbgLog");
+  const atBottom = force || ol.scrollTop + ol.clientHeight >= ol.scrollHeight - 8;
+  const items = visibleLog().slice(-200);
+  ol.innerHTML = items.length ? items.map(ev => {
+    const d = describe(ev);
+    return `<li class="${d.cls || ""}"><span class="tm">${fmtTime(ev.time)}</span><span class="ty">${esc(d.ty)}</span><span class="msg2">${esc(d.msg)}</span>${lineLink(ev.line)}</li>`;
+  }).join("") : `<li class="empty">まだ記録はありません。</li>`;
+  bindLineLinks(ol);
+  if (atBottom) ol.scrollTop = ol.scrollHeight;
+}
+let dbgRaf = 0;
+
+$("#dbgJump").addEventListener("click", () => {
+  const l = $("#dbgLabel").value;
+  if (l) dbgTarget.jump(l);
+});
+$("#dbgSpeed").addEventListener("click", e => {
+  const b = e.target.closest("button[data-k]"); if (!b) return;
+  dbgTarget.player.setTimeScale(+b.dataset.k);
+  $("#dbgSpeed").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+});
+$("#dbgAuto").addEventListener("change", e => dbgTarget.player.setAuto(e.target.checked));
+$("#dbgNet").addEventListener("change", e => { netMode = e.target.value; renderDebug(); });
+$("#dbgClear").addEventListener("click", () => dbgTarget.clearCache());
+$("#dbgForget").addEventListener("click", () => {
+  const t = ((dbgTarget.prog && cfg.settings.title) || "") + "|";
+  try { localStorage.removeItem("hagoromo.read." + t); localStorage.removeItem("hagoromo.global." + t); } catch {}
+  notify("既読と共通変数を消しました。次に再生したときから反映されます。");
+});
+$("#dbgAssetLog").addEventListener("change", () => renderLog(true));
+$("#dbgAddVar").addEventListener("submit", e => {
+  e.preventDefault();
+  const name = toHalf($("#dbgNewName").value.trim());
+  if (!name) return;
+  if (!RE_VARNAME.test(name) || /^\d/.test(name)) { notify(`「${name}」は変数名に使えません。`, "err"); return; }
+  dbgTarget.player.setVar(name, parseVal($("#dbgNewVal").value));
+  $("#dbgNewName").value = ""; $("#dbgNewVal").value = "";
+  renderDebug();
+});
+
+// ---- 不具合報告の記録 ----
+function parseRecord(text) {
+  const i = text.indexOf("{"), j = text.lastIndexOf("}");
+  if (i < 0 || j < i) throw new Error("記録の形式ではありません。コピーした内容をそのまま貼り付けてください。");
+  let r;
+  try { r = JSON.parse(text.slice(i, j + 1)); } catch { throw new Error("記録を読めませんでした。途中で切れていないか確認してください。"); }
+  if (!r || r.kind !== "hagoromo-report") throw new Error("Hagoromo の記録ではないようです。");
+  if (r.format !== HAGOROMO_FORMAT) throw new Error("この記録は別の版の Hagoromo で作られたため再現できません。");
+  if (!Array.isArray(r.choices)) throw new Error("記録に選択の履歴がありません。");
+  return r;
+}
+const fmtWhen = iso => iso ? new Date(iso).toLocaleString("ja-JP", { dateStyle: "short", timeStyle: "short" }) : "";
+$("#dbgReplay").addEventListener("click", () => {
+  const info = $("#dbgReplayInfo");
+  let r;
+  try { r = parseRecord($("#dbgReplayText").value); } catch (e) { info.textContent = e.message; info.className = "sub warn"; return; }
+  const notes = [];
+  notes.push(`${r.title || "（タイトルなし）"}${r.exportedAt ? `・${fmtWhen(r.exportedAt)} 書き出し版` : "・エディタでの記録"}・選択 ${r.choices.length}回・最後の位置 ${r.pos && r.pos.line ? "scenario.md:" + r.pos.line : "不明"}`);
+  let warn = false;
+  if (rel && dbgTarget === relTarget) {
+    if (r.exportedAt !== rel.data.exportedAt) { notes.push("読み込んだリリース版とは別の書き出しの記録です。内容が違うと途中でずれることがあります。"); warn = true; }
+  } else if (r.exportedAt) { notes.push("書き出し版の記録を、エディタの今の内容で再現します。内容が違うと途中でずれることがあります。"); warn = true; }
+  info.textContent = notes.join(" ");
+  info.className = "sub" + (warn ? " warn" : "");
+  dbgTarget.replay(r);
+  showDock("debug");
+});
+$("#dbgReport").addEventListener("click", () => {
+  const r = dbgTarget.player.report(dbgTarget.meta());
+  const text = "Hagoromo 不具合報告用の記録\n" + JSON.stringify(r);
+  $("#dbgReplayText").value = text;
+  try { navigator.clipboard.writeText(text).then(() => notify("今の状態の記録をコピーしました。"), () => notify("記録を下の欄に入れました。そこからコピーしてください。")); }
+  catch { notify("記録を下の欄に入れました。そこからコピーしてください。"); }
+});
+$("#dbgClearLog").addEventListener("click", () => { dbgTarget.player.log.length = 0; renderLog(true); });
+$("#dbgCopy").addEventListener("click", () => {
+  const text = visibleLog().map(ev => { const d = describe(ev); return `${fmtTime(ev.time)}\t${d.ty}\t${d.msg}${ev.line ? `\tscenario.md:${ev.line}` : ""}`; }).join("\n");
+  const done = () => notify(`ログを ${visibleLog().length}件 コピーしました。`);
+  try {
+    navigator.clipboard.writeText(text).then(done, () => notify("コピーできませんでした。ログの部分を選択してコピーしてください。", "err"));
+  } catch { notify("コピーできませんでした。ログの部分を選択してコピーしてください。", "err"); }
+});
+let rel = null; // 読み込んだリリース版（release.js）
+setDebugTarget(editorTarget);
+showDock(store.get("hagoromo.dock") === "debug" ? "debug" : "problems");

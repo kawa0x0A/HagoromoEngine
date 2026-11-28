@@ -1,0 +1,77 @@
+function validate(prog, cfg) {
+  const P = [...prog.problems, ...cfg.problems];
+  const label = (name, line, file = "scenario") => {
+    if (name && !(name in prog.labels)) P.push({ file, line, level: "error", msg: `飛び先のラベル「${name}」がありません` });
+  };
+  const checkCmd = (c, file) => {
+    const a0 = c.args[0];
+    switch (c.name) {
+      case "bg": if (!a0) P.push({ file, line: c.line, level: "error", msg: "背景の名前がありません" });
+        else if (!cfg.bg[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `背景「${a0}」が config.md にありません（仮の画像で表示します）` }); break;
+      case "chara": {
+        const ch = cfg.chars[a0];
+        if (!ch) P.push({ file, line: c.line, level: "warn", msg: `キャラ「${a0 || ""}」が config.md にありません` });
+        else c.args.slice(1).forEach(x => { if (!POS[x] && !(x in ch.faces)) P.push({ file, line: c.line, level: "warn", msg: `${a0}の表情「${x}」がありません` }); });
+        break;
+      }
+      case "bgm": if (a0 && !STOP.has(a0) && !cfg.bgm[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `BGM「${a0}」が config.md にありません` }); break;
+      case "layer":
+        if (!a0) P.push({ file, line: c.line, level: "error", msg: "レイヤーの名前がありません" });
+        else if (c.args[1] && !cfg.images[c.args[1]] && !looksFile(c.args[1])) P.push({ file, line: c.line, level: "warn", msg: `画像「${c.args[1]}」が config.md の # 画像 にありません（仮の画像で表示します）` });
+        break;
+      case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
+      case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
+      case "scene": if (!cfg.scenes[a0]) P.push({ file, line: c.line, level: "error", msg: `場面「${a0 || ""}」が config.md にありません` }); break;
+    }
+  };
+  for (const n of prog.nodes) {
+    if (n.type === "cmd") checkCmd(n, "scenario");
+    else if (n.type === "choice") n.options.forEach(o => label(o.target, o.line));
+    else if (n.type === "text") {
+      if (n.face && !cfg.chars[n.speaker]) P.push({ file: "scenario", line: n.line, level: "warn", msg: `表情を指定していますが「${n.speaker}」は config.md にいません` });
+      else if (n.face && !(n.face in cfg.chars[n.speaker].faces)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `${n.speaker}の表情「${n.face}」がありません` });
+      n.segs.forEach(s => { if (s.t === "c") checkCmd(s.c, "scenario"); });
+    }
+  }
+  for (const [name, items] of Object.entries(cfg.scenes)) items.forEach(it => {
+    const c = parseCommand(it.text, it.line);
+    if (!c.name) P.push({ file: "config", line: it.line, level: "error", msg: `場面「${name}」: 「${c.head}」という命令はありません` });
+    else checkCmd(c, "config");
+  });
+  // # UI の画像・フォント
+  for (const k of UI_IMAGE_KEYS) {
+    const it = cfg.ui[k];
+    if (it && !resolveFile(it.path)) P.push({ file: "config", line: it.line, level: "warn", msg: `UI の画像「${it.path}」が読み込まれていません（画像なしの表示になります）` });
+  }
+  if (cfg.ui.font) {
+    const p = cfg.ui.font.path;
+    if (!/\.(ttf|otf|woff2?)$/i.test(p)) P.push({ file: "config", line: cfg.ui.font.line, level: "warn", msg: "フォントは .ttf .otf .woff .woff2 のどれかにしてください" });
+    else if (!resolveFile(p)) P.push({ file: "config", line: cfg.ui.font.line, level: "warn", msg: `フォント「${p}」が読み込まれていません（端末のフォントで表示します）` });
+    else if (/\.woff2?$/i.test(p)) P.push({ file: "config", line: cfg.ui.font.line, level: "warn", msg: "WOFF/WOFF2 は使う文字だけに絞れないため、そのまま書き出します。絞りたいときは .ttf か .otf を使ってください" });
+  }
+  // 変数：値を一度も入れていないのに読んでいる箇所を知らせる（読むと 0 として扱われ、{名前} はそのまま表示される）
+  const setVars = new Set(), reads = [];
+  const readExpr = (e, line) => exprVars(e).forEach(v => reads.push({ v, line }));
+  const readText = (t, line) => { for (const m of String(t).matchAll(RE_INTERP)) reads.push({ v: toHalf(m[1]), line, interp: true }); };
+  for (const n of prog.nodes) {
+    if (n.type === "cmd") {
+      if (n.name === "set" && !n.bad) { setVars.add(n.var); readExpr(n.expr, n.line); }
+      if ((n.name === "if" || n.name === "elseif") && !n.bad) {
+        readExpr(n.expr, n.line);
+        if (n.target) label(n.target, n.line);
+      }
+    } else if (n.type === "choice") n.options.forEach(o => { readText(o.text, o.line); if (o.cond) readExpr(o.cond, o.line); });
+    else if (n.type === "text") { if (n.speaker) readText(n.speaker, n.line); n.segs.forEach(sg => { if (sg.t === "s") readText(sg.s, n.line); }); }
+  }
+  const warned = new Set();
+  for (const r of reads) {
+    if (setVars.has(r.v) || warned.has(r.v + "@" + r.line)) continue;
+    warned.add(r.v + "@" + r.line);
+    P.push({ file: "scenario", line: r.line, level: "warn", msg: r.interp
+      ? `変数「${r.v}」に値を入れている行がないため、{${r.v}} がそのまま表示されます`
+      : `変数「${r.v}」に値を入れている行がありません（0 として扱います）` });
+  }
+  return P;
+}
+
+

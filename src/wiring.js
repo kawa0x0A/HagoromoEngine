@@ -1,0 +1,256 @@
+// ---------- loaded assets (エディタで読み込んだ素材) ----------
+const assets = new Map(); // 小文字のパス → { url, file }
+function lookupAsset(path) {
+  const p = normPath(path); if (!p) return null;
+  const k = p.toLowerCase();
+  return assets.get(k) || assets.get(k.split("/").pop()) || null;
+}
+const resolveAsset = path => { const a = lookupAsset(path); return a ? a.url : null; };
+const resolveFile = path => { const a = lookupAsset(path); return a ? a.file : null; };
+// プレビューも書き出し版と同じ AssetLoader を使い、通信の速さだけを擬似的に変えられるようにする
+const NET = {
+  none: { lat: 0, bw: 0, fail: 0 },
+  fast: { lat: 30, bw: 6e6, fail: 0 },
+  "4g": { lat: 120, bw: 1.2e6, fail: 0 },
+  "3g": { lat: 400, bw: 1.5e5, fail: 0 },
+  unstable: { lat: 300, bw: 3e5, fail: 0.3 },
+};
+let netMode = "none";
+const editorRes = new AssetLoader({
+  cache: false,
+  stream: p => resolveAsset(p),
+  fetcher: async p => {
+    const f = resolveFile(p);
+    if (!f) return new Response(null, { status: 404 });
+    const n = NET[netMode];
+    if (n.lat || n.bw) await sleep(n.lat + (n.bw ? f.size / n.bw * 1000 : 0));
+    if (n.fail && Math.random() < n.fail) throw new Error("通信エラー（シミュレーション）");
+    return new Response(f);
+  },
+});
+const mb = n => n >= 1048576 ? (n / 1048576).toFixed(1) + "MB" : Math.max(1, Math.round(n / 1024)) + "KB";
+
+// ---------- app wiring ----------
+const $ = s => document.querySelector(s);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch {} },
+};
+const edS = new Editor($("#ed-scenario"), highlightScenario);
+const edC = new Editor($("#ed-config"), highlightConfig);
+edS.value = store.get("hagoromo.scenario") ?? SAMPLE_SCENARIO;
+edC.value = store.get("hagoromo.config") ?? SAMPLE_CONFIG;
+
+const player = new Player($("#stage"), { res: editorRes, debug: true });
+let prog, cfg, activeTab = "scenario", lastStartLine = 1;
+player.onLine = line => edS.setCur(line);
+player.onRestart = () => play(1, false);
+
+function compile() {
+  prog = parseScript(edS.value); cfg = parseConfig(edC.value);
+  annotate(prog, cfg);
+  renderProblems(validate(prog, cfg));
+  fillLabels();
+  if (activeTab === "assets") renderAssets();
+}
+function indexForLine(line) {
+  const i = prog.nodes.findIndex(n => (n.endLine || n.line) >= line);
+  return i < 0 ? prog.nodes.length : i;
+}
+function play(line, instantFirst) {
+  compile(); lastStartLine = line;
+  player.start(prog, cfg, line <= 1 ? 0 : indexForLine(line), { instantFirst });
+}
+function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(edS.caretLine(), true); }
+
+function renderProblems(list) {
+  const box = $("#problems");
+  const errs = list.filter(p => p.level === "error").length, warns = list.length - errs;
+  $("#probCount").textContent = list.length ? `${list.length}件` : "";
+  if (!list.length) { box.innerHTML = `<h4>チェック</h4><div class="ok">問題は見つかりませんでした。</div>`; return; }
+  box.innerHTML = `<h4>チェック　エラー ${errs}件・注意 ${warns}件</h4><ul></ul>`;
+  const ul = box.querySelector("ul");
+  list.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file === "scenario" ? -1 : 1)).forEach(p => {
+    const li = document.createElement("li"); li.className = "lv-" + p.level;
+    li.innerHTML = `<button type="button"><span class="dot">●</span><span class="where">${p.file}.md:${p.line}</span><span>${esc(p.msg)}</span></button>`;
+    li.querySelector("button").addEventListener("click", () => { showTab(p.file); (p.file === "config" ? edC : edS).goLine(p.line); });
+    ul.append(li);
+  });
+}
+
+// ---------- 素材の解析 ----------
+function analyzeUsage() {
+  const starts = Object.entries(prog.labels).sort((a, b) => a[1] - b[1]);
+  const regions = [];
+  if (!starts.length || starts[0][1] > 0) regions.push({ name: "（冒頭）", line: 1, start: 0, paths: new Map() });
+  starts.forEach(([name, idx]) => regions.push({ name, line: prog.labelLines[name], start: idx, paths: new Map() }));
+  const used = new Map(); // path → kind
+  prog.nodes.forEach((n, i) => {
+    let r = null; for (const x of regions) if (x.start <= i) r = x;
+    for (const a of prog.assets[i]) { r.paths.set(a.path, a.kind); used.set(a.path, a.kind); }
+  });
+  const ua = uiAssets(cfg);
+  if (ua.length) {
+    const r = { name: "（UI）", line: null, start: -1, paths: new Map() };
+    ua.forEach(a => { r.paths.set(a.path, a.kind); used.set(a.path, a.kind); });
+    regions.unshift(r);
+  }
+  const declared = new Set();
+  const add = p => { p = normPath(p); if (p) declared.add(p); };
+  Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add);
+  uiAssets(cfg).forEach(a => add(a.path));
+  Object.values(cfg.chars).forEach(c => Object.values(c.faces).forEach(add));
+  const unusedDeclared = [...declared].filter(p => !used.has(p));
+  const usedFiles = new Set([...used.keys()].map(resolveFile).filter(Boolean));
+  const loadedFiles = new Set([...assets.values()].map(a => a.file));
+  const unusedLoaded = [...loadedFiles].filter(f => !usedFiles.has(f));
+  const missing = [...used.keys()].filter(p => !resolveFile(p));
+  let bytes = 0; usedFiles.forEach(f => { bytes += f.size; });
+  return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
+}
+const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント" };
+function renderAssets() {
+  const u = analyzeUsage();
+  const box = $("#ed-assets");
+  const rows = u.regions.map(r => {
+    let size = 0, miss = 0;
+    for (const p of r.paths.keys()) { const f = resolveFile(p); if (f) size += f.size; else miss++; }
+    const names = [...r.paths.keys()].map(p => `<code${resolveFile(p) ? "" : ' class="miss"'}>${esc(p.split("/").pop())}</code>`).join(" ");
+    return `<tr><td>${r.line ? `<button type="button" class="lbl" data-line="${r.line}">${esc(r.name)}</button>` : esc(r.name)}</td>
+      <td class="n">${r.paths.size}件</td><td class="n">${size ? mb(size) : "—"}${miss ? `<span class="sub">未読込 ${miss}</span>` : ""}</td><td class="files">${names || '<span class="sub">なし</span>'}</td></tr>`;
+  }).join("");
+  const list = (arr, fn) => arr.length ? `<ul class="flist">${arr.map(x => `<li>${fn(x)}</li>`).join("")}</ul>` : `<p class="sub">ありません。</p>`;
+  box.innerHTML = `
+    <h3>書き出しの構成</h3>
+    <p>シナリオと config.md から使っている機能を調べ、使わない機能はエンジンから外して書き出します。</p>
+    <div id="buildInfo"></div>
+    <h3>素材</h3>
+    <div class="stats">
+      <div><span>使う素材</span><b>${u.used.size}件</b></div>
+      <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
+      <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
+    </div>
+    <h3>ラベルごとの素材</h3>
+    <p>そのラベルの先頭から次のラベルまでで使う素材です。先読みはこの単位ではなく、今いる位置から近い順に行います。</p>
+    <div class="tw"><table class="atable"><tr><th>ラベル</th><th>素材</th><th>容量</th><th>ファイル</th></tr>${rows}</table></div>
+    <h3>未読み込みの素材</h3>
+    <p>書き出したゲームでは仮の画像になり、音は鳴りません。</p>
+    ${list(u.missing, p => `<code>${esc(p)}</code>（${KIND_JA[u.used.get(p)] || ""}）`)}
+    <h3>書き出しから外すもの</h3>
+    <p>シナリオで一度も使っていない素材は、zip に入れません。</p>
+    <h4>config.md に登録しているが使っていない</h4>
+    ${list(u.unusedDeclared, p => `<code>${esc(p)}</code>`)}
+    <h4>読み込んだが使っていない</h4>
+    ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>`)}
+  `;
+  renderBuildInfo();
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+}
+
+// ---------- 書き出し ----------
+let downloadsP = null;
+function getDownloads() {
+  if (!downloadsP && window.claude && window.claude.use) downloadsP = window.claude.use("downloads").catch(() => null);
+  return downloadsP || Promise.resolve(null);
+}
+setTimeout(getDownloads, 0);
+function notify(msg, kind) {
+  const n = $("#notice"); n.textContent = msg; n.className = "notice" + (kind ? " " + kind : ""); n.hidden = false;
+  clearTimeout(notify.t); notify.t = setTimeout(() => { n.hidden = true; }, 9000);
+}
+
+// ---------- tabs, editing ----------
+const TABS = ["scenario", "config", "assets", "ref"];
+function showTab(t) {
+  activeTab = t;
+  for (const k of TABS) {
+    $("#tab-" + k).setAttribute("aria-selected", String(k === t));
+    $("#ed-" + k).hidden = k !== t;
+  }
+  if (t === "scenario" || t === "config") (t === "config" ? edC : edS).render();
+  if (t === "assets") { compile(); }
+  updateStatus();
+}
+TABS.forEach(k => $("#tab-" + k).addEventListener("click", () => showTab(k)));
+
+function updateStatus() {
+  const ed = activeTab === "config" ? edC : edS;
+  $("#status").textContent = (activeTab === "scenario" || activeTab === "config") ? `行 ${ed.caretLine()}` : "";
+}
+let timer;
+function onEdit(which) {
+  store.set("hagoromo." + which, (which === "config" ? edC : edS).value);
+  updateStatus();
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    if (rel) { if (rel.live && $("#autoPreview").checked) openLiveBuild({ fromCursor: true }); else compile(); }
+    else if ($("#autoPreview").checked) which === "scenario" ? playFromCursor() : play(lastStartLine, true);
+    else compile();
+  }, 450);
+}
+edS.ta.addEventListener("input", () => onEdit("scenario"));
+edC.ta.addEventListener("input", () => onEdit("config"));
+for (const ed of [edS, edC]) {
+  ["keyup", "click"].forEach(ev => ed.ta.addEventListener(ev, updateStatus));
+  ed.ta.addEventListener("keydown", e => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); playFromCursor(); }
+  });
+}
+$("#playTop").addEventListener("click", () => { if (rel) return rel.live ? openLiveBuild() : relReload(); play(1, false); $("#stage").focus(); });
+$("#playCursor").addEventListener("click", () => { if (rel) return playFromCursor(); playFromCursor(); $("#stage").focus(); });
+
+function setMode(sp) {
+  $("#stage").classList.toggle("portrait", sp);
+  $("#relFrame").classList.toggle("portrait", sp);
+  $("#modePC").setAttribute("aria-pressed", String(!sp));
+  $("#modeSP").setAttribute("aria-pressed", String(sp));
+  store.set("hagoromo.mode", sp ? "sp" : "pc");
+}
+$("#modePC").addEventListener("click", () => setMode(false));
+$("#modeSP").addEventListener("click", () => setMode(true));
+setMode(store.get("hagoromo.mode") === "sp");
+
+$("#fullscreen").addEventListener("click", async () => {
+  const wrap = $("#stageWrap");
+  try { await wrap.requestFullscreen(); }
+  catch {
+    wrap.classList.add("fs");
+    const b = document.createElement("button"); b.className = "fs-close"; b.type = "button"; b.textContent = "閉じる";
+    b.addEventListener("click", e => { e.stopPropagation(); wrap.classList.remove("fs"); b.remove(); });
+    wrap.append(b);
+  }
+  $("#stage").focus();
+});
+
+function addAssets(files) {
+  for (const f of files) {
+    const entry = { url: URL.createObjectURL(f), file: f };
+    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/").toLowerCase();
+    const inner = rel.split("/").slice(1).join("/");
+    if (inner) assets.set(inner, entry);
+    assets.set(rel, entry);
+    assets.set(f.name.toLowerCase(), entry);
+  }
+  const uniq = new Set([...assets.values()].map(a => a.file));
+  let size = 0; uniq.forEach(f => { size += f.size; });
+  $("#assetCount").textContent = `素材 ${uniq.size}件・${mb(size)}`;
+  editorRes.clear();
+  play(lastStartLine, true);
+}
+$("#assetDir").addEventListener("change", e => addAssets(e.target.files));
+$("#assetFiles").addEventListener("change", e => addAssets(e.target.files));
+
+let resetArmed = false;
+$("#resetSample").addEventListener("click", e => {
+  const b = e.currentTarget;
+  if (!resetArmed) {
+    resetArmed = true; b.textContent = "もう一度押すと上書き";
+    setTimeout(() => { resetArmed = false; b.textContent = "サンプルに戻す"; }, 3000);
+    return;
+  }
+  resetArmed = false; b.textContent = "サンプルに戻す";
+  edS.value = SAMPLE_SCENARIO; edC.value = SAMPLE_CONFIG;
+  store.set("hagoromo.scenario", SAMPLE_SCENARIO); store.set("hagoromo.config", SAMPLE_CONFIG);
+  play(1, false);
+});
+$("#uiTextList").textContent = UI_TEXT_KEYS.join(" ／ ");

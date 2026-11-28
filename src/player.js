@@ -1,0 +1,1054 @@
+const HAGOROMO_VERSION = "0.5";
+const HAGOROMO_FORMAT = 1; // 書き出しデータの形式。読み込むときに確認する
+
+// ---------- asset analysis (どのノードで何の素材を使うか) ----------
+const IMG_EXT = /\.(png|jpe?g|webp|avif|gif|svg)$/i;
+const AUDIO_EXT = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i;
+function normPath(p) {
+  if (!p) return null;
+  const s = String(p).trim().replace(/\\/g, "/").replace(/^(\.\/|\/)+/, "");
+  if (!s || s.split("/").includes("..") || /^[a-z]+:/i.test(s)) return null;
+  return s;
+}
+function cmdAssets(c, cfg, out) {
+  const a0 = c.args[0];
+  const fileOf = (table, name) => table[name] ?? (looksFile(name) ? name : null);
+  const push = (p, kind) => { p = normPath(p); if (p) out.push({ path: p, kind }); };
+  switch (c.name) {
+    case "bg": push(fileOf(cfg.bg, a0), "img"); break;
+    case "chara": {
+      const ch = cfg.chars[a0]; if (!ch) break;
+      let face = null;
+      for (const x of c.args.slice(1)) if (!POS[x] && !face) face = x;
+      push(ch.faces[face || ch.def || ch.order[0]], "img"); break;
+    }
+    case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
+    case "se": push(fileOf(cfg.se, a0), "se"); break;
+    case "layer": if (c.args[1]) push(fileOf(cfg.images, c.args[1]), "img"); break;
+    case "scene":
+      for (const it of cfg.scenes[a0] || []) {
+        const cc = parseCommand(it.text, it.line);
+        if (cc.name && cc.name !== "scene") cmdAssets(cc, cfg, out);
+      }
+      break;
+  }
+}
+function nodeAssets(n, cfg) {
+  const out = [];
+  if (n.type === "cmd") cmdAssets(n, cfg, out);
+  else if (n.type === "text") {
+    const ch = n.speaker && cfg.chars[n.speaker];
+    if (ch) { const p = normPath(ch.faces[n.face || ch.def || ch.order[0]]); if (p) out.push({ path: p, kind: "img" }); }
+    n.segs.forEach(s => { if (s.t === "c") cmdAssets(s.c, cfg, out); });
+  }
+  return out;
+}
+function annotate(prog, cfg) { prog.assets = prog.nodes.map(n => nodeAssets(n, cfg)); return prog; }
+// UI の画像とフォント。ゲーム開始時に必ず使うので、先読みでは最優先にする
+function uiAssets(cfg) {
+  const ui = cfg.ui || {}, out = [];
+  for (const k of UI_IMAGE_KEYS) { const p = ui[k] && normPath(ui[k].path); if (p) out.push({ path: p, kind: "img" }); }
+  const f = ui.font && normPath(ui.font.path); if (f) out.push({ path: f, kind: "font" });
+  return out;
+}
+function prefetchList(prog, cfg, i) {
+  return uiAssets(cfg).map(a => a.path).concat(planPrefetch(prog, i, cfg.settings.depth).map(a => a.path));
+}
+
+// 現在位置から先に通る可能性のある素材を、近い順に並べる。
+// 選択肢を1つ越えるごとにコストが1増え、depth を超えた先は読まない。
+// ノード i から次に進みうる位置。choice: 選択肢を1つ越える（コスト1）。条件分岐はどちらにも進めるものとして扱う
+function succ(prog, i) {
+  const { nodes, labels } = prog, n = nodes[i], out = [];
+  const add = (to, cost = 0) => { if (to != null && to >= 0 && to <= nodes.length) out.push([to, cost]); };
+  if (!n) return out;
+  if (n.type === "choice") n.options.forEach(o => add(o.target ? labels[o.target] : i + 1, 1));
+  else if (n.type === "cmd") {
+    switch (n.name) {
+      case "jump": add(labels[n.args[0]]); break;
+      case "end": break;
+      case "if": if (n.target) { add(labels[n.target]); add(i + 1); } else { add(i + 1); add(n.next); } break;
+      case "elseif": add(i + 1); add(n.next); add(n.end); break;
+      case "else": add(i + 1); add(n.end); break;
+      default: add(i + 1);
+    }
+  } else add(i + 1);
+  return out;
+}
+
+// 現在位置から先に通る可能性のある素材を、近い順に並べる。
+// 選択肢を1つ越えるごとにコストが1増え、depth を超えた先は読まない。
+function planPrefetch(prog, start, depth = 1, maxNodes = 1500) {
+  const best = new Map(), found = new Map();
+  const dq = [[start, 0, 0]];
+  let visited = 0;
+  while (dq.length && visited < maxNodes) {
+    const [i, cost, d] = dq.shift();
+    if (i < 0 || i >= prog.nodes.length) continue;
+    if (best.has(i) && best.get(i) <= cost) continue;
+    best.set(i, cost); visited++;
+    for (const a of prog.assets[i]) {
+      const key = cost * 1e6 + (a.kind === "bgm" ? 5e5 : 0) + d;
+      const prev = found.get(a.path);
+      if (!prev || key < prev.key) found.set(a.path, { ...a, key, cost });
+    }
+    for (const [to, c] of succ(prog, i)) {
+      if (cost + c > depth) continue;
+      if (c) dq.push([to, cost + c, d + 1]); else dq.unshift([to, cost, d + 1]);
+    }
+  }
+  return [...found.values()].sort((a, b) => a.key - b.key);
+}
+
+// 冒頭から target まで実際に通れる経路（ノード番号の列）を探す。選択肢や条件分岐はどちらにも進めるものとして扱う。
+// 途中から再生するとき、この経路上の命令だけをたどって背景・立ち絵・BGM・変数を再現する（別ルートの命令を拾わない）
+function pathTo(prog, target) {
+  if (target <= 0) return [];
+  const prev = new Map([[0, -1]]), q = [0];
+  while (q.length) {
+    const i = q.shift();
+    if (i === target) break;
+    for (const [j] of succ(prog, i)) if (!prev.has(j)) { prev.set(j, i); q.push(j); }
+  }
+  if (!prev.has(target)) return null;
+  const path = [];
+  for (let i = prev.get(target); i !== -1; i = prev.get(i)) path.push(i);
+  return path.reverse();
+}
+
+// ---------- asset loader (書き出したゲームで使う) ----------
+// 先読みは同時3本まで。必要になった素材は割り込みで最優先。通信エラーは再試行し続ける。
+class AssetLoader {
+  // fetcher: 素材の取り方を差し替える（エディタのプレビューでは読み込んだファイルを返す）
+  // stream: BGMをまだ読み終わっていないときに使うURL
+  constructor({ base = "assets/", manifest = {}, direct = false, fetcher = null, stream = null, cache = true } = {}) {
+    this.base = base; this.manifest = manifest; this.direct = direct; this.fetcher = fetcher; this.stream = stream;
+    this.items = new Map(); this.queue = []; this.active = 0; this.max = 3;
+    this.onEvent = null;
+    this.cacheName = "hagoromo-assets-v1";
+    /*#if offline*/
+    this.canCache = cache && !direct && !fetcher && typeof caches !== "undefined" && window.isSecureContext;
+    this.cacheP = this.canCache ? caches.open(this.cacheName).catch(() => null) : Promise.resolve(null);
+    /*#else*/
+    this.canCache = false; this.cacheP = Promise.resolve(null);
+    /*#end*/
+  }
+  ev(e) { if (this.onEvent) try { this.onEvent(e); } catch {} }
+  status() {
+    const s = { done: 0, loading: [], missing: 0, queued: this.queue.filter(p => !this.items.has(p)) };
+    for (const [p, it] of this.items) {
+      if (it.state === "done") s.done++; else if (it.state === "missing") s.missing++; else s.loading.push(p);
+    }
+    return s;
+  }
+  clear() {
+    for (const it of this.items.values()) if (it.url && it.url.startsWith("blob:")) URL.revokeObjectURL(it.url);
+    this.items.clear(); this.queue = [];
+    this.ev({ kind: "clear" });
+  }
+  // 書き出し時に付けた名前（中身から作った値）があればそれを使う
+  fileName(p) { const m = this.manifest[p]; return (m && typeof m === "object" && m.f) ? m.f : p; }
+  sizeOf(p) { const m = this.manifest[p]; return typeof m === "number" ? m : (m && m.s) || 0; }
+  href(p) { return this.base + this.fileName(p).split("/").map(encodeURIComponent).join("/"); }
+  peek(p) {
+    p = normPath(p); if (!p) return null;
+    const it = this.items.get(p);
+    if (!it) return undefined;
+    return it.state === "done" ? it.url : it.state === "missing" ? null : undefined;
+  }
+  streamUrl(p) { p = normPath(p); return p ? (this.stream ? this.stream(p) : this.href(p)) : null; }
+  get(p) { p = normPath(p); return p ? this.load(p, true) : Promise.resolve(null); }
+  load(p, urgent) {
+    let it = this.items.get(p);
+    if (it) { if (urgent) it.urgent = true; return it.promise; }
+    it = { state: "loading", urgent };
+    this.items.set(p, it);
+    it.promise = this.fetchItem(p, it);
+    return it.promise;
+  }
+  async fetchItem(p, it) {
+    const url = this.href(p), isImg = IMG_EXT.test(p);
+    if (this.direct) {
+      // file:// で直接開いたとき。fetch が使えないので画像は <img> で先読みだけする
+      if (isImg) { try { const im = new Image(); im.src = url; await im.decode(); } catch { it.state = "missing"; return null; } }
+      it.state = "done"; it.url = url; return url;
+    }
+    const t0 = performance.now();
+    for (let attempt = 0; ; attempt++) {
+      try {
+        this.ev({ kind: "request", path: p, urgent: !!it.urgent, attempt });
+        const cache = await this.cacheP;
+        let res = cache ? await cache.match(url) : null;
+        if (!res) res = this.fetcher ? await this.fetcher(p) : await fetch(url);
+        if (res.status === 404) { it.state = "missing"; this.ev({ kind: "missing", path: p }); return null; }
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const blob = await res.blob();
+        const obj = URL.createObjectURL(blob);
+        if (isImg) { const im = new Image(); im.src = obj; try { await im.decode(); } catch {} }
+        it.state = "done"; it.url = obj;
+        this.ev({ kind: "done", path: p, ms: Math.round(performance.now() - t0), bytes: blob.size, urgent: !!it.urgent });
+        return obj;
+      } catch (e) {
+        if (!it.urgent && attempt >= 2) { // 先読みは諦めて、必要になったときに読み直す
+          if (this.items.get(p) === it) this.items.delete(p);
+          this.ev({ kind: "give-up", path: p, error: String(e && e.message || e) });
+          return null;
+        }
+        const wait = Math.min(8000, 500 * 2 ** attempt);
+        this.ev({ kind: "retry", path: p, attempt: attempt + 1, wait, error: String(e && e.message || e) });
+        await sleep(wait);
+      }
+    }
+  }
+  prefetch(paths) {
+    this.queue = paths.map(normPath).filter(p => p && !this.items.has(p));
+    this.pump();
+  }
+  pump() {
+    while (this.active < this.max && this.queue.length) {
+      const p = this.queue.shift();
+      if (this.items.has(p)) continue;
+      this.active++;
+      this.load(p, false).finally(() => { this.active--; this.pump(); });
+    }
+  }
+  totalBytes() { return Object.keys(this.manifest).reduce((a, p) => a + this.sizeOf(p), 0); }
+  /*#if offline*/
+  async cachedBytes() {
+    const cache = await this.cacheP; if (!cache) return 0;
+    let n = 0;
+    for (const p of Object.keys(this.manifest)) if (await cache.match(this.href(p))) n += this.sizeOf(p);
+    return n;
+  }
+  // 「オフライン用に全部ダウンロード」：Cache Storage に全素材を保存する
+  async downloadAll(onProgress) {
+    const cache = await this.cacheP; if (!cache) throw new Error("このブラウザでは保存できません");
+    const list = Object.keys(this.manifest).map(p => [p, this.sizeOf(p)]);
+    let done = 0; const total = this.totalBytes();
+    const work = async ([p, size]) => {
+      const url = this.href(p);
+      if (!(await cache.match(url))) {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            const res = await fetch(url);
+            if (res.status === 404) break;
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            await cache.put(url, res);
+            break;
+          } catch (e) {
+            if (attempt >= 5) throw e;
+            await sleep(Math.min(8000, 500 * 2 ** attempt));
+          }
+        }
+      }
+      done += size; onProgress && onProgress(done, total);
+    };
+    const queue = list.slice();
+    await Promise.all([0, 1, 2].map(async () => { while (queue.length) await work(queue.shift()); }));
+  }
+  /*#end*/
+}
+
+// ブラウザへの保存（使えない環境では何もしない）
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+const isGlobalVar = n => /^(共通|global|g)\./.test(n);
+function strHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
+
+// ---------- player ----------
+// 外から観察・操作するための口（on / snapshot / jumpTo / setTimeScale / setAuto）を持つ。
+// 画面やボタンなどのデバッグ用UIはエンジンには持たせず、エディタ側に置く。
+const CANCEL = Symbol("cancel");
+const LOG_MAX = 500;
+class Player {
+  constructor(el, { res, debug = false } = {}) {
+    this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.bgm = null;
+    this.listeners = new Set(); this.log = []; this.ts = 1; this.auto = false;
+    this.state = "idle"; this.pos = null; this.bgName = null;
+    this.vars = Object.create(null); this.trace = null; this.rp = null;
+    this.setRes(res);
+    el.innerHTML = `<div class="shaker"><div class="bglayer"></div><div class="layers-back"></div><div class="charalayer"></div><div class="layers-front"></div></div>
+      <div class="overlay"></div><div class="flashlayer"></div>
+      <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
+      <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
+      <div class="loading" hidden>読み込み中…</div>
+      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button></div>
+      <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>/*#end*/`;
+    const q = s => el.querySelector(s);
+    this.layers = new Map();
+    Object.assign(this, { layersBack: q(".layers-back"), layersFront: q(".layers-front") });
+    Object.assign(this, { shaker: q(".shaker"), bgLayer: q(".bglayer"), charaLayer: q(".charalayer"), overlay: q(".overlay"),
+      flashL: q(".flashlayer"), msg: q(".msg"), nameEl: q(".name"), textEl: q(".text"), nextEl: q(".next"),
+      choicesEl: q(".choices"), endEl: q(".endcard"), toastsEl: q(".toasts"), loadingEl: q(".loading") });
+    el.addEventListener("click", () => this.advance());
+    el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); this.advance(); } });
+    /*#if comfort*/
+    this.history = []; this.autoPlay = false; this.skipMode = false; this.forceSkip = false;
+    this.qmEl = el.querySelector(".qm"); this.blEl = el.querySelector(".backlog");
+    this.qmEl.addEventListener("click", e => {
+      e.stopPropagation();
+      const a = e.target.closest("[data-qm]"); if (!a) return;
+      ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true) })[a.dataset.qm]();
+    });
+    this.blEl.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".bl-close")) this.closeBacklog(); });
+    // PC：ホイール上で履歴、Ctrl を押している間は未読も飛ばす、A/S/H/L キー
+    el.addEventListener("wheel", e => {
+      if (!this.blEl.hidden) { const l = this.blEl.querySelector(".bl-list"); if (e.deltaY > 0 && l.scrollTop + l.clientHeight >= l.scrollHeight - 2) this.closeBacklog(); return; }
+      if (e.deltaY < 0) { e.preventDefault(); this.openBacklog(); }
+    }, { passive: false });
+    el.addEventListener("keydown", e => {
+      if (e.key === "Control") { this.forceSkip = true; if (this.state === "click") this.advance(); }
+      else if (e.key === "Escape") { this.closeBacklog(); this.hideUi(false); }
+      else if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === "a") this.setAutoPlay(!this.autoPlay);
+        else if (k === "s") this.setSkip(!this.skipMode);
+        else if (k === "h") this.hideUi(!this.el.classList.contains("ui-hidden"));
+        else if (k === "l" || e.key === "ArrowUp") this.openBacklog();
+      }
+    });
+    el.addEventListener("keyup", e => { if (e.key === "Control") this.forceSkip = false; });
+    el.ownerDocument.defaultView.addEventListener("blur", () => { this.forceSkip = false; });
+    // スマホ：下にスワイプで履歴、長押しでメッセージ枠を隠す
+    let t0 = null, lp = 0;
+    el.addEventListener("touchstart", e => {
+      if (e.touches.length !== 1) return;
+      const t = e.touches[0]; t0 = { x: t.clientX, y: t.clientY };
+      clearTimeout(lp); lp = setTimeout(() => { t0 = null; this.suppressClick = true; this.hideUi(!this.el.classList.contains("ui-hidden")); }, 600);
+    }, { passive: true });
+    el.addEventListener("touchmove", () => clearTimeout(lp), { passive: true });
+    el.addEventListener("touchend", e => {
+      clearTimeout(lp);
+      if (!t0 || !e.changedTouches.length) return;
+      const t = e.changedTouches[0], dx = t.clientX - t0.x, dy = t.clientY - t0.y; t0 = null;
+      if (dy > 60 && Math.abs(dx) < dy && this.blEl.hidden) { this.suppressClick = true; this.openBacklog(); }
+    });
+    /*#end*/
+  }
+
+  // ----- 観察される口 -----
+  setRes(res) {
+    this.res = res;
+    if (res && "onEvent" in res) res.onEvent = e => this.emit("asset", e, e.kind === "request" || e.kind === "done" || e.kind === "clear");
+  }
+  on(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+  emit(type, data = {}, quiet = false) {
+    const ev = { time: Date.now(), type, ...data };
+    if (!quiet) { this.log.push(ev); if (this.log.length > LOG_MAX) this.log.splice(0, this.log.length - LOG_MAX); }
+    for (const fn of this.listeners) { try { fn(ev); } catch {} }
+  }
+  setState(s) { if (this.state !== s) { this.state = s; this.emit("state", { state: s }, true); } }
+  labelAt(index) {
+    if (!this.prog) return null;
+    let best = null, bi = -1;
+    for (const [name, i] of Object.entries(this.prog.labels)) if (i <= index && i >= bi) { best = name; bi = i; }
+    return best;
+  }
+  snapshot() {
+    const idx = this.pos ? this.pos.index : null;
+    return {
+      state: this.state,
+      line: this.pos ? this.pos.line : null,
+      index: idx,
+      label: idx == null ? null : this.labelAt(idx),
+      bg: this.bgName,
+      charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos })),
+      bgm: this.bgmName,
+      layers: [...this.layers.keys()],
+      timeScale: this.ts, auto: this.auto,
+      vars: { ...this.vars }, replaying: !!this.rp,
+      assets: this.res && this.res.status ? this.res.status() : null,
+    };
+  }
+  jumpTo(label) {
+    if (!this.prog || !(label in this.prog.labels)) return false;
+    this.start(this.prog, this.cfg, this.prog.labels[label]);
+    return true;
+  }
+  setTimeScale(k) { this.ts = Math.max(0, +k || 0); this.emit("control", { timeScale: this.ts }, true); }
+  setAuto(on) {
+    this.auto = !!on; this.emit("control", { auto: this.auto }, true);
+    if (this.auto && this.state === "click") this.advance();
+  }
+  T(ms) { return /*#if comfort*/(this.skipMode || this.forceSkip) ? 0 : /*#end*/ms * this.ts; }
+  getVars() { return { ...this.vars }; }
+  setVar(name, value, line = null) {
+    const from = hasVar(this.vars, name) ? this.vars[name] : undefined;
+    this.vars[name] = value;
+    /*#if flags*/
+    if (isGlobalVar(name)) this.saveGlobals();
+    /*#end*/
+    this.emit("var", { name, from, to: value, line, by: line == null ? "外部" : null });
+  }
+
+  // ----- 不具合報告用の記録と、その再現 -----
+  // 記録するのは「どこから始めて、どの選択肢を選んだか」だけ。選択が同じなら進み方は毎回同じになる
+  report(meta = {}) {
+    const p = this.pos || {};
+    return {
+      kind: "hagoromo-report", format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, lang: (this.cfg && this.cfg.settings.lang) || "ja", ...meta,
+      time: new Date().toISOString(),
+      start: this.trace ? this.trace.start : 0,
+      choices: this.trace ? this.trace.choices.slice() : [],
+      pos: { index: p.index ?? null, line: p.line ?? null, label: p.index == null ? null : this.labelAt(p.index) },
+      state: this.state, vars: { ...this.vars },
+      log: this.log.slice(-80).map(ev => { const o = { ...ev }; delete o.time; return o; }),
+    };
+  }
+  replay(rec, prog = this.prog, cfg = this.cfg) {
+    this.start(prog, cfg, rec.start || 0, { replay: rec });
+  }
+  endReplay(reason) {
+    const rp = this.rp; if (!rp) return;
+    this.rp = null; this.ts = rp.prevTs; this.auto = rp.prevAuto;
+    const diff = [];
+    if (reason === "reached" && rp.vars) {
+      for (const k of new Set([...Object.keys(rp.vars), ...Object.keys(this.vars)])) {
+        if (JSON.stringify(rp.vars[k]) !== JSON.stringify(this.vars[k])) diff.push(`${k}: 記録 ${fmtVal(rp.vars[k] ?? "なし")} / 再現 ${fmtVal(this.vars[k] ?? "なし")}`);
+      }
+    }
+    if (reason !== "mismatch") this.emit("replay", { phase: "end", reason, line: this.pos && this.pos.line, diff });
+    this.emit("control", { timeScale: this.ts, auto: this.auto }, true);
+  }
+
+  // ----- 進行 -----
+  check(tok) { if (tok !== this.tok) throw CANCEL; }
+  advance() {
+    if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
+    /*#if comfort*/
+    if (this.suppressClick) { this.suppressClick = false; return; }
+    if (!this.blEl.hidden) return this.closeBacklog();
+    if (this.el.classList.contains("ui-hidden")) return this.hideUi(false);
+    /*#end*/
+    if (this.choosing) return;
+    if (this.typing) { this.skip = true; return; }
+    const r = this.clickResolve; this.clickResolve = null; if (r) r();
+  }
+  waitClick() {
+    this.setState("click");
+    return new Promise(r => {
+      this.clickResolve = r;
+      if (this.auto) setTimeout(() => { if (this.clickResolve === r) { this.clickResolve = null; r(); } }, Math.max(80, this.T(600)));
+      /*#if comfort*/
+      else this.armAutoPlay();
+      /*#end*/
+    });
+  }
+  /*#if comfort*/
+  // ---- 遊びやすさの機能：オート・既読スキップ・メッセージ枠を隠す・履歴 ----
+  armAutoPlay() {
+    const r = this.clickResolve;
+    if (!r || !this.autoPlay) return;
+    // 文字数に応じて待つ（1文字 70ms ＋ 1.2秒）
+    setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, 1200 + (this.lastLen || 0) * 70);
+  }
+  setAutoPlay(on) {
+    this.autoPlay = !!on; if (on) this.skipMode = false;
+    this.updateQm(); this.emit("control", { autoPlay: this.autoPlay }, true);
+    if (on && this.state === "click") this.armAutoPlay();
+  }
+  setSkip(on) {
+    this.skipMode = !!on; if (on) this.autoPlay = false;
+    this.updateQm(); this.emit("control", { skip: this.skipMode }, true);
+    if (on && this.state === "click") this.advance();
+  }
+  updateQm() {
+    this.qmEl.querySelector('[data-qm="auto"]').classList.toggle("on", this.autoPlay);
+    this.qmEl.querySelector('[data-qm="skip"]').classList.toggle("on", this.skipMode);
+  }
+  hideUi(on) { this.el.classList.toggle("ui-hidden", !!on); }
+  readKeyOf(n) { return strHash((n.speaker || "") + "\u0000" + n.segs.map(s => s.s || s.base || "").join("")); }
+  loadPersist() {
+    const t = (this.cfg.settings.title || "") + "|";
+    this.readKey = "hagoromo.read." + t;
+    try { this.readSet = new Set(JSON.parse(lsGet(this.readKey) || "[]")); } catch (e) { this.readSet = new Set(); }
+  }
+  markRead(key) {
+    if (this.readSet.has(key)) return;
+    this.readSet.add(key);
+    clearTimeout(this.readSave);
+    this.readSave = setTimeout(() => lsSet(this.readKey, JSON.stringify([...this.readSet])), 500);
+  }
+  pushHistory(n) {
+    const box = this.textEl.cloneNode(true);
+    box.querySelectorAll(".next").forEach(x => x.remove());
+    this.history.push({ name: n.speaker ? this.nameEl.textContent : "", html: box.innerHTML, line: n.line });
+    if (this.history.length > 300) this.history.shift();
+  }
+  openBacklog() {
+    if (!this.history.length) return;
+    const list = this.blEl.querySelector(".bl-list");
+    list.innerHTML = "";
+    for (const h of this.history) {
+      const d = document.createElement("div"); d.className = "bl-item";
+      if (h.name) { const b = document.createElement("b"); b.textContent = h.name; d.append(b); }
+      const p = document.createElement("p"); p.innerHTML = h.html; d.append(p);
+      list.append(d);
+    }
+    this.blEl.hidden = false;
+    list.scrollTop = list.scrollHeight;
+  }
+  closeBacklog() { this.blEl.hidden = true; if (this.state === "click") this.armAutoPlay(); }
+  /*#else*/
+  loadPersist() {} markRead() {} pushHistory() {} setSkip() {}
+  /*#end*/
+
+  // 素材のURLを得る。読み込みが間に合っていなければ「読み込み中」を出して待つ
+  async url(path) {
+    path = normPath(path); if (!path) return null;
+    const r = this.res.peek(path);
+    if (r !== undefined) return r;
+    const prev = this.state; this.setState("loading");
+    const t0 = performance.now();
+    this.emit("wait", { path, line: this.pos && this.pos.line });
+    this.waiting = (this.waiting || 0) + 1;
+    const t = setTimeout(() => { this.loadingEl.hidden = false; }, 300);
+    try {
+      const u = await this.res.get(path);
+      this.emit("ready", { path, ms: Math.round(performance.now() - t0), ok: !!u });
+      return u;
+    } finally { clearTimeout(t); if (--this.waiting === 0) this.loadingEl.hidden = true; this.setState(prev); }
+  }
+  prefetchFrom(i) {
+    if (this.res.prefetch) this.res.prefetch(prefetchList(this.prog, this.cfg, i));
+  }
+
+  // # UI の画像・文字色・文字サイズ・フォントを画面に当てる
+  async applyUi() {
+    const ui = this.cfg.ui || {}, st = this.el.style, cl = this.el.classList;
+    cl.toggle("vertical", ui.dir === "v");
+    /*#if skin*/
+    const unit = n => `calc(${n} * 100cqmin / 720)`;
+    for (const k of UI_IMAGE_KEYS) {
+      const o = ui[k], url = o ? await this.url(o.path) : null;
+      cl.toggle("sk-" + k, !!url);
+      if (!url) continue;
+      st.setProperty(`--ui-${k}`, `url("${url}")`);
+      st.setProperty(`--ui-${k}-sl`, o.slice.join(" "));
+      st.setProperty(`--ui-${k}-bw`, o.slice.map(unit).join(" "));
+    }
+    cl.toggle("sk-color", !!ui.color);
+    if (ui.color) st.setProperty("--ui-color", ui.color);
+    st.setProperty("--ui-size", ui.size || 1);
+    /*#end*/
+    /*#if font*/
+    const doc = this.el.ownerDocument;
+    if (ui.font) {
+      const url = await this.url(ui.font.path);
+      if (url && this.fontUrl !== url) {
+        try {
+          const ff = new FontFace("HagoromoGameFont", `url("${url}")`);
+          await ff.load(); doc.fonts.add(ff);
+          if (this.fontFace) doc.fonts.delete(this.fontFace);
+          this.fontFace = ff; this.fontUrl = url;
+        } catch (e) { this.emit("error", { msg: `フォントを読み込めませんでした: ${ui.font.path}` }); }
+      }
+      doc.documentElement.style.setProperty("--font-game", this.fontFace ? '"HagoromoGameFont"' : "");
+    } else doc.documentElement.style.removeProperty("--font-game");
+    /*#end*/
+  }
+
+  reset() {
+    this.stopBgm(0);
+    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.bgName = null;
+    this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
+    for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
+    this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
+    this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
+    this.choicesEl.hidden = true; this.choicesEl.innerHTML = ""; this.endEl.hidden = true; this.toastsEl.innerHTML = "";
+    this.loadingEl.hidden = true; this.waiting = 0;
+    this.typing = false; this.choosing = false; this.clickResolve = null; this.pendingBgm = null; this.bgmName = null;
+  }
+  stop() { this.tok++; this.reset(); this.pos = null; this.setState("idle"); }
+
+  async start(prog, cfg, index = 0, { instantFirst = false, replay = null } = {}) {
+    const tok = ++this.tok;
+    this.prog = prog; this.cfg = cfg; this.reset();
+    this.vars = Object.create(null);
+    /*#if flags*/
+    this.loadGlobals(replay);
+    /*#end*/
+    if (this.rp && !replay) this.endReplay("cancel");
+    if (replay) {
+      const prevTs = this.rp ? this.rp.prevTs : this.ts, prevAuto = this.rp ? this.rp.prevAuto : this.auto;
+      this.rp = { choices: (replay.choices || []).slice(), stop: replay.pos ? replay.pos.index : null, stopLine: replay.pos ? replay.pos.line : null,
+        vars: replay.vars || null, prevTs, prevAuto, sameLang: (replay.lang || "ja") === (cfg.settings.lang || "ja") };
+      this.ts = 0; this.auto = true;
+    }
+    if (!prog.assets) annotate(prog, cfg);
+    this.loadingEl.textContent = tr(cfg, "読み込み中…");
+    this.loadPersist();
+    /*#if comfort*/
+    this.history = []; this.skipMode = false; this.hideUi(false); this.blEl.hidden = true; this.updateQm();
+    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"]]) this.qmEl.querySelector(`[data-qm="${k}"]`).textContent = tr(cfg, label);
+    this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
+    /*#end*/
+    const first = prog.nodes[index];
+    this.pos = { index, line: first ? first.line : null };
+    this.setState("running");
+    // 途中から再生するとき：冒頭からそこまで通る経路をたどって、背景・立ち絵・BGMの状態を再現する。
+    // どこからも辿り着けない位置なら、ファイルの上から順にたどる
+    let path = pathTo(prog, index), reach = true;
+    if (!path) { reach = false; path = [...Array(Math.min(index, prog.nodes.length)).keys()]; }
+    this.trace = { start: index, choices: [] };
+    this.emit("start", { line: this.pos.line, label: this.labelAt(index), unreachable: !reach });
+    if (replay) this.emit("replay", { phase: "start", n: this.rp.choices.length, line: this.pos.line });
+    this.prefetchFrom(index);
+    try {
+      await this.applyUi(); this.check(tok);
+      for (const k of path) {
+        const n = prog.nodes[k];
+        if (n.type === "cmd" && !["jump", "end", "se", "wait", "shake", "flash"].includes(n.name)) await this.exec(n, tok, true);
+        else if (n.type === "text" && n.speaker && cfg.chars[n.speaker]) await this.showChara(n.speaker, n.face, null, 0);
+        this.check(tok);
+      }
+      await this.loop(index, tok, instantFirst);
+    } catch (e) {
+      if (e !== CANCEL) { console.error(e); this.emit("error", { line: this.pos && this.pos.line, msg: e.message }); this.finish(`エラー: ${e.message}`); }
+    }
+  }
+
+  async loop(i, tok, instant) {
+    const { nodes, labels } = this.prog;
+    let guard = 0;
+    const fail = msg => { this.emit("error", { line: this.pos.line, msg }); return this.finish(msg); };
+    while (i < nodes.length) {
+      this.check(tok);
+      if (++guard > 5000) return fail("演出だけが続いてループしています。@jump の飛び先を確認してください。");
+      const n = nodes[i];
+      this.pos = { index: i, line: n.line };
+      // 再現中：記録した選択をすべて使い切り、記録した位置まで来たら、そこからは手で操作できるようにする
+      if (this.rp && !this.rp.choices.length && (this.rp.stop == null || i === this.rp.stop)) this.endReplay("reached");
+      this.onLine && this.onLine(n.line);
+      if (n.type === "text") {
+        this.emit("say", { line: n.line, speaker: n.speaker, text: n.segs.filter(s => s.t === "s").map(s => s.s).join("").slice(0, 48) });
+        await this.say(n, tok, instant); instant = false; guard = 0; i++;
+      } else if (n.type === "choice") {
+        const opt = await this.choose(n, tok); guard = 0;
+        if (!opt) { i++; continue; }
+        this.trace.choices.push({ line: opt.line, oi: opt.oi, text: opt.text });
+        this.emit("chosen", { line: opt.line, text: opt.text, target: opt.target, oi: opt.oi });
+        if (!opt.target) { i++; this.prefetchFrom(i); continue; }
+        if (!(opt.target in labels)) return fail(`ラベル「${opt.target}」が見つかりません`);
+        i = labels[opt.target]; this.prefetchFrom(i);
+      } else if (n.bad) {
+        this.emit("error", { line: n.line, msg: `@${n.head}: ${n.bad}（この行は飛ばします）` }); i++;
+      /*#if flags*/
+      } else if (n.name === "if" || n.name === "elseif" || n.name === "else" || n.name === "endif") {
+        if (n.name === "if") {
+          const v = !!evalExpr(n.expr, this.vars);
+          this.emit("cond", { line: n.line, text: n.raw, result: v });
+          if (n.target) {
+            if (!v) { i++; continue; }
+            if (!(n.target in labels)) return fail(`ラベル「${n.target}」が見つかりません`);
+            this.emit("jump", { line: n.line, to: n.target });
+            i = labels[n.target]; this.prefetchFrom(i);
+          } else i = v ? i + 1 : this.enterBranch(n.next);
+        } else if (n.name === "endif") i++;
+        else i = n.end; // 前の分岐を実行し終えて @でなければ 等に来たときは、ブロックの外へ
+      /*#end*/
+      } else {
+        this.setState("running");
+        this.emit("cmd", { line: n.line, name: n.name, text: (n.head + " " + (n.raw || "")).trim() });
+        const r = await this.exec(n, tok, false);
+        if (r && r.end) return this.finish();
+        if (r && r.jump != null) {
+          if (!(r.jump in labels)) return fail(`ラベル「${r.jump}」が見つかりません`);
+          this.emit("jump", { line: n.line, to: r.jump });
+          i = labels[r.jump]; this.prefetchFrom(i);
+        } else i++;
+      }
+    }
+    this.finish();
+  }
+
+  /*#if flags*/
+  // 「共通.」で始まる変数は、セーブに関係なくブラウザに残す（クリア済み・回想の解放など）
+  globalsKey() { return "hagoromo.global." + (this.cfg.settings.title || "") + "|"; }
+  loadGlobals(replay) {
+    let g = {};
+    try { g = JSON.parse(lsGet(this.globalsKey()) || "{}") || {}; } catch (e) {}
+    // 不具合報告の再現では、遊んだ人の環境の値を使う（保存はしない）
+    if (replay && replay.vars) { g = {}; for (const k of Object.keys(replay.vars)) if (isGlobalVar(k)) g[k] = replay.vars[k]; this.noGlobalSave = true; }
+    else this.noGlobalSave = false;
+    for (const k of Object.keys(g)) if (isGlobalVar(k)) this.vars[k] = g[k];
+  }
+  saveGlobals() {
+    if (this.noGlobalSave) return;
+    const g = {};
+    for (const k of Object.keys(this.vars)) if (isGlobalVar(k)) g[k] = this.vars[k];
+    lsSet(this.globalsKey(), JSON.stringify(g));
+  }
+  // 条件が外れたとき：次の @でなければもし を順に調べ、入る分岐の先頭を返す
+  enterBranch(j) {
+    const nodes = this.prog.nodes;
+    for (let guard = 0; guard < 1000; guard++) {
+      const n = nodes[j];
+      if (!n || n.type !== "cmd") return j;
+      if (n.name === "elseif") {
+        const v = !n.bad && !!evalExpr(n.expr, this.vars);
+        this.emit("cond", { line: n.line, text: n.raw, result: v });
+        if (v) return j + 1;
+        j = n.next;
+      } else return j + 1; // else / endif
+    }
+    return j;
+  }
+  /*#end*/
+
+  finish(err) {
+    this.onLine && this.onLine(null);
+    this.setState("end");
+    if (!err) this.emit("end", { line: this.pos && this.pos.line });
+    this.endEl.innerHTML = `<b>${esc(tr(this.cfg, "おわり"))}</b>${err ? `<div class="err">${esc(err)}</div>` : ""}<button type="button">${esc(tr(this.cfg, "最初から"))}</button>`;
+    this.endEl.hidden = false;
+    this.endEl.querySelector("button").addEventListener("click", e => { e.stopPropagation(); this.onRestart && this.onRestart(); });
+  }
+
+  async exec(c, tok, inst) {
+    const o = c.opts, a = c.args;
+    const F = (v, d) => inst ? 0 : this.T(parseMs(v, d));
+    switch (c.name) {
+      case "bg": await this.setBg(a[0] || "", F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 500)); break;
+      case "chara": {
+        let face = null, pos = POS[o.pos] || null;
+        for (const x of a.slice(1)) { if (POS[x]) pos = POS[x]; else if (!face) face = x; }
+        await this.showChara(a[0], face, pos, F(o.fade, 250)); break;
+      }
+      case "hide": case "clear": {
+        const fade = F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 250);
+        if (c.name === "clear" || !a[0] || ALL.has(a[0])) await this.hideAll(fade); else await this.hideChara(a[0], fade);
+        break;
+      }
+      case "bgm":
+        if (!a[0] || STOP.has(a[0])) this.stopBgm(F(o.fade, 800));
+        else this.playBgm(a[0], num(o.vol, 0.8), F(o.fade, 0));
+        break;
+      case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
+      case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
+      case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
+      case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
+      case "flash": if (!inst && this.ts) await this.flash(o.color ?? a[0] ?? "#fff", this.T(parseMs(o.time ?? a[1], 300))); break;
+      case "fadeout": await this.fade(1, F(a[0] ?? o.time, 600), o.color ?? a[1]); break;
+      case "fadein": await this.fade(0, F(a[0] ?? o.time, 600)); break;
+      /*#if flags*/
+      case "set": {
+        if (c.bad) break;
+        const had = hasVar(this.vars, c.var), cur = had ? this.vars[c.var] : 0, v = evalExpr(c.expr, this.vars);
+        const to = c.op === "=" ? v : c.op === "+=" ? cur + v : c.op === "-=" ? cur - v : c.op === "*=" ? cur * v : (v ? cur / v : 0);
+        this.vars[c.var] = to;
+        if (isGlobalVar(c.var) && !inst) this.saveGlobals(); // 途中から再生するための状態の再現では保存しない
+        this.emit("var", { line: c.line, name: c.var, from: had ? cur : undefined, to }, inst);
+        break;
+      }
+      /*#end*/
+      case "layer": await this.layerCmd(c, inst); break;
+      case "unlayer": await this.unlayer(c, inst); break;
+      case "jump": return { jump: a[0] };
+      case "end": return { end: true };
+      case "scene": {
+        for (const it of (this.cfg.scenes[a[0]] || [])) {
+          const cc = parseCommand(it.text, it.line);
+          if (cc.name && !["jump", "end", "scene"].includes(cc.name)) {
+            if (inst && ["se", "wait", "shake", "flash"].includes(cc.name)) continue;
+            await this.exec(cc, tok, inst);
+          }
+        }
+        break;
+      }
+    }
+    this.check(tok);
+  }
+
+  // ----- visuals -----
+  async setBg(name, fade) {
+    const gen = this.tok; // 待っている間に再生し直されたら、古い再生は画面に触らない
+    const file = this.cfg.bg[name] ?? (looksFile(name) ? name : null);
+    const url = (await this.url(file)) || phBg(name);
+    if (gen !== this.tok) return;
+    this.bgName = name;
+    const layer = document.createElement("div");
+    layer.className = "bgimg"; layer.style.backgroundImage = `url("${url}")`;
+    layer.style.opacity = fade ? 0 : 1;
+    this.bgLayer.append(layer);
+    if (fade) { layer.getBoundingClientRect(); layer.style.transition = `opacity ${fade}ms ease`; layer.style.opacity = 1; await sleep(fade); }
+    if (gen !== this.tok) return;
+    [...this.bgLayer.children].forEach(ch => { if (ch !== layer) ch.remove(); });
+  }
+  freePos() {
+    const used = new Set([...this.charas.values()].map(c => c.pos));
+    return ["center", "left", "right"].find(p => !used.has(p)) || "center";
+  }
+  async showChara(name, face, pos, fade) {
+    if (!name) return;
+    const def = this.cfg.chars[name];
+    let c = this.charas.get(name);
+    face = face || (c && c.face) || (def && (def.def || def.order[0])) || "";
+    pos = pos || (c && c.pos) || (def && def.pos) || this.freePos();
+    const gen = this.tok;
+    const url = (c && c.face === face) ? null : ((await this.url(def && def.faces[face])) || phChara(name, face, def && def.color));
+    if (gen !== this.tok) return;
+    c = this.charas.get(name);
+    const isNew = !c;
+    if (isNew) {
+      const el = document.createElement("div"); el.className = "chara";
+      const img = document.createElement("img"); img.alt = ""; el.append(img);
+      c = { el, img }; this.charas.set(name, c); this.charaLayer.append(el);
+      el.style.opacity = fade ? 0 : 1;
+    }
+    c.el.classList.remove("pos-left", "pos-center", "pos-right"); c.el.classList.add("pos-" + pos);
+    if (url) c.img.src = url;
+    c.face = face; c.pos = pos;
+    if (isNew && fade) { c.el.getBoundingClientRect(); c.el.style.transition = `opacity ${fade}ms ease, left .35s ease, filter .2s`; c.el.style.opacity = 1; await sleep(fade); }
+  }
+  async hideChara(name, fade) {
+    const c = this.charas.get(name); if (!c) return;
+    this.charas.delete(name);
+    if (fade) { c.el.style.transition = `opacity ${fade}ms ease`; c.el.style.opacity = 0; await sleep(fade); }
+    c.el.remove();
+  }
+  async hideAll(fade) { await Promise.all([...this.charas.keys()].map(n => this.hideChara(n, fade))); }
+  setSpeaking(name) { for (const [n, c] of this.charas) c.el.classList.toggle("dim", !!name && n !== name); }
+  /*#if effects*/
+  async fade(to, ms, color) {
+    if (to === 1) { this.msg.classList.add("gone"); if (color) this.overlay.style.background = color; }
+    this.overlay.style.transition = ms ? `opacity ${ms}ms ease` : "none";
+    this.overlay.style.opacity = to;
+    if (ms) await sleep(ms);
+    if (to === 0) this.overlay.style.background = "#000";
+  }
+  async shake(power, ms) {
+    const px = ({ "弱": .006, weak: .006, "中": .012, mid: .012, medium: .012, "強": .024, strong: .024 })[power] ?? (isNum(power) ? parseFloat(power) / 1000 : .012);
+    const d = this.el.clientWidth * px, frames = [];
+    for (let k = 0; k < 8; k++) frames.push({ transform: `translate(${(Math.random() * 2 - 1) * d}px, ${(Math.random() * 2 - 1) * d}px)` });
+    frames.push({ transform: "none" });
+    await this.shaker.animate(frames, { duration: ms, easing: "linear" }).finished.catch(() => {});
+  }
+  async flash(color, ms) {
+    this.flashL.style.background = color;
+    await this.flashL.animate([{ opacity: .9 }, { opacity: 0 }], { duration: ms, easing: "ease-out" }).finished.catch(() => {});
+  }
+  /*#else*/
+  async fade() {} async shake() {} async flash() {}
+  /*#end*/
+
+  /*#if layers*/
+  // ---- レイヤー：画像を自由に置いて、位置・拡大・回転・透明度・合成方法をアニメーションで変える ----
+  // 名前が「背景」「画面」や登場中のキャラ名なら、その要素自体を動かす
+  layerTarget(name) {
+    if (name === "背景" || name === "bg") return { kind: "special", el: this.bgLayer, key: "bgProps", base: "" };
+    if (name === "画面" || name === "screen") return { kind: "special", el: this.shaker, key: "screenProps", base: "" };
+    const c = this.charas.get(name);
+    if (c && !this.layers.has(name)) return { kind: "chara", el: c.el, c, base: "translateX(-50%)" };
+    return null;
+  }
+  async layerCmd(c, inst) {
+    const name = c.args[0]; if (!name) return;
+    const opt = {}, rel = {};
+    for (let [k, v] of Object.entries(c.opts)) {
+      let sign = null; const m = k.match(/^(.*?)([+\-])$/);
+      if (m) { k = m[1]; sign = m[2]; }
+      k = KEY[k.toLowerCase()] || KEY[k] || k;
+      if (sign) rel[k] = sign === "-" ? -num(v, 0) : num(v, 0); else opt[k] = v;
+    }
+    const time = inst ? 0 : this.T(parseMs(opt.time, 0));
+    const ease = ({ "直線": "linear", linear: "linear", "加速": "ease-in", "ease-in": "ease-in", "減速": "ease-out", "ease-out": "ease-out" })[opt.ease] || "ease-in-out";
+    const special = this.layerTarget(name);
+    let L, props, el, base = "";
+    if (special) {
+      el = special.el; base = special.base;
+      props = special.kind === "chara" ? (special.c.lp = special.c.lp || { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blend: "normal" })
+        : (this[special.key] = this[special.key] || { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blend: "normal" });
+    } else {
+      const gen = this.tok;
+      L = this.layers.get(name);
+      const isNew = !L;
+      if (isNew) {
+        el = document.createElement("div"); el.className = "lyr";
+        L = { el, img: null, props: { x: 50, y: 50, scale: 1, rotate: 0, opacity: 1, blend: "normal", z: "front" } };
+        this.layers.set(name, L);
+      }
+      el = L.el; props = L.props;
+      if (c.args[1]) {
+        const file = this.cfg.images[c.args[1]] ?? (looksFile(c.args[1]) ? c.args[1] : null);
+        const url = (await this.url(file)) || phLayer(c.args[1]);
+        if (!L.img) { L.img = document.createElement("img"); L.img.alt = ""; el.append(L.img); }
+        if (gen !== this.tok) return;
+        L.img.src = url;
+        try { await L.img.decode(); } catch (e) {}
+        if (gen !== this.tok) return;
+        // 画像は「画面の高さ 720」を基準にした大きさで表示する
+        L.img.style.width = `calc(${L.img.naturalWidth || 320} * 100cqmin / 720)`;
+      }
+      el.classList.toggle("group", !L.img);
+      if (opt.z) props.z = /^(奥|back)$/i.test(opt.z) ? "back" : "front";
+      if (opt.parent !== undefined) props.parent = opt.parent; // 親は指定し直すまで変わらない
+      const parent = props.parent && props.parent !== name && this.layers.get(props.parent);
+      const box = parent ? parent.el : props.z === "back" ? this.layersBack : this.layersFront;
+      if (el.parentNode !== box) box.append(el);
+      if (isNew && time && opt.opacity === undefined) { props.opacity = 0; this.applyLayer(el, props, "", 0); props.opacity = 1; }
+    }
+    for (const k of ["x", "y", "scale", "rotate", "opacity"]) {
+      if (opt[k] !== undefined) props[k] = num(opt[k], props[k]);
+      if (rel[k] !== undefined) props[k] += rel[k];
+    }
+    if (opt.blend) props.blend = ({ "通常": "normal", "乗算": "multiply", "スクリーン": "screen", "加算": "plus-lighter", "オーバーレイ": "overlay" })[opt.blend] || opt.blend;
+    this.applyLayer(el, props, base, time, ease, !!special);
+    if (time && !/^(なし|no|false|off)$/i.test(opt.wait || "")) await sleep(time);
+  }
+  applyLayer(el, p, base, time, ease = "ease-in-out", special = false) {
+    const tr = `${time}ms ${ease}`;
+    el.style.transition = time ? `left ${tr}, top ${tr}, transform ${tr}, opacity ${tr}, filter .2s` : "none";
+    if (special) el.style.transform = `${base} translate(${p.x}cqw, ${p.y}cqh) rotate(${p.rotate}deg) scale(${p.scale})`;
+    else { el.style.left = p.x + "%"; el.style.top = p.y + "%"; el.style.transform = `translate(-50%, -50%) rotate(${p.rotate}deg) scale(${p.scale})`; }
+    el.style.opacity = p.opacity; el.style.mixBlendMode = p.blend;
+    if (!time) el.getBoundingClientRect();
+  }
+  async unlayer(c, inst) {
+    const name = c.args[0], time = inst ? 0 : this.T(parseMs(c.opts.time ?? (isNum(c.args[1]) ? c.args[1] : undefined), 0));
+    const names = !name || ALL.has(name) ? [...this.layers.keys()] : [name];
+    const jobs = names.map(async n => {
+      const sp = this.layerTarget(n);
+      if (sp) { // 背景・画面・キャラは元の状態に戻す
+        const p = { x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blend: "normal" };
+        if (sp.kind === "chara") sp.c.lp = null; else this[sp.key] = null;
+        this.applyLayer(sp.el, p, sp.base, time, "ease-in-out", true);
+        if (time) await sleep(time);
+        return;
+      }
+      const L = this.layers.get(n); if (!L) return;
+      this.layers.delete(n);
+      if (time) { L.el.style.transition = `opacity ${time}ms ease`; L.el.style.opacity = 0; await sleep(time); }
+      L.el.remove();
+    });
+    await Promise.all(jobs);
+  }
+  /*#else*/
+  async layerCmd() {} async unlayer() {}
+  /*#end*/
+
+  // ----- text & choices -----
+  async say(n, tok, instant) {
+    this.msg.classList.remove("gone"); this.endEl.hidden = true;
+    const ch = n.speaker ? this.cfg.chars[n.speaker] : null;
+    if (n.speaker) {
+      if (ch) await this.showChara(n.speaker, n.face, null, instant ? 0 : this.T(200));
+      this.nameEl.textContent = interp(n.speaker, this.vars); this.nameEl.hidden = false;
+      this.nameEl.style.setProperty("--nc", (ch && ch.color) || "#c9d1e0");
+    } else this.nameEl.hidden = true;
+    this.setSpeaking(ch ? n.speaker : null);
+    this.check(tok);
+    this.textEl.textContent = ""; this.nextEl.hidden = true;
+    /*#if comfort*/
+    // 既読スキップ：未読の文章に来たら止まる（Ctrl を押している間は未読も飛ばす）
+    const rk = this.readKeyOf(n);
+    if (this.skipMode && !this.readSet.has(rk) && !this.forceSkip) this.setSkip(false);
+    const skipping = this.skipMode || this.forceSkip;
+    /*#else*/
+    const skipping = false;
+    /*#end*/
+    this.typing = true; this.skip = !!instant || skipping; this.setState("typing");
+    const speed = this.T(this.cfg.settings.speed);
+    for (const s of n.segs) {
+      if (s.t === "s" || s.t === "r") {
+        const tn = document.createTextNode("");
+        if (s.t === "r") {
+          // ルビ：振り仮名は最初から出し、親文字を1文字ずつ表示する
+          const rb = document.createElement("ruby"), rt = document.createElement("rt");
+          rt.textContent = s.ruby; rb.append(tn, rt); this.textEl.append(rb);
+        } else this.textEl.append(tn);
+        const chars = Array.from(s.t === "r" ? s.base : interp(s.s, this.vars));
+        for (let k = 0; k < chars.length; k++) {
+          if (this.skip || !speed) { tn.data += chars.slice(k).join(""); break; }
+          tn.data += chars[k]; await sleep(speed); this.check(tok);
+        }
+      } else {
+        const c = s.c;
+        if (c.name === "br") this.textEl.append(document.createElement("br"));
+        else if (c.name === "wait") { if (!this.skip && this.ts) { await sleep(this.T(parseMs(c.args[0] ?? c.opts.time, 500))); this.check(tok); } }
+        else if (c.name === "shake" || c.name === "flash" || c.name === "se") { this.exec(c, tok, false).catch(() => {}); }
+        else if (!["jump", "end", "scene"].includes(c.name)) await this.exec(c, tok, false);
+      }
+    }
+    this.typing = false; this.nextEl.hidden = false;
+    this.lastLen = this.textEl.textContent.length;
+    /*#if comfort*/
+    this.markRead(rk); this.pushHistory(n);
+    if (skipping && !this.rp) { await sleep(30); this.check(tok); return; }
+    /*#end*/
+    // クリック待ちのアイコン：右下（既定）か、文章の直後
+    const inline = this.cfg.ui && this.cfg.ui.waitPos === "inline";
+    this.nextEl.classList.toggle("inline", inline);
+    if (inline) this.textEl.append(this.nextEl); else if (this.nextEl.parentNode !== this.msg) this.msg.append(this.nextEl);
+    await this.waitClick(); this.check(tok);
+  }
+  async choose(n, tok) {
+    const shown = n.options.filter(o => !o.cond || !!evalExpr(o.cond, this.vars));
+    this.emit("choice", { line: n.line, options: shown.map(o => interp(o.text, this.vars)), hidden: n.options.length - shown.length });
+    if (!shown.length) { this.emit("error", { line: n.line, msg: "表示できる選択肢がないので、次の行へ進みます" }); return null; }
+    if (this.rp && this.rp.choices.length) {
+      const want = this.rp.choices.shift(), o = shown.find(x => x.oi === want.oi);
+      // 選択肢は番号で照合する。同じ言語の記録なら文言も一致するか確かめる
+      if (o && (!this.rp.sameLang || o.text === want.text)) return o;
+      this.emit("replay", { phase: "mismatch", line: n.line, want: want.text });
+      this.endReplay("mismatch");
+    } else if (this.rp) this.endReplay("reached");
+    this.setSkip(false);
+    this.choosing = true; this.nextEl.hidden = true; this.setState("choice");
+    this.choicesEl.innerHTML = ""; this.choicesEl.hidden = false;
+    const picked = await new Promise(res => {
+      shown.forEach(o => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = interp(o.text, this.vars);
+        b.addEventListener("click", e => { e.stopPropagation(); res(o); });
+        this.choicesEl.append(b);
+      });
+    });
+    this.choicesEl.hidden = true; this.choicesEl.innerHTML = ""; this.choosing = false;
+    this.setState("running");
+    this.check(tok);
+    return picked;
+  }
+
+  // ----- audio -----
+  toast(t) {
+    if (!this.debug) return;
+    const d = document.createElement("div"); d.className = "toast"; d.textContent = t;
+    this.toastsEl.append(d); setTimeout(() => d.remove(), 2500);
+  }
+  /*#if audio*/
+  ramp(au, to, ms) {
+    return new Promise(res => {
+      const from = au.volume, t0 = performance.now();
+      const step = t => { const k = Math.min(1, (t - t0) / ms); au.volume = from + (to - from) * k; k < 1 ? requestAnimationFrame(step) : res(); };
+      requestAnimationFrame(step);
+    });
+  }
+  playBgm(name, vol, fade) {
+    if (this.bgmName === name && this.bgm) return;
+    this.stopBgm(300);
+    this.bgmName = name;
+    const file = normPath(this.cfg.bgm[name] ?? (looksFile(name) ? name : null));
+    // 読み込み済みならそれを使い、まだなら通信しながら再生（全部読み終わるのを待たない）
+    const peek = file ? this.res.peek(file) : null;
+    const url = peek === undefined ? this.res.streamUrl(file) : peek;
+    this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
+    if (!url) return;
+    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : Math.min(1, vol); this.bgm = au;
+    au.play().catch(() => { this.pendingBgm = au; });
+    if (fade) this.ramp(au, Math.min(1, vol), fade);
+  }
+  stopBgm(fade) {
+    const au = this.bgm; this.bgm = null; this.bgmName = null;
+    if (!au) return;
+    if (!fade) { au.pause(); return; }
+    this.ramp(au, 0, fade).then(() => au.pause());
+  }
+  async playSe(name, vol) {
+    const url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
+    if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
+    const au = new Audio(url); au.volume = Math.min(1, vol); au.play().catch(() => {});
+  }
+  /*#else*/
+  playBgm() {} stopBgm() {} async playSe() {}
+  /*#end*/
+}

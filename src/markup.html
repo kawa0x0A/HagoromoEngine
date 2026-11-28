@@ -1,0 +1,205 @@
+<header class="bar">
+  <div class="brand"><b>Hagoromo</b><span>ノベルエディタ 試作版</span></div>
+  <span class="chip" id="assetCount">素材 0件</span>
+  <label class="btn hide-narrow" for="assetDir" title="素材フォルダを丸ごと読み込みます（PC向け）">フォルダを読み込む</label>
+  <input class="file-in" type="file" id="assetDir" webkitdirectory multiple>
+  <label class="btn" for="assetFiles"><span>素材<span class="hide-narrow">ファイル</span>を追加</span></label>
+  <input class="file-in" type="file" id="assetFiles" multiple accept="image/*,audio/*">
+  <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
+  <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
+  <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
+  <button class="btn primary" id="exportBtn" type="button">ゲームを書き出す</button>
+</header>
+<div class="notice" id="notice" role="status" hidden></div>
+
+<main>
+  <section class="pane editor-pane" aria-label="エディタ">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tab-scenario" aria-selected="true" type="button">scenario.md</button>
+      <button class="tab" role="tab" id="tab-config" aria-selected="false" type="button">config.md</button>
+      <button class="tab" role="tab" id="tab-assets" aria-selected="false" type="button">素材</button>
+      <button class="tab" role="tab" id="tab-ref" aria-selected="false" type="button">書き方</button>
+      <span class="chip" id="status">行 1</span>
+    </div>
+    <div class="ed" id="ed-scenario"><pre aria-hidden="true"></pre><textarea id="src-scenario" spellcheck="false" aria-label="シナリオ"></textarea></div>
+    <div class="ed" id="ed-config" hidden><pre aria-hidden="true"></pre><textarea id="src-config" spellcheck="false" aria-label="設定"></textarea></div>
+    <div class="ref" id="ed-assets" hidden></div>
+    <div class="ref" id="ed-ref" hidden>
+      <h3>シナリオ（scenario.md）</h3>
+      <p>普段は原稿を書く感覚で、地の文と台詞だけを並べます。演出は <code>@</code> で始まる行で足します。</p>
+      <div class="tw"><table>
+        <tr><th>書き方</th><th>意味</th></tr>
+        <tr><td><code># ラベル名</code></td><td>分岐先の目印。見出しとして書きます</td></tr>
+        <tr><td>普通の行</td><td>地の文。1行で1クリック</td></tr>
+        <tr><td><code>名前「台詞」</code></td><td>台詞。設定にいるキャラなら立ち絵も自動で表示し、話していないキャラは少し暗くなります</td></tr>
+        <tr><td><code>名前(表情)「台詞」</code></td><td>表情を切り替えて台詞を表示</td></tr>
+        <tr><td><code>- 文言 → ラベル</code></td><td>選択肢。<code>-&gt;</code> や <code>[文言](#ラベル)</code> でも書けます。飛び先を省くと次の行へ進みます</td></tr>
+        <tr><td><code>@場面 名前</code></td><td>config.md に登録したまとめ演出を実行</td></tr>
+        <tr><td><code>// メモ</code>、<code>&lt;!-- メモ --&gt;</code></td><td>コメント</td></tr>
+        <tr><td><code>｜漢字《かんじ》</code>、<code>漢字《かんじ》</code></td><td>ルビ。<code>｜</code>を省くと、直前に続く漢字に振ります</td></tr>
+        <tr><td><code>[wait 500]</code> など</td><td>台詞の途中に入れる演出。<code>[揺れ]</code> <code>[flash]</code> <code>[改行]</code></td></tr>
+      </table></div>
+      <h3>命令（日本語・英語どちらでも）</h3>
+      <div class="tw"><table>
+        <tr><th>命令</th><th>例</th></tr>
+        <tr><td><code>@背景</code> / <code>@bg</code></td><td><code>@背景 教室_夕 フェード=1200</code></td></tr>
+        <tr><td><code>@立ち絵</code> / <code>@chara</code></td><td><code>@chara みお 笑 right</code></td></tr>
+        <tr><td><code>@退場</code> / <code>@hide</code></td><td><code>@退場 あかね</code>、<code>@hide all</code></td></tr>
+        <tr><td><code>@BGM</code> / <code>@bgm</code></td><td><code>@bgm 日常 vol=0.6 fade=2000</code>、<code>@BGM 停止</code></td></tr>
+        <tr><td><code>@効果音</code> / <code>@se</code></td><td><code>@効果音 チャイム</code></td></tr>
+        <tr><td><code>@待機</code> / <code>@wait</code></td><td><code>@待機 1.5秒</code>、<code>@wait 800</code></td></tr>
+        <tr><td><code>@揺れ</code> / <code>@shake</code></td><td><code>@揺れ 強</code>（弱・中・強）</td></tr>
+        <tr><td><code>@フラッシュ</code> / <code>@flash</code></td><td><code>@flash 色=#fff</code></td></tr>
+        <tr><td><code>@暗転</code> / <code>@fadeout</code>、<code>@明転</code> / <code>@fadein</code></td><td><code>@暗転 1000</code></td></tr>
+        <tr><td><code>@ジャンプ</code> / <code>@jump</code></td><td><code>@jump 結末</code></td></tr>
+        <tr><td><code>@終了</code> / <code>@end</code></td><td>ここで終わり</td></tr>
+      </table></div>
+      <p>オプション名も両対応です：<code>fade</code>=<code>フェード</code>、<code>pos</code>=<code>位置</code>、<code>vol</code>=<code>音量</code>、<code>time</code>=<code>時間</code>、<code>color</code>=<code>色</code>。位置は <code>左/中央/右</code> か <code>left/center/right</code>。</p>
+      <h3>設定（config.md）</h3>
+      <p><code># キャラクター</code> <code># 背景</code> <code># BGM</code> <code># 効果音</code> <code># 場面</code> <code># 設定</code> の見出しごとに、<code>- 名前: ファイル</code> の形で登録します。シナリオには登録名だけを書けばよく、ファイル名は出てきません。</p>
+      <p><code># 設定</code> には <code>タイトル</code>、<code>文字速度</code>（1文字あたりのミリ秒）、<code>先読み</code>（選択肢を何段先まで先読みするか。初期値は1）を書けます。</p>
+      <h3>レイヤー演出</h3>
+      <p>画像を自由に置いて、位置・大きさ・回転・透明度・合成方法を変えられます。<code>時間=</code> を付けるとその時間をかけて変化します。</p>
+      <div class="tw"><table>
+        <tr><th>書き方</th><th>意味</th></tr>
+        <tr><td><code>@レイヤー 雲 雲画像 横=30 縦=20</code></td><td>レイヤー「雲」に画像を置く。画像は config.md の <code># 画像</code> に登録します。横・縦は画面に対する位置（%、画像の中心）</td></tr>
+        <tr><td><code>@レイヤー 雲 横+=40 時間=5000</code></td><td>今の位置から右へ 40% 動かす。<code>+=</code> <code>-=</code> で今の値からの変化</td></tr>
+        <tr><td><code>拡大=1.2 回転=15 透明度=0.5</code></td><td>大きさ（倍率）・回転（度）・透明度（0〜1）</td></tr>
+        <tr><td><code>合成=スクリーン</code></td><td>通常・乗算・スクリーン・加算・オーバーレイ</td></tr>
+        <tr><td><code>重なり=奥</code>　<code>親=空</code></td><td>奥：背景と立ち絵のあいだに置く（既定は立ち絵より手前）。親：別のレイヤーの中に入れ、まとめて動かす（画像のないレイヤーはグループになります）</td></tr>
+        <tr><td><code>動き=減速</code>　<code>待つ=なし</code></td><td>動き方（直線・なめらか・加速・減速）。待つ=なし で動きの終わりを待たずに次へ進む</td></tr>
+        <tr><td><code>@レイヤー 背景 拡大=1.1 時間=5000</code></td><td>名前に「背景」「画面」や登場中のキャラ名を書くと、その要素自体を動かす（横・縦は画面に対するずれ）</td></tr>
+        <tr><td><code>@レイヤー消去 雲 時間=500</code></td><td>レイヤーを消す。<code>全部</code> ですべて。背景・画面・キャラは元の状態に戻ります</td></tr>
+      </table></div>
+      <p>英語では <code>@layer</code> / <code>@unlayer</code>、<code>x y scale rotate opacity blend z parent ease wait time</code>。</p>
+      <h3>UIの見た目（config.md の # UI）</h3>
+      <p>何も書かなければ、画像なしの標準の見た目と端末のフォントで表示します。書いたものだけが変わります。</p>
+      <div class="tw"><table>
+        <tr><th>書き方</th><th>意味</th></tr>
+        <tr><td><code>- メッセージ枠: ui/window.png 24</code></td><td>メッセージ枠の画像。数字は「伸ばさない幅」（画像のピクセル）。画像を9分割し、四隅はそのまま、辺と中央だけ伸ばします。<code>24 32 24 32</code>（上 右 下 左）とも書けます</td></tr>
+        <tr><td><code>- 名前欄:</code> <code>- 選択肢:</code> <code>- 選択肢（選択中）:</code></td><td>同じ形で名前欄・選択肢の画像</td></tr>
+        <tr><td><code>- クリック待ち: ui/wait.png</code></td><td>クリック待ちのアイコン</td></tr>
+        <tr><td><code>- 書字方向: 縦</code></td><td>縦書き。横長の画面では右側、縦長の画面では下側に枠を置きます</td></tr>
+        <tr><td><code>- クリック待ち位置: 文末</code></td><td>クリック待ちのアイコンを文章の直後に出します（既定は枠の右下）</td></tr>
+        <tr><td><code>- 文字色: #ffffff</code>　<code>- 文字サイズ: 1.2</code></td><td>文章の色と大きさ（標準を 1 とした倍率）</td></tr>
+        <tr><td><code>- フォント: fonts/MyFont.ttf</code></td><td>同梱するフォント。書き出すときに、このゲームで使う文字だけに絞ります（.ttf / .otf）。フォントにない文字は端末のフォントで表示します。フォントのライセンスで Web への埋め込みが許されているか確認してください</td></tr>
+      </table></div>
+      <p>画像の大きさは、画面の高さ 720 を基準にした大きさで表示します（「伸ばさない幅 24」なら、高さ 720 の画面で 24 ピクセル分）。</p>
+      <h3>エンジンの文言と言語（# 文言、言語）</h3>
+      <p>「はじめる」「おわり」「タイトルに戻る」など、エンジンが出す文言は <code># 文言</code> で差し替えられます。左に今の文言、右に新しい文言を書きます。例：<code>- はじめる: Start</code>。<code>{size}</code> などの部分はそのまま残してください。<code># 設定</code> の <code>- 言語: en</code> で、書き出すゲームの言語を指定します（不具合報告の記録にも入ります）。</p>
+      <details><summary>差し替えられる文言の一覧</summary><p id="uiTextList"></p></details>
+      <h3>変数とフラグ</h3>
+      <div class="tw"><table>
+        <tr><th>書き方</th><th>意味</th></tr>
+        <tr><td><code>@変数 好感度 = 0</code><br><code>@set 好感度 += 1</code></td><td>変数に値を入れる。<code>= += -= *= /=</code> が使えます。値は数・文字列（<code>"…"</code> か <code>「…」</code>）・<code>true/false</code></td></tr>
+        <tr><td><code>@もし 好感度 &gt;= 3 → 告白</code></td><td>条件を満たすときだけラベルへ移動。英語は <code>@if</code></td></tr>
+        <tr><td><code>@もし 条件</code> … <code>@でなければもし 条件</code> … <code>@でなければ</code> … <code>@ここまで</code></td><td>条件で書く内容を切り替える。英語は <code>@if / @elseif / @else / @endif</code></td></tr>
+        <tr><td><code>- 告白する → 告白 もし 好感度 &gt;= 3</code></td><td>条件を満たすときだけ表示する選択肢。<code>if</code> でも書けます</td></tr>
+        <tr><td><code>{名前}</code></td><td>文章・名前欄・選択肢の中で変数の値を表示</td></tr>
+      </table></div>
+      <p>条件には <code>== != &lt; &lt;= &gt; &gt;=</code>、<code>+ - * / %</code>、<code>かつ / または / not</code>（<code>and / or / &amp;&amp; / ||</code> も可）と括弧が使えます。値を入れていない変数は 0 として扱い、チェックで知らせます。</p>
+      <h3>遊びやすさの機能</h3>
+      <p>メッセージ枠の右上に「履歴・オート・スキップ・隠す」のボタンが出ます。スキップは既読の文章だけを飛ばし、未読の文章か選択肢で止まります。既読はブラウザに残ります。PC では Ctrl を押している間は未読も飛ばし、ホイールを上に回すと履歴、A（オート）・S（スキップ）・H（隠す）・L（履歴）のキーも使えます。スマホでは下にスワイプで履歴、長押しで枠を隠します。<code># 設定</code> の <code>- 遊びやすさ機能: なし</code> で外せます。</p>
+      <p><code>共通.</code> で始まる変数（例：<code>@変数 共通.クリア = true</code>）は、ブラウザを閉じても残ります。クリア後の特典や、最初の画面の切り替えに使えます。</p>
+      <h3>不具合報告の記録と再現</h3>
+      <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
+      <h3>素材と書き出し</h3>
+      <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
+      <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
+      <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
+      <h3>リリース版の検証</h3>
+      <p>「zipを検証」で書き出したzipを読み込むと、その中のゲームをそのままのコードでプレビュー欄で動かします。デバッグパネルはリリース版につながり、状態・ログ・ジャンプ・通信の再現が使えます。エディタの内容が書き出し時と同じなら、実行中の行もハイライトされます。</p>
+      <h3>プレビュー</h3>
+      <p>書き換えると、カーソルのある行から自動で再生し直します。それより前の背景・立ち絵・BGMの状態は、上から順に辿って再現します。素材を読み込んでいない場合は仮の画像を表示します。<code>Ctrl</code>+<code>Enter</code> でもカーソル行から再生できます。</p>
+    </div>
+  </section>
+
+  <section class="pane preview-pane" aria-label="プレビュー">
+    <div class="ptools">
+      <button class="btn primary" id="playTop" type="button">▶ 最初から</button>
+      <button class="btn" id="playCursor" type="button">▶ カーソル行から <span class="k hide-narrow">Ctrl+Enter</span></button>
+      <label class="toggle"><input type="checkbox" id="autoPreview" checked> 自動プレビュー</label>
+      <label class="toggle" title="使わない機能を外した、書き出すときと同じゲームでプレビューします"><input type="checkbox" id="liveBuild"> 書き出しと同じ構成</label>
+      <span class="sp"></span>
+      <div class="seg" role="group" aria-label="画面の向き">
+        <button type="button" id="modePC" aria-pressed="true">PC</button>
+        <button type="button" id="modeSP" aria-pressed="false">スマホ</button>
+      </div>
+      <button class="btn" id="fullscreen" type="button">全画面</button>
+    </div>
+    <div class="relbar" id="relBar" hidden>
+      <b id="relHead">リリース版を検証中</b><span class="meta" id="relMeta"></span><span class="pill" id="relSame"></span>
+      <span class="sp"></span>
+      <button class="btn sm" id="relLoad" type="button">シナリオと素材をエディタに読み込む</button>
+      <button class="btn sm" id="relClose" type="button">プレビューに戻る</button>
+    </div>
+    <div class="stage-wrap" id="stageWrap">
+      <div class="stage" id="stage" tabindex="0" aria-label="ゲーム画面。クリックかEnterで進みます"></div>
+      <iframe class="relframe" id="relFrame" title="リリース版のゲーム" hidden></iframe>
+    </div>
+    <div class="dock" id="dock">
+      <div class="dock-tabs" role="tablist">
+        <button class="dtab" role="tab" id="dtab-problems" aria-selected="true" type="button">チェック <span class="cnt" id="probCount"></span></button>
+        <button class="dtab" role="tab" id="dtab-debug" aria-selected="false" type="button">デバッグ</button>
+      </div>
+      <div class="problems" id="problems"></div>
+      <div class="debug" id="debug" hidden>
+        <div class="dbg-grid">
+          <section>
+            <h5>現在</h5>
+            <dl class="kv" id="dbgState"></dl>
+          </section>
+          <section>
+            <h5>操作</h5>
+            <div class="row"><select id="dbgLabel" aria-label="ジャンプ先のラベル"></select><button class="btn sm" id="dbgJump" type="button">ジャンプ</button></div>
+            <div class="row"><span class="rl">演出速度</span>
+              <div class="seg sm" id="dbgSpeed" role="group" aria-label="演出速度">
+                <button type="button" data-k="1" aria-pressed="true">等速</button><button type="button" data-k="0.25" aria-pressed="false">速い</button><button type="button" data-k="0" aria-pressed="false">一瞬</button>
+              </div>
+            </div>
+            <label class="toggle"><input type="checkbox" id="dbgAuto"> 自動で送る（選択肢では止まる）</label>
+            <div class="row"><span class="rl">通信</span>
+              <select id="dbgNet" aria-label="通信の速さ">
+                <option value="none">待ちなし</option>
+                <option value="fast">速い回線</option>
+                <option value="4g">モバイル（4G）</option>
+                <option value="3g">遅い回線（3G）</option>
+                <option value="unstable">不安定（3割失敗）</option>
+              </select>
+              <button class="btn sm" id="dbgClear" type="button">素材キャッシュを消す</button>
+            </div>
+            <div class="row"><button class="btn sm" id="dbgForget" type="button">既読と共通変数を消す</button></div>
+          </section>
+          <section>
+            <h5>変数</h5>
+            <div id="dbgVars"></div>
+            <form class="row addvar" id="dbgAddVar">
+              <input id="dbgNewName" placeholder="変数名" aria-label="追加する変数の名前" autocomplete="off">
+              <input id="dbgNewVal" placeholder="値" aria-label="追加する変数の値" autocomplete="off">
+              <button class="btn sm" type="submit">設定</button>
+            </form>
+          </section>
+          <section>
+            <h5>素材の読み込み</h5>
+            <div id="dbgAssets"></div>
+          </section>
+        </div>
+        <details class="dbg-replay" id="dbgReplayBox">
+          <summary>不具合報告の記録から再現</summary>
+          <textarea id="dbgReplayText" rows="3" spellcheck="false" placeholder="ゲームの「不具合報告用の記録」でコピーした内容を貼り付けます" aria-label="不具合報告の記録"></textarea>
+          <div class="row">
+            <button class="btn sm primary" id="dbgReplay" type="button">再現する</button>
+            <button class="btn sm" id="dbgReport" type="button">今の状態を記録としてコピー</button>
+          </div>
+          <p class="sub" id="dbgReplayInfo"></p>
+        </details>
+        <section class="dbg-log">
+          <div class="loghead"><h5>ログ</h5><span class="sp"></span>
+            <label class="toggle sm"><input type="checkbox" id="dbgAssetLog" checked> 素材</label>
+            <button class="btn sm" id="dbgCopy" type="button">コピー</button><button class="btn sm" id="dbgClearLog" type="button">消去</button></div>
+          <ol class="log" id="dbgLog"></ol>
+        </section>
+      </div>
+    </div>
+  </section>
+</main>

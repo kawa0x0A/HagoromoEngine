@@ -1,0 +1,121 @@
+
+/* ---------- game stage: its own fixed look, shared with the exported player ---------- */
+.stage {
+  position: relative; overflow: hidden; container-type: size; background: #000; color: #f4f1ea;
+  width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16);
+  font-family: var(--font-game, var(--font-ui)); user-select: none; -webkit-user-select: none; cursor: pointer; outline: none;
+  --fs: calc(4.1cqh * var(--ui-size, 1));
+}
+.stage.portrait { width: min(100cqw, 100cqh * 9 / 16); height: min(100cqh, 100cqw * 16 / 9); --fs: calc(2.45cqh * var(--ui-size, 1)); }
+.shaker, .bglayer, .charalayer, .overlay, .flashlayer { position: absolute; inset: 0; }
+.bgimg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.layers-back, .layers-front { position: absolute; inset: 0; pointer-events: none; }
+.lyr { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.lyr.group { width: 100%; height: 100%; }
+.lyr img { display: block; max-width: none; pointer-events: none; }
+.chara { position: absolute; bottom: 0; height: 90%; transform: translateX(-50%); transition: left .35s ease, filter .2s; }
+.stage.portrait .chara { height: 68%; bottom: 24%; }
+.chara img { height: 100%; width: auto; display: block; pointer-events: none; }
+.chara.pos-left { left: 24%; } .chara.pos-center { left: 50%; } .chara.pos-right { left: 76%; }
+.stage.portrait .chara.pos-left { left: 28%; } .stage.portrait .chara.pos-right { left: 72%; }
+.chara.dim { filter: brightness(.7) saturate(.85); }
+.overlay { background: #000; opacity: 0; pointer-events: none; }
+.flashlayer { opacity: 0; pointer-events: none; }
+.msg {
+  position: absolute; left: 3%; right: 3%; bottom: 4%; min-height: 25%;
+  background: linear-gradient(180deg, rgba(14,16,26,.78), rgba(14,16,26,.9));
+  border: 1px solid rgba(255,255,255,.14); border-radius: 1.2cqmin;
+  padding: calc(var(--fs) * .9) calc(var(--fs) * 1.1); box-sizing: border-box;
+  font-size: var(--fs); line-height: 1.75; letter-spacing: .03em; z-index: 3;
+}
+.stage.portrait .msg { min-height: 21%; }
+.msg.gone { visibility: hidden; }
+.msg .name {
+  position: absolute; top: 0; left: calc(var(--fs) * 1.1); transform: translateY(-62%);
+  background: rgba(14,16,26,.92); border: 1px solid rgba(255,255,255,.16); border-bottom: 2px solid var(--nc, #c9d1e0);
+  padding: calc(var(--fs) * .12) calc(var(--fs) * .7); border-radius: .8cqmin;
+  font-size: calc(var(--fs) * .85); font-weight: 700; color: #fff;
+}
+.msg .text { white-space: pre-wrap; text-shadow: 0 1px 2px rgba(0,0,0,.5); line-break: strict; word-break: normal; overflow-wrap: break-word; hanging-punctuation: allow-end; }
+.msg .text rt { font-size: .5em; letter-spacing: 0; }
+.msg .next.inline { position: static; display: inline-block; vertical-align: middle; margin-inline-start: .25em; }
+/* 縦書き：横長の画面では右側に縦長の枠、縦長の画面では下側に枠を置き、右から左へ書く */
+.stage.vertical .msg { writing-mode: vertical-rl; left: auto; right: 3%; top: 5%; bottom: 5%; min-height: 0; min-width: 24%; max-width: 62%;
+  padding: calc(var(--fs) * 1.1) calc(var(--fs) * .9); line-height: 1.85; }
+.stage.vertical .msg .name { writing-mode: horizontal-tb; top: 0; left: auto; right: calc(var(--fs) * .9); transform: translateY(-62%); }
+.stage.vertical .msg .next:not(.inline) { right: auto; left: calc(var(--fs) * .5); bottom: calc(var(--fs) * .9); }
+.stage.vertical.portrait .msg { top: auto; left: 3%; right: 3%; height: 40%; max-width: none; }
+.msg .next {
+  position: absolute; right: calc(var(--fs) * .9); bottom: calc(var(--fs) * .6);
+  width: 0; height: 0; border-left: calc(var(--fs) * .3) solid transparent; border-right: calc(var(--fs) * .3) solid transparent;
+  border-top: calc(var(--fs) * .4) solid #f4f1ea; animation: bob 1s ease-in-out infinite;
+}
+@keyframes bob { 50% { transform: translateY(30%); opacity: .6; } }
+.choices {
+  position: absolute; inset: 0 0 30% 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  gap: calc(var(--fs) * .55); z-index: 4; background: rgba(0,0,0,.25);
+}
+.choices button {
+  width: min(70%, 34em); font-size: calc(var(--fs) * .95); font-family: inherit; color: #fff;
+  padding: calc(var(--fs) * .45) var(--fs); border-radius: 99px; border: 1px solid rgba(255,255,255,.4);
+  background: rgba(20, 26, 44, .82); cursor: pointer; transition: background .15s, transform .15s;
+}
+.stage.portrait .choices button { width: 84%; }
+.choices button:hover, .choices button:focus-visible { background: rgba(60, 90, 170, .92); transform: scale(1.02); outline: none; }
+.endcard {
+  position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; gap: calc(var(--fs) * .8);
+  text-align: center; background: rgba(0,0,0,.6); font-size: var(--fs);
+}
+.endcard b { font-family: var(--font-brand); font-size: calc(var(--fs) * 1.5); letter-spacing: .3em; }
+.endcard .err { color: #ffb3a8; font-size: calc(var(--fs) * .8); max-width: 30em; }
+.endcard button {
+  justify-self: center; font: inherit; font-size: calc(var(--fs) * .75); color: #fff; background: transparent;
+  border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: calc(var(--fs) * .25) calc(var(--fs) * .9);
+}
+.toasts { position: absolute; top: 3%; left: 3%; z-index: 7; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.toast {
+  font-size: calc(var(--fs) * .55); background: rgba(0,0,0,.6); color: #e8ecf5; padding: .3em .8em; border-radius: 99px;
+  border: 1px solid rgba(255,255,255,.18); animation: tin 2.4s ease forwards;
+}
+@keyframes tin { 0% { opacity: 0; transform: translateY(-4px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+.loading {
+  position: absolute; right: 3%; top: 3%; z-index: 8; font-size: calc(var(--fs) * .55); color: #e8ecf5;
+  background: rgba(0,0,0,.6); padding: .3em .9em; border-radius: 99px; border: 1px solid rgba(255,255,255,.18);
+}
+@media (prefers-reduced-motion: reduce) {
+  .msg .next, .toast { animation: none; }
+  .chara { transition: none; }
+}
+/*#if skin*/
+/* # UI で指定した画像。9分割して四隅はそのまま、辺と中央だけ伸ばす */
+.stage.sk-msg .msg, .stage.sk-name .msg .name, .stage.sk-choice .choices button {
+  background: none; border-radius: 0; box-shadow: none; border-style: solid; border-color: transparent; border-image-width: 1; border-image-repeat: stretch;
+}
+.stage.sk-msg .msg { border-width: var(--ui-msg-bw); border-image-source: var(--ui-msg); border-image-slice: var(--ui-msg-sl) fill; }
+.stage.sk-name .msg .name { border-width: var(--ui-name-bw); border-image-source: var(--ui-name); border-image-slice: var(--ui-name-sl) fill; }
+.stage.sk-choice .choices button { border-width: var(--ui-choice-bw); border-image-source: var(--ui-choice); border-image-slice: var(--ui-choice-sl) fill; }
+.stage.sk-choice.sk-choiceOn .choices button:hover, .stage.sk-choice.sk-choiceOn .choices button:focus-visible {
+  border-width: var(--ui-choiceOn-bw); border-image-source: var(--ui-choiceOn); border-image-slice: var(--ui-choiceOn-sl) fill; background: none;
+}
+.stage.sk-wait .msg .next { border: 0; width: var(--fs); height: var(--fs); background: var(--ui-wait) center / contain no-repeat; }
+.stage.sk-color .msg, .stage.sk-color .choices button { color: var(--ui-color); }
+/*#end*/
+/*#if comfort*/
+/* 遊びやすさの機能：枠の右上の小さなボタン、履歴、枠を隠す */
+.qm { position: absolute; z-index: 4; right: 3.5%; bottom: calc(4% + 25% + .4em); display: flex; gap: .3em; font-size: calc(var(--fs) * .5); }
+.stage.portrait .qm { bottom: calc(4% + 21% + .4em); }
+.stage.vertical .qm { right: auto; left: 3.5%; bottom: auto; top: 5%; }
+.qm button { font: inherit; color: #e8ecf5; background: rgba(14,16,26,.7); border: 1px solid rgba(255,255,255,.2); border-radius: 99px; padding: .15em .8em; cursor: pointer; }
+.qm button.on { background: #f4f1ea; color: #141826; }
+.stage:has(.msg.gone) .qm { visibility: hidden; }
+.stage.ui-hidden .msg, .stage.ui-hidden .qm { visibility: hidden; }
+.backlog { position: absolute; inset: 0; z-index: 9; background: rgba(8,10,18,.92); display: grid; grid-template-rows: 1fr auto; cursor: default; }
+.bl-list { overflow-y: auto; padding: 4% 8%; font-size: calc(var(--fs) * .85); line-height: 1.7; }
+.stage.vertical .bl-list { writing-mode: vertical-rl; overflow-x: auto; overflow-y: hidden; }
+.bl-item { padding: .5em 0; border-bottom: 1px solid rgba(255,255,255,.08); }
+.bl-item b { display: block; font-size: .8em; color: #c9d1e0; }
+.bl-item p { margin: 0; white-space: pre-wrap; }
+.bl-item rt { font-size: .5em; }
+.bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
+/*#end*/

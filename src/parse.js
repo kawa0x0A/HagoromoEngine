@@ -1,0 +1,383 @@
+// ---------- name tables (日本語・英語 両対応) ----------
+const CMD = {};
+function defCmd(name, aliases) { [name, ...aliases].forEach(a => { CMD[a.toLowerCase()] = name; }); }
+defCmd("bg", ["背景"]);
+defCmd("chara", ["キャラ", "立ち絵", "登場"]);
+defCmd("hide", ["退場", "消去"]);
+defCmd("clear", ["全退場"]);
+defCmd("bgm", ["音楽"]);
+defCmd("stopbgm", ["bgm停止", "音楽停止"]);
+defCmd("se", ["効果音"]);
+defCmd("wait", ["待機", "待つ"]);
+defCmd("shake", ["揺れ", "揺らす"]);
+defCmd("flash", ["フラッシュ"]);
+defCmd("fadeout", ["暗転"]);
+defCmd("fadein", ["明転"]);
+defCmd("jump", ["ジャンプ"]);
+defCmd("scene", ["場面"]);
+defCmd("end", ["終了"]);
+defCmd("br", ["改行"]);
+defCmd("set", ["変数", "代入"]);
+defCmd("layer", ["レイヤー"]);
+defCmd("unlayer", ["レイヤー消去"]);
+defCmd("if", ["もし"]);
+defCmd("elseif", ["elif", "でなければもし"]);
+defCmd("else", ["でなければ"]);
+defCmd("endif", ["ここまで"]);
+
+const KEY = { fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
+  time: "time", "時間": "time", color: "color", "色": "color", power: "power", "強さ": "power",
+  x: "x", "横": "x", y: "y", "縦": "y", scale: "scale", "拡大": "scale", rotate: "rotate", "回転": "rotate",
+  opacity: "opacity", "透明度": "opacity", blend: "blend", "合成": "blend", z: "z", "重なり": "z",
+  ease: "ease", "動き": "ease", wait: "wait", "待つ": "wait", parent: "parent", "親": "parent" };
+const POS = { left: "left", "左": "left", center: "center", "中央": "center", "中": "center", right: "right", "右": "right" };
+const ALL = new Set(["all", "全員", "すべて"]);
+const STOP = new Set(["stop", "停止", "off"]);
+const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
+  "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
+  "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images" };
+// # UI の項目
+const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name", name: "name", "選択肢": "choice", choice: "choice",
+  "選択肢（選択中）": "choiceOn", "選択肢(選択中)": "choiceOn", "choice-hover": "choiceOn", "クリック待ち": "wait", wait: "wait",
+  "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font" };
+const UI_IMAGE_KEYS = ["msg", "name", "choice", "choiceOn", "wait"];
+// エンジン側の文言。キーは日本語の既定の文言そのもの。config.md の # 文言 で差し替えられる
+const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み中…", "メニュー", "タイトルに戻る", "閉じる", "コピー",
+  "オフライン用に全部ダウンロード（{size}）", "ダウンロード済み", "ダウンロード中… {done} / {total}", "通信が切れても最後まで遊べます。",
+  "ダウンロードできませんでした。通信を確認して、もう一度押してください。",
+  "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
+  "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
+  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる"];
+function tr(cfg, key, args) {
+  let s = (cfg && cfg.texts && cfg.texts[key]) || key;
+  if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
+  return s;
+}
+const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default" };
+const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
+  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort" };
+// あり/なし、on/off などを真偽値として読む。読めなければ def
+function parseBool(v, def) {
+  if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
+  if (/^(なし|無し|しない|off|false|no|いいえ)$/i.test(v)) return false;
+  return def;
+}
+
+const looksFile = s => /\.[a-z0-9]{2,4}$/i.test(s || "");
+const isNum = s => s != null && /^[\d.]+\s*(ms|s|秒)?$/.test(String(s));
+function parseMs(v, def) {
+  if (v == null || v === "") return def;
+  const m = String(v).match(/^([\d.]+)\s*(ms|ミリ秒|s|秒)?$/);
+  if (!m) return def;
+  const n = parseFloat(m[1]);
+  return (m[2] === "s" || m[2] === "秒") ? n * 1000 : n;
+}
+const num = (v, def) => { const n = parseFloat(v); return isNaN(n) ? def : n; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+// ---------- parsing ----------
+function parseCommand(str, line) {
+  const toks = str.trim().split(/[\s　]+/).filter(Boolean);
+  const head = toks.shift() || "";
+  const name = CMD[head.toLowerCase()] || null;
+  const args = [], opts = {};
+  for (const t of toks) {
+    const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+    if (m) opts[KEY[m[1].toLowerCase()] || m[1]] = m[2]; else args.push(t);
+  }
+  return { type: "cmd", name, head, args, opts, line, raw: str.trim().slice(head.length).trim() };
+}
+
+/*#if flags*/
+// ---------- 式（フラグ・変数）。eval は使わず、小さなパーサーで解釈する ----------
+const EXPR_KW = { true: true, false: false, "真": true, "偽": false };
+const toHalf = s => s.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\u3000/g, " ");
+const RE_VARNAME = /^[^\s\-+*\/%()<>!=&|"「」{}\[\]]+$/;
+function tokenizeExpr(src) {
+  const s = toHalf(src), out = [];
+  let i = 0, m;
+  while (i < s.length) {
+    const c = s[i], rest = s.slice(i);
+    if (/\s/.test(c)) { i++; continue; }
+    if ((m = rest.match(/^\d+(\.\d+)?/))) { out.push({ t: "num", v: parseFloat(m[0]) }); i += m[0].length; continue; }
+    if (c === '"' || c === "「") {
+      const j = s.indexOf(c === '"' ? '"' : "」", i + 1);
+      if (j < 0) throw new Error("文字列が閉じていません");
+      out.push({ t: "str", v: s.slice(i + 1, j) }); i = j + 1; continue;
+    }
+    if ((m = rest.match(/^(>=|<=|==|!=|&&|\|\||[-+*\/%()<>!])/))) { out.push({ t: "op", v: m[0] }); i += m[0].length; continue; }
+    if (c === "=") throw new Error("比べるときは == と書いてください");
+    if ((m = rest.match(/^[^\s\-+*\/%()<>!=&|"「」]+/))) {
+      const w = m[0], lw = w.toLowerCase(); i += w.length;
+      if (lw === "and" || w === "かつ") out.push({ t: "op", v: "&&" });
+      else if (lw === "or" || w === "または") out.push({ t: "op", v: "||" });
+      else if (lw === "not") out.push({ t: "op", v: "!" });
+      else if (lw in EXPR_KW) out.push({ t: "lit", v: EXPR_KW[lw] });
+      else if (w in EXPR_KW) out.push({ t: "lit", v: EXPR_KW[w] });
+      else out.push({ t: "var", v: w });
+      continue;
+    }
+    throw new Error(`「${c}」は式に使えません`);
+  }
+  return out;
+}
+const BIN = { "||": 1, "&&": 2, "==": 3, "!=": 3, "<": 4, "<=": 4, ">": 4, ">=": 4, "+": 5, "-": 5, "*": 6, "/": 6, "%": 6 };
+function parseExpr(src) {
+  if (!String(src).trim()) throw new Error("式がありません");
+  const toks = tokenizeExpr(src);
+  let p = 0;
+  const primary = () => {
+    const t = toks[p++];
+    if (!t) throw new Error("式が途中で終わっています");
+    if (t.t === "num" || t.t === "str" || t.t === "lit") return { k: "lit", v: t.v };
+    if (t.t === "var") return { k: "var", n: t.v };
+    if (t.v === "(") { const e = expr(0); if (!toks[p] || toks[p++].v !== ")") throw new Error("「)」が足りません"); return e; }
+    if (t.v === "!" || t.v === "-") return { k: "un", op: t.v, a: primary() };
+    throw new Error(`「${t.v}」の位置がおかしいです`);
+  };
+  const expr = minP => {
+    let left = primary();
+    for (;;) {
+      const t = toks[p];
+      if (!t || t.t !== "op" || !(t.v in BIN) || BIN[t.v] <= minP) break;
+      p++;
+      left = { k: "bin", op: t.v, a: left, b: expr(BIN[t.v]) };
+    }
+    return left;
+  };
+  const e = expr(0);
+  if (p < toks.length) throw new Error(`「${toks[p].v}」の位置がおかしいです`);
+  return e;
+}
+const hasVar = (vars, n) => Object.prototype.hasOwnProperty.call(vars, n);
+function evalExpr(e, vars) {
+  switch (e.k) {
+    case "lit": return e.v;
+    case "var": return hasVar(vars, e.n) ? vars[e.n] : 0;
+    case "un": { const a = evalExpr(e.a, vars); return e.op === "!" ? !a : -a; }
+    case "bin": {
+      if (e.op === "&&") return evalExpr(e.a, vars) && evalExpr(e.b, vars);
+      if (e.op === "||") return evalExpr(e.a, vars) || evalExpr(e.b, vars);
+      const a = evalExpr(e.a, vars), b = evalExpr(e.b, vars);
+      switch (e.op) {
+        case "==": return a == b; case "!=": return a != b;
+        case "<": return a < b; case "<=": return a <= b; case ">": return a > b; case ">=": return a >= b;
+        case "+": return a + b; case "-": return a - b; case "*": return a * b;
+        case "/": return b ? a / b : 0; case "%": return b ? a % b : 0;
+      }
+    }
+  }
+  return 0;
+}
+function exprVars(e, out = new Set()) {
+  if (!e) return out;
+  if (e.k === "var") out.add(e.n);
+  if (e.a) exprVars(e.a, out);
+  if (e.b) exprVars(e.b, out);
+  return out;
+}
+const RE_INTERP = /\{([^{}\s]+)\}/g;
+const fmtVal = v => typeof v === "number" ? String(Math.round(v * 1000) / 1000) : v === true ? "true" : v === false ? "false" : String(v);
+const interp = (s, vars) => s.replace(RE_INTERP, (m, k) => { k = toHalf(k); return hasVar(vars, k) ? fmtVal(vars[k]) : m; });
+
+// @set / @if などの中身を解釈しておく。エラーなら c.bad に理由を入れる
+function prepareCmd(c) {
+  try {
+    if (c.name === "set") {
+      const m = toHalf(c.raw).match(/^(.+?)\s*(\+=|-=|\*=|\/=|=)\s*(.+)$/);
+      if (!m) throw new Error("「@変数 名前 = 値」の形で書いてください");
+      c.var = m[1].trim(); c.op = m[2]; c.expr = parseExpr(m[3]);
+      if (!RE_VARNAME.test(c.var) || /^\d/.test(c.var)) throw new Error(`「${c.var}」は変数名に使えません`);
+    } else if (c.name === "if" || c.name === "elseif") {
+      const m = c.raw.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(\S+)\s*$/);
+      if (m && c.name === "if") { c.target = m[2]; c.expr = parseExpr(m[1]); }
+      else { c.target = null; c.expr = parseExpr(c.raw); }
+    }
+  } catch (e) { c.bad = e.message; return e.message; }
+  return null;
+}
+
+/*#else*/
+// 変数・条件分岐を使わないゲームでは、式の仕組みを入れずに同名の何もしない関数を置く
+const hasVar = (vars, n) => Object.prototype.hasOwnProperty.call(vars, n);
+const evalExpr = () => 0, parseExpr = () => null, interp = s => s, fmtVal = v => String(v);
+function prepareCmd() { return null; }
+/*#end*/
+// ルビ：「｜漢字《かんじ》」または「漢字《かんじ》」（漢字が続く部分に振る）
+const RE_RUBY = /(?:[｜|]([^｜|《》]+)|([\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\u3005\u3006\u30f6]+))《([^《》]+)》/g;
+function splitRuby(t, segs) {
+  let last = 0, m;
+  RE_RUBY.lastIndex = 0;
+  while ((m = RE_RUBY.exec(t))) {
+    if (m.index > last) segs.push({ t: "s", s: t.slice(last, m.index) });
+    segs.push({ t: "r", base: m[1] || m[2], ruby: m[3] });
+    last = RE_RUBY.lastIndex;
+  }
+  if (last < t.length) segs.push({ t: "s", s: t.slice(last) });
+}
+function parseInline(text, line) {
+  const segs = []; let last = 0, m;
+  const re = /\[([^\[\]]+)\]/g;
+  while ((m = re.exec(text))) {
+    const c = parseCommand(m[1], line);
+    if (!c.name) continue;
+    if (m.index > last) splitRuby(text.slice(last, m.index), segs);
+    segs.push({ t: "c", c }); last = re.lastIndex;
+  }
+  if (last < text.length) splitRuby(text.slice(last), segs);
+  return segs;
+}
+
+const RE_LABEL = /^#{1,6}\s+(.+)$/;
+const RE_CHOICE = /^[-*+]\s+(.+)$/;
+const RE_DIALOG = /^([^\s「『（(@＠#\-\[][^「『（(]{0,23}?)\s*(?:[（(]([^）)]{1,16})[）)])?\s*([「『].*)$/;
+
+// 選択肢：「- 文言 → ラベル」「- [文言](#ラベル)」。末尾に「もし 条件」「if 条件」を付けると条件を満たすときだけ表示
+function parseChoiceItem(s) {
+  let m = s.match(/^\[(.+?)\]\(#?(.+?)\)(?:\s+(?:if|もし)\s+(.+))?$/i);
+  if (m) return { text: m[1].trim(), target: m[2].trim(), condSrc: m[3] || null };
+  m = s.match(/^(.+?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
+  if (m) {
+    const c = m[2].match(/^(?:(.*?)\s+)?(?:if|もし)\s+(.+)$/i);
+    return c ? { text: m[1].trim(), target: (c[1] || "").trim() || null, condSrc: c[2] } : { text: m[1].trim(), target: m[2].trim() || null, condSrc: null };
+  }
+  return { text: s.trim(), target: null, condSrc: null };
+}
+
+function parseScript(src) {
+  const nodes = [], labels = {}, labelLines = {}, problems = [];
+  let inComment = false, choiceOpen = false;
+  src.split(/\r?\n/).forEach((raw, i) => {
+    const line = i + 1, s = raw.trim();
+    if (inComment) { if (s.includes("-->")) inComment = false; return; }
+    if (s.startsWith("<!--")) { if (!s.includes("-->")) inComment = true; return; }
+    if (!s || s.startsWith("//")) return;
+    let m;
+    if ((m = s.match(RE_LABEL))) {
+      const name = m[1].trim();
+      if (name in labels) problems.push({ file: "scenario", line, level: "error", msg: `ラベル「${name}」が重複しています` });
+      labels[name] = nodes.length; labelLines[name] = line; choiceOpen = false; return;
+    }
+    if ((m = s.match(RE_CHOICE))) {
+      const it = parseChoiceItem(m[1]); it.line = line;
+      if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { problems.push({ file: "scenario", line, level: "error", msg: `選択肢の条件: ${e.message}` }); } }
+      const last = nodes[nodes.length - 1];
+      if (choiceOpen && last && last.type === "choice") { it.oi = last.options.length; last.options.push(it); last.endLine = line; }
+      else { it.oi = 0; nodes.push({ type: "choice", options: [it], line, endLine: line }); choiceOpen = true; }
+      return;
+    }
+    choiceOpen = false;
+    if (s[0] === "@" || s[0] === "＠") {
+      const c = parseCommand(s.slice(1), line);
+      if (!c.name) problems.push({ file: "scenario", line, level: "error", msg: `「@${c.head}」という命令はありません` });
+      else {
+        const err = prepareCmd(c);
+        if (err) problems.push({ file: "scenario", line, level: "error", msg: `@${c.head}: ${err}` });
+        nodes.push(c);
+      }
+      return;
+    }
+    if ((m = s.match(RE_DIALOG))) {
+      nodes.push({ type: "text", speaker: m[1].trim(), face: m[2] ? m[2].trim() : null, segs: parseInline(m[3], line), line });
+      return;
+    }
+    nodes.push({ type: "text", speaker: null, face: null, segs: parseInline(s, line), line });
+  });
+  /*#if flags*/
+  // @もし〜@ここまで の対応を付ける。各分岐に「条件が外れたときの次の分岐(next)」と「ブロックの終わり(end)」を持たせる
+  const stack = [];
+  nodes.forEach((n, i) => {
+    if (n.type !== "cmd") return;
+    const bad = msg => { problems.push({ file: "scenario", line: n.line, level: "error", msg }); n.bad = msg; };
+    if (n.name === "if" && !n.target) stack.push({ branches: [i], hasElse: false });
+    else if (n.name === "elseif" || n.name === "else") {
+      const top = stack[stack.length - 1];
+      if (!top) return bad(`@${n.head} に対応する @もし（@if）がありません`);
+      if (top.hasElse) bad(`@でなければ（@else）の後に @${n.head} は書けません`);
+      if (n.name === "else") top.hasElse = true;
+      top.branches.push(i);
+    } else if (n.name === "endif") {
+      const top = stack.pop();
+      if (!top) return bad("@ここまで（@endif）に対応する @もし（@if）がありません");
+      top.branches.forEach((b, k) => { nodes[b].next = k + 1 < top.branches.length ? top.branches[k + 1] : i; nodes[b].end = i + 1; });
+    }
+  });
+  stack.forEach(t => {
+    const n = nodes[t.branches[0]];
+    problems.push({ file: "scenario", line: n.line, level: "error", msg: "@もし（@if）に対応する @ここまで（@endif）がありません" });
+    t.branches.forEach(b => { nodes[b].next = nodes.length; nodes[b].end = nodes.length; });
+  });
+  /*#end*/
+  return { nodes, labels, labelLines, problems };
+}
+
+function parseConfig(src) {
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  let sec = null, cur = null, sub = null, inComment = false;
+  src.split(/\r?\n/).forEach((raw, i) => {
+    const line = i + 1, s = raw.trim();
+    if (inComment) { if (s.includes("-->")) inComment = false; return; }
+    if (s.startsWith("<!--")) { if (!s.includes("-->")) inComment = true; return; }
+    if (!s || s.startsWith("//")) return;
+    let m;
+    if ((m = s.match(/^#\s+(.+)$/))) {
+      sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
+      if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
+      return;
+    }
+    if ((m = s.match(/^##\s+(.+)$/))) {
+      cur = m[1].trim(); sub = null;
+      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line };
+      if (sec === "scenes") cfg.scenes[cur] = [];
+      return;
+    }
+    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : m[1].trim(); return; }
+    if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
+    const item = m[1].trim();
+    if (sec === "scenes") {
+      if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
+      return;
+    }
+    const kv = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+    if (!kv) { cfg.problems.push({ file: "config", line, level: "warn", msg: "「- 名前: 値」の形で書いてください" }); return; }
+    const k = kv[1].trim(), v = kv[2].trim();
+    if (sec === "chars" && cur) {
+      const c = cfg.chars[cur], pk = CHARKEY[k.toLowerCase()];
+      if (sub !== "faces" && pk === "color") c.color = v;
+      else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
+      else if (sub !== "faces" && pk === "default") c.def = v;
+      else { c.faces[k] = v; c.order.push(k); }
+    } else if (sec === "bg" || sec === "bgm" || sec === "se" || sec === "images") cfg[sec][k] = v;
+    else if (sec === "texts") cfg.texts[k] = v;
+    else if (sec === "ui") {
+      const uk = UIKEY[k] || UIKEY[k.toLowerCase()];
+      if (!uk) { cfg.problems.push({ file: "config", line, level: "warn", msg: `# UI の「${k}」は使えません（${Object.keys(UIKEY).filter(x => /[^\x00-\x7f]/.test(x)).join("・")}）` }); return; }
+      if (UI_IMAGE_KEYS.includes(uk)) {
+        // 「ファイル 伸ばさない幅」。幅は1つ（上下左右同じ）か4つ（上 右 下 左）
+        const parts = v.split(/\s+/), path = parts.shift(), nums = parts.map(Number).filter(n => !isNaN(n));
+        cfg.ui[uk] = { path, slice: nums.length === 4 ? nums : [nums[0] || 0, nums[0] || 0, nums[0] || 0, nums[0] || 0], line };
+      } else if (uk === "font") cfg.ui.font = { path: v, line };
+      else if (uk === "size") cfg.ui.size = Math.max(0.3, Math.min(3, num(v, 1)));
+      else if (uk === "dir") cfg.ui.dir = /^(縦|縦書き|vertical|v)$/i.test(v) ? "v" : "h";
+      else if (uk === "waitPos") cfg.ui.waitPos = /^(文末|inline|end)$/i.test(v) ? "inline" : "corner";
+      else cfg.ui[uk] = v;
+    }
+    else if (sec === "settings") {
+      const sk = SETKEY[k.toLowerCase()];
+      if (sk === "speed") cfg.settings.speed = Math.max(0, num(v, 35));
+      else if (sk === "title") cfg.settings.title = v;
+      else if (sk === "lang") cfg.settings.lang = v || "ja";
+      else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
+      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort") {
+        const b = parseBool(v, null);
+        if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
+        else cfg.settings[sk] = b;
+      }
+    }
+  });
+  return cfg;
+}
+
+
