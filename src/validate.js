@@ -19,6 +19,12 @@ function validate(prog, cfg) {
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "レイヤーの名前がありません" });
         else if (c.args[1] && !cfg.images[c.args[1]] && !looksFile(c.args[1])) P.push({ file, line: c.line, level: "warn", msg: `画像「${c.args[1]}」が config.md の # 画像 にありません（仮の画像で表示します）` });
         break;
+      case "timer": {
+        const m = (c.raw || "").match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(\S+)/);
+        if (!m || !isNum(m[1].trim().split(/\s+/)[0])) P.push({ file, line: c.line, level: "error", msg: "「@タイマー 10秒 → ラベル」の形で書いてください" });
+        else label(m[2], c.line);
+        break;
+      }
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
@@ -43,6 +49,7 @@ function validate(prog, cfg) {
   for (const [name, sc] of Object.entries(cfg.screens)) for (const it of sc.items) {
     const a = it.action;
     if (a && a.type === "jump" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 飛び先のラベル「${a.label}」がありません` });
+    if (a && a.type === "recall" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 回想のラベル「${a.label}」がありません` });
     if (a && a.type === "screen" && !cfg.screens[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 画面「${a.name}」がありません` });
     if (it.kind === "area" && !(it.opts.w && it.opts.h) && !it.opts.image) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 領域には 幅= と 高さ= を書いてください` });
     for (const nm of [it.kind === "bg" || it.kind === "image" ? it.text : null, it.opts.image, it.opts.hover]) {

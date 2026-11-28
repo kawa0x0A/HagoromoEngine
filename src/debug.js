@@ -113,6 +113,8 @@ function describe(ev) {
     case "jump": return { ty: "移動", msg: "→ " + ev.to };
     case "end": return { ty: "終了", msg: "おわり" };
     case "error": return { ty: "エラー", msg: ev.msg, cls: "error" };
+    case "timer": return ev.phase === "start" ? { ty: "タイマー", msg: `${(ev.ms / 1000).toFixed(1)}秒 → ${ev.to}` } : { ty: "タイマー", msg: `時間切れ → ${ev.to}`, cls: "warn" };
+    case "recall": return ev.phase === "start" ? { ty: "回想", msg: `# ${ev.label} を再生`, cls: "start" } : { ty: "回想", msg: "回想を終えて画面に戻る" };
     case "screen": return { ty: "画面", msg: `「${ev.name}」を表示` };
     case "screen-pick": return { ty: "画面", msg: `「${ev.name}」で「${ev.text}」を選択` };
     case "var": return { ty: "変数", msg: `${ev.name}: ${ev.from === undefined ? "なし" : fmtVal(ev.from)} → ${fmtVal(ev.to)}${ev.by ? `（${ev.by}から変更）` : ""}` };

@@ -137,4 +137,21 @@
 .scr-btn .on, .scr-area .on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .12s; pointer-events: none; }
 .scr-btn:hover .on, .scr-btn:focus-visible .on, .scr-area:hover .on, .scr-area:focus-visible .on { opacity: 1; }
 .scr-area:focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 2px; }
+/* フローチャート */
+.scr-flow { overflow: auto; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
+.scr-flow .flow-svg { display: block; margin: 0 auto; height: auto; }
+.flow-edge { fill: none; stroke: rgba(255,255,255,.22); stroke-width: 2.5; }
+.flow-edge.on { stroke: rgba(244,241,234,.75); }
+.flow-node rect { fill: rgba(255,255,255,.06); stroke: rgba(255,255,255,.3); stroke-width: 2; stroke-dasharray: 6 5; }
+.flow-node text { fill: rgba(255,255,255,.5); font-size: 17px; font-family: var(--font-game, var(--font-ui)); }
+.flow-node.on { cursor: pointer; }
+.flow-node.on rect { fill: rgba(244,241,234,.95); stroke: #f4f1ea; stroke-dasharray: none; }
+.flow-node.on text { fill: #1b2036; font-weight: 700; }
+.flow-node.on:hover rect, .flow-node.on:focus-visible rect { fill: #ffffff; stroke: #9db4ff; stroke-width: 3; }
+.flow-node:focus-visible { outline: none; }
+/*#end*/
+/*#if timer*/
+/* タイマーの残り時間 */
+.timerbar { position: absolute; left: 0; top: 0; height: max(4px, .7cqh); width: 100%; z-index: 8; background: #f4c9a8; transform-origin: left; animation: timer-shrink linear forwards; pointer-events: none; }
+@keyframes timer-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 /*#end*/

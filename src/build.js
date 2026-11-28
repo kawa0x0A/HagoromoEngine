@@ -14,6 +14,7 @@ const FEATURES = {
   comfort: "遊びやすさ（履歴・オート・既読スキップ・隠す）",
   layers: "レイヤー演出",
   screens: "画面定義（タイトル・マップなど）",
+  timer: "タイマー",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -25,6 +26,7 @@ function detectFeatures(prog, cfg, u) {
     if (["set", "if", "elseif", "else", "endif"].includes(c.name)) mark("flags", `@${c.head}（${where}）`);
     if (["bgm", "stopbgm", "se"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
+    if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
     if (c.name === "screen") {
       mark("screens", `@${c.head}（${where}）`);
       for (const a of screenAssets(cfg, c.args[0])) if (!resolveFile(a.path) && a.kind === "img") mark("placeholders", `画面「${c.args[0]}」の画像「${a.path}」がない`);
@@ -58,6 +60,12 @@ function detectFeatures(prog, cfg, u) {
     }
   }
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
+  // フローチャートと回想は、ラベルの通過記録（変数の仕組み）を使う
+  for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
+    if (it.kind === "flow" || (it.action && it.action.type === "recall")) {
+      if (on.has("screens")) mark("flags", `画面「${nm}」の${it.kind === "flow" ? "フローチャート" : "回想"}（通過の記録に使う）`);
+    }
+  }
   const ui = cfg.ui || {};
   const skinKey = UI_IMAGE_KEYS.find(k => ui[k] && resolveFile(ui[k].path));
   if (skinKey) mark("skin", `# UI の画像（config.md:${ui[skinKey].line}）`);

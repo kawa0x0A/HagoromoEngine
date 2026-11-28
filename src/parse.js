@@ -20,6 +20,9 @@ defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("screen", ["画面"]);
+defCmd("timer", ["タイマー"]);
+defCmd("stoptimer", ["タイマー停止"]);
+defCmd("recallend", ["回想終わり"]);
 defCmd("unlayer", ["レイヤー消去"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
@@ -30,7 +33,7 @@ const KEY = { fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos",
   time: "time", "時間": "time", color: "color", "色": "color", power: "power", "強さ": "power",
   x: "x", "横": "x", y: "y", "縦": "y", scale: "scale", "拡大": "scale", rotate: "rotate", "回転": "rotate",
   opacity: "opacity", "透明度": "opacity", blend: "blend", "合成": "blend", z: "z", "重なり": "z",
-  ease: "ease", "動き": "ease", wait: "wait", "待つ": "wait", parent: "parent", "親": "parent" };
+  ease: "ease", "動き": "ease", wait: "wait", "待つ": "wait", parent: "parent", "親": "parent", show: "show", "表示": "show" };
 const POS = { left: "left", "左": "left", center: "center", "中央": "center", "中": "center", right: "right", "右": "right" };
 const ALL = new Set(["all", "全員", "すべて"]);
 const STOP = new Set(["stop", "停止", "off"]);
@@ -40,13 +43,13 @@ const SECTION = { "キャラクター": "chars", "キャラ": "chars", character
   ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
-  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol" };
+  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited" };
 // 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
 function parseScreenItem(kindRaw, rest, line) {
   const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
-  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM）`, line };
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート）`, line };
   const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
   let body = rest, act = null;
   const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
@@ -59,6 +62,7 @@ function parseScreenItem(kindRaw, rest, line) {
     else if (/^(戻る|back|close)$/i.test(a[0])) it.action = { type: "back" };
     else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
     else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
+    else if (/^(回想|recall)$/i.test(a[0])) it.action = { type: "recall", label: a.slice(1).join(" ") };
     else if (act) it.action = { type: "jump", label: act };
   } else {
     // 動作のない部品にも「もし」を付けられる
@@ -87,7 +91,7 @@ const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み
   "ダウンロードできませんでした。通信を確認して、もう一度押してください。",
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
-  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる"];
+  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -295,6 +299,7 @@ function parseScript(src) {
     if (!s || s.startsWith("//")) return;
     let m;
     if ((m = s.match(RE_LABEL))) {
+      // 見出しはラベル
       const name = m[1].trim();
       if (name in labels) problems.push({ file: "scenario", line, level: "error", msg: `ラベル「${name}」が重複しています` });
       labels[name] = nodes.length; labelLines[name] = line; choiceOpen = false; return;
