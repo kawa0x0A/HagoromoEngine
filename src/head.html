@@ -190,6 +190,10 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   .chara { transition: none; }
 }
 
+.proj { display: inline-flex; align-items: center; gap: 6px; padding: 0 4px 0 10px; height: 32px; border: 1px solid var(--line); border-radius: 6px; max-width: 100%; }
+.proj .pn { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14em; }
+.proj .x { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 4px 6px; border-radius: 4px; }
+.proj .x:hover { color: var(--fg); background: var(--curline); }
 .notice {
   padding-block: 8px; font-size: 13px; background: var(--accent-soft); color: var(--fg); border-bottom: 1px solid var(--line);
   padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
