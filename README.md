@@ -1,3 +1,5 @@
+<p align="center"><img src="brand/icon.svg" width="128" height="128" alt=""></p>
+
 # Hagoromo Engine
 
 ブラウザで動くノベルゲームを作るためのエンジンとエディタです。羽衣のように軽く、PCでもスマホでも、ブラウザだけで遊べるゲームを書き出すことを目指しています。
@@ -93,6 +95,7 @@ python3 tools/assemble.py   # src/ から index.html を作り直す
 | `src/build.js` | 書き出し（機能の判定、フォントの絞り込み、zip の作成） |
 | `src/debug.js` `src/release.js` | デバッグパネル、リリース版の検証 |
 | `src/project.js` | 作業フォルダ（File System Access API） |
+| `brand/` | アイコン（SVG と 512・192・32 ピクセルの PNG） |
 | `src/head.html` `src/markup.html` | エディタの画面 |
 
 エンジンのソースには、機能ごとに `/*#if 機能名*/ … /*#else*/ … /*#end*/` の目印があります。エディタでは全機能を入れた状態で動きます。書き出すときは、使わない機能の部分を取り除き、`#else` 側の何もしない関数に置き換えます。
