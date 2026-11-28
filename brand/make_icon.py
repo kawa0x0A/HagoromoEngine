@@ -1,7 +1,21 @@
 # Hagoromo Engine のアイコン（brand/icon.svg）を作るスクリプト
-# 使い方: python3 brand/make_icon.py
+# 使い方: python3 brand/make_icon.py [見た目の案] [出力先]
+#   見た目の案: current（既定）/ a（少し透かす）/ b（薄絹：本体は透かし、縁とひだを光らせ、重なりを明るく）
 # 夜空・月の輪・霞雲・きらめきの中を、半透明の羽衣が流れる。羽衣は中心線と幅から形を計算する。
-import math, os
+import math, os, sys
+
+# 羽衣の見た目。alpha / back: 表地・裏地の不透明さの倍率、blend: 布の合成方法（screen で重なりが明るくなる）、
+# edge / edge_glow: 縁の線と、そのぼかした光、fold: ひだの線の濃さ、glow: 布の下に敷く光
+STYLES = {
+    "current": dict(alpha=1.0, back=1.0, blend="normal", edge=0.85, edge_glow=0.0, fold=0.30, glow=0.50),
+    "a": dict(alpha=0.62, back=0.62, blend="normal", edge=0.90, edge_glow=0.35, fold=0.36, glow=0.40),
+    "b": dict(alpha=0.42, back=0.45, blend="screen", edge=1.00, edge_glow=0.85, fold=0.55, glow=0.32),
+}
+VARIANT = sys.argv[1] if len(sys.argv) > 1 else "current"
+ST = STYLES[VARIANT]
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.svg")
+op = lambda v, k="alpha": f"{min(1, v * ST[k]):.2f}"
+BLEND = f' style="mix-blend-mode:{ST["blend"]}"' if ST["blend"] != "normal" else ""
 
 def bez(p, t):
     a, b, c, d = p; mt = 1 - t
@@ -101,17 +115,17 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="5
       <stop offset="1" stop-color="#9a6be0" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="silk" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity=".85"/>
-      <stop offset=".45" stop-color="#c9c2ff" stop-opacity=".62"/>
-      <stop offset="1" stop-color="#7f9bf0" stop-opacity=".55"/>
+      <stop offset="0" stop-color="#ffffff" stop-opacity="{op(.85)}"/>
+      <stop offset=".45" stop-color="#c9c2ff" stop-opacity="{op(.62)}"/>
+      <stop offset="1" stop-color="#7f9bf0" stop-opacity="{op(.55)}"/>
     </linearGradient>
     <linearGradient id="silk2" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#b9a6ff" stop-opacity=".55"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity=".7"/>
+      <stop offset="0" stop-color="#b9a6ff" stop-opacity="{op(.55)}"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="{op(.7)}"/>
     </linearGradient>
     <linearGradient id="back" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8f86f0" stop-opacity=".6"/>
-      <stop offset="1" stop-color="#5b74e0" stop-opacity=".55"/>
+      <stop offset="0" stop-color="#8f86f0" stop-opacity="{op(.6, "back")}"/>
+      <stop offset="1" stop-color="#5b74e0" stop-opacity="{op(.55, "back")}"/>
     </linearGradient>
     <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#ffe9b8"/>
@@ -133,14 +147,17 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="5
     <circle cx="300" cy="268" r="162" fill="none" stroke="url(#gold)" stroke-width="10" opacity=".25" filter="url(#soft)"/>
     <circle cx="300" cy="268" r="162" fill="none" stroke="url(#gold)" stroke-width="3" opacity=".9"/>
     <!-- 羽衣：ぼかした光を下に敷き、表地と裏地を交互に塗った半透明の布を重ねる -->
-    <g filter="url(#glow)" opacity=".5"><path d="{main}" fill="#d9d4ff"/><path d="{sub}" fill="#d9d4ff"/></g>
-    {"".join(f'<path d="{p}" fill="url(#{"silk2" if k % 2 == 0 else "back"})"/>' for k, p in enumerate(sub_pcs))}
-    {"".join(f'<path d="{f}" fill="none" stroke="#ffffff" stroke-width="1" opacity=".28"/>' for f in sub_folds)}
-    <path d="{sub_l}" fill="none" stroke="#ffffff" stroke-width="1.5" opacity=".6"/>
-    {"".join(f'<path d="{p}" fill="url(#{"silk" if k % 2 == 0 else "back"})"/>' for k, p in enumerate(main_pcs))}
-    {"".join(f'<path d="{f}" fill="none" stroke="#ffffff" stroke-width="1.2" opacity=".3"/>' for f in main_folds)}
-    <path d="{main_l}" fill="none" stroke="#ffffff" stroke-width="2.2" opacity=".85"/>
-    <path d="{main_r}" fill="none" stroke="#ffffff" stroke-width="1.2" opacity=".45"/>
+    <g filter="url(#glow)" opacity="{ST["glow"]}"><path d="{main}" fill="#d9d4ff"/><path d="{sub}" fill="#d9d4ff"/></g>
+    {"".join(f'<path d="{p}" fill="url(#{"silk2" if k % 2 == 0 else "back"})"{BLEND}/>' for k, p in enumerate(sub_pcs))}
+    {"".join(f'<path d="{f}" fill="none" stroke="#ffffff" stroke-width="1" opacity="{ST["fold"] * 0.93:.2f}"/>' for f in sub_folds)}
+    <path d="{sub_l}" fill="none" stroke="#ffffff" stroke-width="5" opacity="{ST["edge_glow"] * 0.6:.2f}" filter="url(#soft)"/>
+    <path d="{sub_l}" fill="none" stroke="#ffffff" stroke-width="1.5" opacity="{ST["edge"] * 0.7:.2f}"/>
+    {"".join(f'<path d="{p}" fill="url(#{"silk" if k % 2 == 0 else "back"})"{BLEND}/>' for k, p in enumerate(main_pcs))}
+    {"".join(f'<path d="{f}" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="{ST["fold"]:.2f}"/>' for f in main_folds)}
+    <path d="{main_l}" fill="none" stroke="#ffffff" stroke-width="7" opacity="{ST["edge_glow"]:.2f}" filter="url(#soft)"/>
+    <path d="{main_r}" fill="none" stroke="#ffffff" stroke-width="4" opacity="{ST["edge_glow"] * 0.6:.2f}" filter="url(#soft)"/>
+    <path d="{main_l}" fill="none" stroke="#ffffff" stroke-width="2.2" opacity="{ST["edge"]:.2f}"/>
+    <path d="{main_r}" fill="none" stroke="#ffffff" stroke-width="1.2" opacity="{ST["edge"] * 0.55:.2f}"/>
     <!-- 霞雲（羽衣より手前） -->
     <g opacity=".92">{cloud(-30, 150)}</g>
     <g opacity=".9">{cloud(542, 402, flip=True)}</g>
@@ -155,5 +172,5 @@ svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="5
   </g>
 </svg>
 '''
-open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon.svg"), "w", encoding="utf-8").write(svg)
-print("brand/icon.svg を書き出しました")
+open(OUT, "w", encoding="utf-8").write(svg)
+print(f"{OUT} を書き出しました（見た目: {VARIANT}）")
