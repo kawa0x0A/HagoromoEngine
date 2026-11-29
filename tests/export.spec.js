@@ -1,7 +1,7 @@
 // 書き出したゲームの動作（先読み・オフライン・再試行・不具合報告と再現・最小構成・UI とフォント・画面とタイマー）
 const { test, expect } = require("@playwright/test");
 const fs = require("fs"), path = require("path");
-const { openEditor, setSources, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
+const { openEditor, setSources, wav, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
 const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
@@ -244,5 +244,30 @@ test("CG ギャラリー：書き出したゲームで、見た CG がタイト�
   await expect(game.locator(".gal-cell.locked")).toHaveCount(1);
   await game.click('.gal-cell[aria-label="夕焼け"]');
   await expect(game.locator(".gal-view")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("ボイス：書き出したゲームで流れ、オフライン用のダウンロードから外せる", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["road.png", dummyPng(600000)], ["001.wav", wav(60000), "audio/wav"], ["unused.wav", wav(100), "audio/wav"]]);
+  await setSources(page, "@背景 road.png\nあかね「おはよう。」[v 001]\nおしまい。", "# ボイス\n- 形式: wav\n- オフラインに含める: なし");
+  const out = await exportGame(page, "voice");
+  const D = gameData(out.dir);
+  expect(D.features).toContain("voice");
+  expect(D.manifest["voice/あかね/001.wav"]).toMatchObject({ k: "voice" });
+  expect(Object.keys(D.manifest).sort()).toEqual(["road.png", "voice/あかね/001.wav"]); // 使っていないボイスは入らない
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  const voiceUrl = "/assets/" + D.manifest["voice/あかね/001.wav"].f;
+  const requested = []; game.on("request", r => requested.push(new URL(r.url()).pathname));
+  await game.goto(out.url); await game.waitForTimeout(600);
+  await expect(game.locator("#offlineBtn")).toHaveText("オフライン用に全部ダウンロード（0.6MB）"); // ボイスの 0.9MB は数えない
+  await game.click("#offlineBtn");
+  await expect(game.locator("#offlineBtn")).toHaveText("ダウンロード済み", { timeout: 10000 });
+  const cached = await game.evaluate(async () => { const out = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname); return out; });
+  expect(cached.some(p => p.endsWith(voiceUrl))).toBe(false);
+  await game.click("#startBtn");
+  await expect(game.locator('.qm [data-qm="voice"]')).toBeVisible();
+  expect(requested.some(p => p.endsWith(voiceUrl))).toBe(true);
   expect(errors).toEqual([]);
 });

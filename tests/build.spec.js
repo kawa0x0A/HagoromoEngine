@@ -16,11 +16,22 @@ test("index.html は src/ から組み立てた最新のもの", () => {
   expect(fs.readFileSync(path.join(ROOT, "index.html"), "utf8") === before, "python3 tools/assemble.py を実行してから commit してください").toBe(true);
 });
 
-test(`機能（${FEATURES.length}個）の全組み合わせで、書き出すコードが文法として正しい`, () => {
+// 機能が増えると全組み合わせは数が倍々になるので、全部入り・全部なし・2機能のあらゆる組み合わせ・決まった乱数で選んだ 1000 通りを確かめる
+function combos(n) {
+  const masks = new Set([0, (1 << n) - 1]);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (const [a, b] of [[0, 0], [0, 1], [1, 0], [1, 1]]) {
+    for (const base of [0, (1 << n) - 1]) { let m = base; m = a ? m | (1 << i) : m & ~(1 << i); m = b ? m | (1 << j) : m & ~(1 << j); masks.add(m); }
+  }
+  let seed = 12345; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  for (let k = 0; k < 1000; k++) masks.add(Math.floor(rnd() * (1 << n)));
+  return [...masks];
+}
+
+test(`機能（${FEATURES.length}個）の組み合わせで、書き出すコードが文法として正しい`, () => {
   const engine = textScript("hagoromo-engine-src"), boot = textScript("hagoromo-boot");
   const css = textScript("hagoromo-stage-css-src") + textScript("hagoromo-player-css");
   const bad = [];
-  for (let mask = 0; mask < 1 << FEATURES.length; mask++) {
+  for (const mask of combos(FEATURES.length)) {
     const on = new Set(FEATURES.filter((f, i) => mask >> i & 1));
     for (const [name, src] of [["engine", engine], ["boot", boot]]) {
       const out = stripFeatures(src, on);

@@ -17,6 +17,7 @@ const FEATURES = {
   timer: "タイマー",
   settings: "設定画面（音量・文字の速さ）",
   gallery: "CG ギャラリー",
+  voice: "ボイス",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -53,6 +54,7 @@ function detectFeatures(prog, cfg, u) {
   };
   for (const n of prog.nodes) {
     const where = `scenario.md:${n.line}`;
+    if (n.voice) mark("voice", `[v ${n.voice}]（${where}）`);
     if (n.type === "cmd") seeCmd(n, where);
     else if (n.type === "choice") n.options.forEach(o => { if (o.cond || hasText(o.text)) mark("flags", `条件か {変数} を含む選択肢（scenario.md:${o.line}）`); });
     else if (n.type === "text") {
@@ -225,7 +227,7 @@ async function makeBuild({ hashNames }) {
       name = hashNames ? await hashName(f, p) : p;
       named.set(f, name); files.set(name, f);
     }
-    manifest[p] = { f: name, s: f.size };
+    manifest[p] = u.used.get(p) === "voice" ? { f: name, s: f.size, k: "voice" } : { f: name, s: f.size };
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),

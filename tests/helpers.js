@@ -45,6 +45,15 @@ const framePng = (inside, border, bw = 6, size = 64) => png(size, size, (x, y) =
 // 大きさだけ指定したダミー画像（読み込み時間・容量の確認に使う）
 const dummyPng = (extraBytes = 0) => Buffer.concat([png(2, 2, () => [200, 80, 80, 255]), Buffer.alloc(extraBytes)]);
 
+// 長さを指定した WAV（ボイスの確認に使う。小さな音のサイン波）
+function wav(ms, rate = 8000) {
+  const n = Math.round(rate * ms / 1000), b = Buffer.alloc(44 + n * 2);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 4) * 800), 44 + i * 2);
+  return b;
+}
+
 async function addAssets(page, files) {
   await page.setInputFiles("#assetFiles", files.map(([name, buffer, mimeType = "image/png"]) => ({ name, buffer, mimeType })));
   await page.waitForTimeout(500);
@@ -86,5 +95,5 @@ const pressScreen = (page, text, scope = "#stage") => page.evaluate(([t, s]) => 
 const screenButtons = (page, scope = "#stage") => page.$$eval(`${scope} .screen button`, bs => bs.map(x => x.textContent || x.getAttribute("aria-label")));
 const debugState = async page => (await page.innerText("#dbgState")).replace(/\s+/g, " ");
 
-module.exports = { ROOT, OUT, openEditor, setSources, png, framePng, dummyPng, addAssets, exportGame, gameData,
+module.exports = { ROOT, OUT, openEditor, setSources, png, wav, framePng, dummyPng, addAssets, exportGame, gameData,
   stageText, clickStage, advanceUntil, pressScreen, screenButtons, debugState };

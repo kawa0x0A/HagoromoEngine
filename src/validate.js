@@ -40,6 +40,15 @@ function validate(prog, cfg) {
       n.segs.forEach(s => { if (s.t === "c") checkCmd(s.c, "scenario"); });
     }
   }
+  // ボイス：同じファイルを指す台詞の重複、収録を始めたあとの抜け
+  const vseen = new Map(), voiced = prog.nodes.filter(n => n.type === "text" && n.voice);
+  const anyVoiceFile = voiced.some(n => resolveFile(voicePath(cfg, n)));
+  for (const n of voiced) {
+    const p = voicePath(cfg, n);
+    if (vseen.has(p)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `ボイス「${n.voice}」は ${vseen.get(p)}行目と同じファイル（${p}）です` });
+    else vseen.set(p, n.line);
+    if (anyVoiceFile && !resolveFile(p)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `ボイスのファイル「${p}」が読み込まれていません` });
+  }
   for (const [name, items] of Object.entries(cfg.scenes)) items.forEach(it => {
     const c = parseCommand(it.text, it.line);
     if (!c.name) P.push({ file: "config", line: it.line, level: "error", msg: `場面「${name}」: 「${c.head}」という命令はありません` });

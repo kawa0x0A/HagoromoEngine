@@ -58,7 +58,7 @@
 
   /*#if settings*/
   // 設定画面：メニューと標準のタイトル画面から開く
-  player.cfg = player.cfg || cfg;
+  player.cfg = player.cfg || cfg; player.prog = player.prog || prog;
   document.getElementById("gmSettings").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; player.openSettings(); });
   var setBtn = document.getElementById("settingsBtn");
   if (setBtn) setBtn.addEventListener("click", function () {
@@ -106,16 +106,18 @@
 
   /*#if offline*/
   var mb = function (n) { return (n / 1048576).toFixed(1) + "MB"; };
-  var total = loader.totalBytes();
+  // 「# ボイス」の「オフラインに含める: なし」なら、ボイスはダウンロードしない
+  var skipVoice = cfg.voice && cfg.voice.offline === false ? function (p) { return loader.isVoice(p); } : null;
+  var total = loader.totalBytes(skipVoice);
   if (loader.canCache && total > 0) {
     offBtn.hidden = false;
     offBtn.textContent = tr(cfg, "オフライン用に全部ダウンロード（{size}）", { size: mb(total) });
-    loader.cachedBytes().then(function (n) {
+    loader.cachedBytes(skipVoice).then(function (n) {
       if (n >= total) { offBtn.disabled = true; offBtn.textContent = tr(cfg, "ダウンロード済み"); note.textContent = tr(cfg, "通信が切れても最後まで遊べます。"); }
     });
     offBtn.addEventListener("click", function () {
       offBtn.disabled = true;
-      loader.downloadAll(function (done, all) { note.textContent = tr(cfg, "ダウンロード中… {done} / {total}", { done: mb(done), total: mb(all) }); })
+      loader.downloadAll(function (done, all) { note.textContent = tr(cfg, "ダウンロード中… {done} / {total}", { done: mb(done), total: mb(all) }); }, skipVoice)
         .then(function () { offBtn.textContent = tr(cfg, "ダウンロード済み"); note.textContent = tr(cfg, "通信が切れても最後まで遊べます。"); })
         .catch(function () { offBtn.disabled = false; note.textContent = tr(cfg, "ダウンロードできませんでした。通信を確認して、もう一度押してください。"); });
     });

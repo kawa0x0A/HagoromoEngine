@@ -19,6 +19,7 @@ defCmd("end", ["終了"]);
 defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
+defCmd("voice", ["v", "ボイス"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
@@ -40,7 +41,10 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice" };
+// # ボイス の項目
+const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
+  "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
   "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery" };
@@ -100,7 +104,8 @@ const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
   "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
-  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。"];
+  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。",
+  "ボイス", "もう一度", "地の文"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -332,11 +337,13 @@ function parseScript(src) {
       }
       return;
     }
+    // 台詞の中の [v ID] は、その行のボイス
+    const withVoice = n => { const v = n.segs.find(x => x.t === "c" && x.c.name === "voice"); if (v && v.c.args[0]) n.voice = v.c.args[0]; return n; };
     if ((m = s.match(RE_DIALOG))) {
-      nodes.push({ type: "text", speaker: m[1].trim(), face: m[2] ? m[2].trim() : null, segs: parseInline(m[3], line), line });
+      nodes.push(withVoice({ type: "text", speaker: m[1].trim(), face: m[2] ? m[2].trim() : null, segs: parseInline(m[3], line), line }));
       return;
     }
-    nodes.push({ type: "text", speaker: null, face: null, segs: parseInline(s, line), line });
+    nodes.push(withVoice({ type: "text", speaker: null, face: null, segs: parseInline(s, line), line }));
   });
   /*#if flags*/
   // @もし〜@ここまで の対応を付ける。各分岐に「条件が外れたときの次の分岐(next)」と「ブロックの終わり(end)」を持たせる
@@ -367,7 +374,8 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [], settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -413,6 +421,14 @@ function parseConfig(src) {
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
     } else if (sec === "bg" || sec === "bgm" || sec === "se" || sec === "images") cfg[sec][k] = v;
+    else if (sec === "voice") {
+      const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
+      if (!vk) { cfg.problems.push({ file: "config", line, level: "warn", msg: `# ボイス の「${k}」は使えません（フォルダ・形式・次の行で止める・BGMを下げる・オフラインに含める）` }); return; }
+      if (vk === "folder") cfg.voice.folder = v.replace(/\\/g, "/").replace(/([^/])$/, "$1/");
+      else if (vk === "ext") cfg.voice.ext = v.replace(/^\./, "");
+      else if (vk === "duck") { const b = parseBool(v, null); cfg.voice.duck = b === false ? 0 : b === true ? 0.5 : Math.max(0, Math.min(1, num(v, 0))); }
+      else { const b = parseBool(v, null); if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` }); else cfg.voice[vk] = b; }
+    }
     else if (sec === "cg") {
       // ## の下は1枚の CG の差分としてまとめる。## の外の項目は1枚ずつの CG
       if (k in cfg.cg) cfg.problems.push({ file: "config", line, level: "warn", msg: `CG「${k}」が重複しています` });

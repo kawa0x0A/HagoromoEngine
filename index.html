@@ -414,6 +414,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .bl-item b { display: block; font-size: .8em; color: #c9d1e0; }
 .bl-item p { margin: 0; white-space: pre-wrap; }
 .bl-item rt { font-size: .5em; }
+.bl-voice { float: right; font: inherit; font-size: .75em; color: #f4f1ea; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 0 .7em; cursor: pointer; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
 
 
@@ -464,6 +465,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .set-sample { margin: 0; min-height: 1.8em; padding: .3em .7em; border-radius: .4em; background: rgba(255,255,255,.06); font-size: 1.05em; }
 .set-close { justify-self: center; font: inherit; color: #141826; background: #f4f1ea; border: 0; border-radius: 99px; padding: .45em 2em; font-weight: 700; cursor: pointer; }
 .set-close:focus-visible { outline: 2px solid #9db4ff; outline-offset: 3px; }
+.set-row.set-sub { padding-left: 1.2em; font-size: .92em; color: #d8dbe6; }
 .scr-slider { font-size: calc(var(--fs) * .75); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 
 
@@ -602,6 +604,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .bl-item b { display: block; font-size: .8em; color: #c9d1e0; }
 .bl-item p { margin: 0; white-space: pre-wrap; }
 .bl-item rt { font-size: .5em; }
+.bl-voice { float: right; font: inherit; font-size: .75em; color: #f4f1ea; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 0 .7em; cursor: pointer; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
 /*#end*/
 /*#if screens*/
@@ -652,6 +655,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .set-sample { margin: 0; min-height: 1.8em; padding: .3em .7em; border-radius: .4em; background: rgba(255,255,255,.06); font-size: 1.05em; }
 .set-close { justify-self: center; font: inherit; color: #141826; background: #f4f1ea; border: 0; border-radius: 99px; padding: .45em 2em; font-weight: 700; cursor: pointer; }
 .set-close:focus-visible { outline: 2px solid #9db4ff; outline-offset: 3px; }
+.set-row.set-sub { padding-left: 1.2em; font-size: .92em; color: #d8dbe6; }
 .scr-slider { font-size: calc(var(--fs) * .75); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 /*#end*/
 /*#if gallery*/
@@ -762,7 +766,17 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       <h3>CG ギャラリー</h3>
       <p>config.md の <code># CG</code> に CG を登録します（<code>- 夕焼け: cg/sunset.webp</code>）。<code>## 告白</code> の下に並べたものは、1枚の CG の差分としてまとめます。シナリオでは <code>@CG 告白</code>（<code>@背景</code> と同じ）や <code>@レイヤー</code> で出します。出すと変数 <code>見た.名前</code> が自動で true になり、ブラウザに残ります。画面の部品 <code>- ギャラリー: 横=50 縦=45 幅=90 高さ=70 列=4</code> で一覧を出し、見た CG はサムネイル、まだの CG は「？？？」で表示します。押すと全画面で表示し、クリックで見た差分を順に送ります（Esc で戻る）。</p>
       <h3>設定画面</h3>
-      <p>BGM と効果音の音量、文字の速さ、オートの速さを、遊ぶ人が変えられます。設定はブラウザに残ります。メッセージ枠の右上の「設定」、書き出したゲームの ≡ メニューと標準のタイトル画面から開けます。自分で作った画面では、ボタンの動作に <code>→ 設定</code> と書くと開き、閉じると元の画面に戻ります。<code>- スライダー: BGM 横=50 縦=40 幅=40</code> のように、画面に直接スライダーを置くこともできます（BGM・効果音・文字の速さ・オートの速さ）。<code># 設定</code> の <code>- 設定画面: なし</code> で書き出しから外せます。</p>
+      <p>BGM・効果音・ボイス（キャラごとにも）の音量、文字の速さ、オートの速さを、遊ぶ人が変えられます。設定はブラウザに残ります。メッセージ枠の右上の「設定」、書き出したゲームの ≡ メニューと標準のタイトル画面から開けます。自分で作った画面では、ボタンの動作に <code>→ 設定</code> と書くと開き、閉じると元の画面に戻ります。<code>- スライダー: BGM 横=50 縦=40 幅=40</code> のように、画面に直接スライダーを置くこともできます（BGM・効果音・文字の速さ・オートの速さ）。<code># 設定</code> の <code>- 設定画面: なし</code> で書き出しから外せます。</p>
+      <h3>ボイス</h3>
+      <p>台詞の行に <code>[v 001]</code>（<code>[ボイス 001]</code>）と書くと、その台詞でボイスを流します。ファイルの場所は <code>config.md</code> の <code># ボイス</code> で決めます（書かなければ <code>voice/{キャラ}/ID.m4a</code>）。<code>{キャラ}</code> は話している人の名前、地の文では「地の文」になります。<code>[v voice/akane/hello.ogg]</code> のようにファイルを直接書くこともできます。</p>
+      <pre><code># ボイス
+- フォルダ: voice/{キャラ}/
+- 形式: m4a
+- 次の行で止める: あり
+- BGMを下げる: 0.5
+- オフラインに含める: あり</code></pre>
+      <p>ボイスは次の行に進むと止まります（<code>次の行で止める: なし</code> で最後まで流します）。スキップ中は流さず、オートはボイスが終わるのを待ってから進みます。<code>BGMを下げる</code> に 0〜1 の値を書くと、ボイスの間だけ BGM をその割合だけ小さくします。メッセージ枠の「もう一度」と、履歴の ▶ で聞き直せます。設定画面では、ボイス全体とキャラごとの音量を変えられます。先読みは数行先の分だけで、タイトル画面の「オフライン用に全部ダウンロード」には、<code>オフラインに含める: なし</code> にすると入れません。</p>
+      <p>「素材」タブの「ボイスIDを振る」で、ID のない台詞にキャラごとの続き番号（001, 002 …）を付けます。「収録台本を書き出す」で、キャラ・ID・ファイル・台詞・行・ファイルの有無を CSV にします（Excel でも開けます）。</p>
       <h3>タイマー</h3>
       <p><code>@タイマー 10秒 → 黙る</code> で時間を計り始め、時間切れになると、文章・選択肢・画面のどれを待っていてもラベル「黙る」へ移ります。選択肢や画面で何かを選ぶか、<code>@タイマー停止</code> で止まります。画面の上に残り時間のバーが出ます（<code>表示=なし</code> で消せます）。時間切れも不具合報告の記録と再現の対象です。</p>
       <h3>回想とフローチャート</h3>
@@ -927,6 +941,7 @@ defCmd("end", ["終了"]);
 defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
+defCmd("voice", ["v", "ボイス"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
@@ -948,7 +963,10 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice" };
+// # ボイス の項目
+const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
+  "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
   "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery" };
@@ -1008,7 +1026,8 @@ const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
   "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
-  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。"];
+  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。",
+  "ボイス", "もう一度", "地の文"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -1235,11 +1254,13 @@ function parseScript(src) {
       }
       return;
     }
+    // 台詞の中の [v ID] は、その行のボイス
+    const withVoice = n => { const v = n.segs.find(x => x.t === "c" && x.c.name === "voice"); if (v && v.c.args[0]) n.voice = v.c.args[0]; return n; };
     if ((m = s.match(RE_DIALOG))) {
-      nodes.push({ type: "text", speaker: m[1].trim(), face: m[2] ? m[2].trim() : null, segs: parseInline(m[3], line), line });
+      nodes.push(withVoice({ type: "text", speaker: m[1].trim(), face: m[2] ? m[2].trim() : null, segs: parseInline(m[3], line), line }));
       return;
     }
-    nodes.push({ type: "text", speaker: null, face: null, segs: parseInline(s, line), line });
+    nodes.push(withVoice({ type: "text", speaker: null, face: null, segs: parseInline(s, line), line }));
   });
   
   // @もし〜@ここまで の対応を付ける。各分岐に「条件が外れたときの次の分岐(next)」と「ブロックの終わり(end)」を持たせる
@@ -1270,7 +1291,8 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [], settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -1316,6 +1338,14 @@ function parseConfig(src) {
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
     } else if (sec === "bg" || sec === "bgm" || sec === "se" || sec === "images") cfg[sec][k] = v;
+    else if (sec === "voice") {
+      const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
+      if (!vk) { cfg.problems.push({ file: "config", line, level: "warn", msg: `# ボイス の「${k}」は使えません（フォルダ・形式・次の行で止める・BGMを下げる・オフラインに含める）` }); return; }
+      if (vk === "folder") cfg.voice.folder = v.replace(/\\/g, "/").replace(/([^/])$/, "$1/");
+      else if (vk === "ext") cfg.voice.ext = v.replace(/^\./, "");
+      else if (vk === "duck") { const b = parseBool(v, null); cfg.voice.duck = b === false ? 0 : b === true ? 0.5 : Math.max(0, Math.min(1, num(v, 0))); }
+      else { const b = parseBool(v, null); if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` }); else cfg.voice[vk] = b; }
+    }
     else if (sec === "cg") {
       // ## の下は1枚の CG の差分としてまとめる。## の外の項目は1枚ずつの CG
       if (k in cfg.cg) cfg.problems.push({ file: "config", line, level: "warn", msg: `CG「${k}」が重複しています` });
@@ -1399,6 +1429,13 @@ function normPath(p) {
   if (!s || s.split("/").includes("..") || /^[a-z]+:/i.test(s)) return null;
   return s;
 }
+// ボイスのファイル：[v 001] なら # ボイス のフォルダ規則（{キャラ} は話している人）と形式から作る。ファイル名を直接書いてもよい
+function voicePath(cfg, n) {
+  if (!n || !n.voice) return null;
+  const v = cfg.voice || { folder: "voice/{キャラ}/", ext: "m4a" };
+  if (looksFile(n.voice)) return normPath(n.voice);
+  return normPath(v.folder.replace(/\{キャラ\}/g, n.speaker || "地の文") + n.voice + "." + v.ext);
+}
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 function cmdAssets(c, cfg, out) {
@@ -1431,6 +1468,7 @@ function nodeAssets(n, cfg) {
   else if (n.type === "text") {
     const ch = n.speaker && cfg.chars[n.speaker];
     if (ch) { const p = normPath(ch.faces[n.face || ch.def || ch.order[0]]); if (p) out.push({ path: p, kind: "img" }); }
+    const vp = voicePath(cfg, n); if (vp) out.push({ path: vp, kind: "voice" });
     n.segs.forEach(s => { if (s.t === "c") cmdAssets(s.c, cfg, out); });
   }
   return out;
@@ -1519,6 +1557,7 @@ function planPrefetch(prog, start, depth = 1, maxNodes = 1500) {
     if (best.has(i) && best.get(i) <= cost) continue;
     best.set(i, cost); visited++;
     for (const a of prog.assets[i]) {
+      if (a.kind === "voice" && (cost > 0 || d > 12)) continue; // ボイスは今のルートの数行先まで
       const key = cost * 1e6 + (a.kind === "bgm" ? 5e5 : 0) + d;
       const prev = found.get(a.path);
       if (!prev || key < prev.key) found.set(a.path, { ...a, key, cost });
@@ -1660,19 +1699,21 @@ class AssetLoader {
       this.load(p, false).finally(() => { this.active--; this.pump(); });
     }
   }
-  totalBytes() { return Object.keys(this.manifest).reduce((a, p) => a + this.sizeOf(p), 0); }
+  // skip(p) が true の素材（オフラインに含めないボイスなど）は数えない
+  totalBytes(skip) { return Object.keys(this.manifest).filter(p => !(skip && skip(p))).reduce((a, p) => a + this.sizeOf(p), 0); }
+  isVoice(p) { const m = this.manifest[p]; return !!(m && m.k === "voice"); }
   
-  async cachedBytes() {
+  async cachedBytes(skip) {
     const cache = await this.cacheP; if (!cache) return 0;
     let n = 0;
-    for (const p of Object.keys(this.manifest)) if (await cache.match(this.href(p))) n += this.sizeOf(p);
+    for (const p of Object.keys(this.manifest)) if (!(skip && skip(p)) && await cache.match(this.href(p))) n += this.sizeOf(p);
     return n;
   }
   // 「オフライン用に全部ダウンロード」：Cache Storage に全素材を保存する
-  async downloadAll(onProgress) {
+  async downloadAll(onProgress, skip) {
     const cache = await this.cacheP; if (!cache) throw new Error("このブラウザでは保存できません");
-    const list = Object.keys(this.manifest).map(p => [p, this.sizeOf(p)]);
-    let done = 0; const total = this.totalBytes();
+    const list = Object.keys(this.manifest).filter(p => !(skip && skip(p))).map(p => [p, this.sizeOf(p)]);
+    let done = 0; const total = this.totalBytes(skip);
     const work = async ([p, size]) => {
       const url = this.href(p);
       if (!(await cache.match(url))) {
@@ -1721,7 +1762,7 @@ class Player {
       <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
       <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
       <div class="loading" hidden>読み込み中…</div>
-      <div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button><button type="button" data-qm="settings"></button></div>
+      <div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button><button type="button" data-qm="settings"></button><button type="button" data-qm="voice" hidden></button></div>
       <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>`;
     const q = s => el.querySelector(s);
     this.layers = new Map();
@@ -1739,7 +1780,7 @@ class Player {
       e.stopPropagation();
       const a = e.target.closest("[data-qm]"); if (!a) return;
       ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true),
-        settings: () => this.openSettings() })[a.dataset.qm]();
+        settings: () => this.openSettings(), voice: () => this.replayVoice() })[a.dataset.qm]();
     });
     this.blEl.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".bl-close")) this.closeBacklog(); });
     // PC：ホイール上で履歴、Ctrl を押している間は未読も飛ばす、A/S/H/L キー
@@ -1893,6 +1934,11 @@ class Player {
   armAutoPlay() {
     const r = this.clickResolve;
     if (!r || !this.autoPlay) return;
+    // ボイスがあれば、終わるのを待ってから少し間を置いて進む
+    if (this.voiceEnd) {
+      this.voiceEnd.then(() => setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, 500 * this.autoFactor()));
+      return;
+    }
     // 文字数に応じて待つ（1文字 70ms ＋ 1.2秒）
     setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, (1200 + (this.lastLen || 0) * 70) * this.autoFactor());
   }
@@ -1926,7 +1972,7 @@ class Player {
   pushHistory(n) {
     const box = this.textEl.cloneNode(true);
     box.querySelectorAll(".next").forEach(x => x.remove());
-    this.history.push({ name: n.speaker ? this.nameEl.textContent : "", html: box.innerHTML, line: n.line });
+    this.history.push({ name: n.speaker ? this.nameEl.textContent : "", html: box.innerHTML, line: n.line, voice: voicePath(this.cfg, n), speaker: n.speaker });
     if (this.history.length > 300) this.history.shift();
   }
   openBacklog() {
@@ -1936,6 +1982,13 @@ class Player {
     for (const h of this.history) {
       const d = document.createElement("div"); d.className = "bl-item";
       if (h.name) { const b = document.createElement("b"); b.textContent = h.name; d.append(b); }
+      
+      if (h.voice) {
+        const vb = document.createElement("button"); vb.type = "button"; vb.className = "bl-voice"; vb.textContent = "▶"; vb.setAttribute("aria-label", tr(this.cfg, "ボイス"));
+        vb.addEventListener("click", e => { e.stopPropagation(); this.playVoice(h.voice, h.speaker); });
+        d.append(vb);
+      }
+      
       const p = document.createElement("p"); p.innerHTML = h.html; d.append(p);
       list.append(d);
     }
@@ -2007,6 +2060,7 @@ class Player {
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
+    this.stopVoice();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -2036,7 +2090,7 @@ class Player {
     this.loadPersist(); this.loadSettings();
     
     this.history = []; this.skipMode = false; this.hideUi(false); this.blEl.hidden = true; this.updateQm();
-    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"]]) {
+    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"], ["voice", "もう一度"]]) {
       const b = this.qmEl.querySelector(`[data-qm="${k}"]`); if (b) b.textContent = tr(cfg, label);
     }
     this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
@@ -2382,28 +2436,70 @@ class Player {
   
 
   
+  // ---- ボイス ----
+  voiceVolume(speaker) { return this.volume("voice") * (speaker ? this.volume("v:" + speaker) : 1); }
+  async playVoice(path, speaker) {
+    this.stopVoice();
+    if (!path) return;
+    const gen = this.tok;
+    const peek = this.res.peek(path);
+    const url = peek === undefined ? this.res.streamUrl(path) : peek;
+    this.emit("voice", { path, line: this.pos && this.pos.line, ok: !!url });
+    if (!url || gen !== this.tok) { this.toast(`ボイス: ${path}（音声ファイル未読み込み）`); return; }
+    const au = new Audio(url); au.volume = this.voiceVolume(speaker);
+    this.voiceEl = au; this.voiceSpeaker = speaker;
+    let done; this.voiceEnd = new Promise(r => { done = r; });
+    const finish = () => { if (this.voiceEl === au) { this.voiceEl = null; this.voiceEnd = null; this.unduck(); } done(); };
+    au.addEventListener("ended", finish); au.addEventListener("error", finish);
+    this.duck();
+    au.play().catch(finish);
+  }
+  stopVoice() {
+    const au = this.voiceEl; if (!au) return;
+    this.voiceEl = null; au.pause(); au.dispatchEvent(new Event("ended"));
+    this.voiceEnd = null; this.unduck();
+  }
+  replayVoice() { if (this.lastVoice) this.playVoice(this.lastVoice.path, this.lastVoice.speaker); }
+  showVoiceButton(path, speaker) {
+    this.lastVoice = path ? { path, speaker } : null;
+    const b = this.qmEl && this.qmEl.querySelector('[data-qm="voice"]'); if (b) b.hidden = !path;
+  }
+  // ボイスの間だけ BGM を下げる（# ボイス の「BGMを下げる」）
+  duck() {
+    const k = this.cfg.voice && this.cfg.voice.duck; if (!k || !this.bgm || this.ducked) return;
+    this.ducked = true; this.ramp(this.bgm, (this.bgmBase ?? 1) * this.volume("bgm") * k, 200);
+  }
+  unduck() {
+    if (!this.ducked) return; this.ducked = false;
+    if (this.bgm) this.ramp(this.bgm, (this.bgmBase ?? 1) * this.volume("bgm"), 400);
+  }
+  
+
+  
   // ---- 設定：BGM・効果音の音量、文字の速さ、オートの速さ。ブラウザに残す ----
   settingsKey() { return "hagoromo.settings." + (this.cfg.settings.title || "") + "|"; }
   loadSettings() {
     let v = {};
     try { v = JSON.parse(lsGet(this.settingsKey()) || "{}") || {}; } catch (e) {}
-    this.prefs = { bgm: 1, se: 1, text: 0.5, auto: 0.5, ...v };
+    this.prefs = { bgm: 1, se: 1, voice: 1, text: 0.5, auto: 0.5, ...v };
   }
   setSetting(k, v) {
     this.prefs[k] = Math.max(0, Math.min(1, v));
     lsSet(this.settingsKey(), JSON.stringify(this.prefs));
-    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm;
+    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm * (this.ducked ? this.cfg.voice.duck : 1);
+    if ((k === "voice" || k.startsWith("v:")) && this.voiceEl) this.voiceEl.volume = this.voiceVolume(this.voiceSpeaker);
     this.emit("setting", { key: k, value: this.prefs[k] }, true);
   }
-  volume(k) { return this.prefs ? this.prefs[k] : 1; }
+  volume(k) { return this.prefs && this.prefs[k] != null ? this.prefs[k] : 1; }
   // 文字の速さ：0.5 で config.md の文字速度どおり、右端（1）で一瞬、左端（0）で約3倍の遅さ
   textFactor() { const v = this.prefs ? this.prefs.text : 0.5; return v >= 0.99 ? 0 : Math.pow(2, (0.5 - v) * 3); }
   autoFactor() { const v = this.prefs ? this.prefs.auto : 0.5; return Math.pow(2, (0.5 - v) * 3); }
   // 設定の1項目のスライダー（設定画面と、画面定義の「スライダー」で使う）
   settingSlider(k) {
-    const labels = { bgm: "BGM", se: "効果音", text: "文字の速さ", auto: "オートの速さ" };
+    const labels = { bgm: "BGM", se: "効果音", voice: "ボイス", text: "文字の速さ", auto: "オートの速さ" };
     const row = document.createElement("label"); row.className = "set-row";
-    const name = document.createElement("span"); name.className = "set-name"; name.textContent = tr(this.cfg, labels[k]);
+    const name = document.createElement("span"); name.className = "set-name";
+    name.textContent = labels[k] ? tr(this.cfg, labels[k]) : k.startsWith("v:") ? k.slice(2) : k; // v:名前 はキャラごとのボイス音量
     const input = document.createElement("input"); input.type = "range"; input.min = 0; input.max = 100; input.step = 1;
     input.value = Math.round(this.volume(k) * 100); input.setAttribute("aria-label", name.textContent);
     input.addEventListener("input", () => { this.setSetting(k, input.value / 100); if (k === "text" && this.onTextSetting) this.onTextSetting(); });
@@ -2425,7 +2521,16 @@ class Player {
     const panel = document.createElement("div"); panel.className = "set-panel";
     const h = document.createElement("h2"); h.textContent = tr(this.cfg, "設定");
     panel.append(h);
-    for (const k of ["bgm", "se", "text", "auto"]) panel.append(this.settingSlider(k));
+    for (const k of ["bgm", "se"]) panel.append(this.settingSlider(k));
+    
+    // ボイスのある作品だけ、ボイス音量とキャラごとの音量を出す
+    const voiced = [...new Set((this.prog ? this.prog.nodes : []).filter(n => n.voice).map(n => n.speaker).filter(Boolean))];
+    if (this.prog && this.prog.nodes.some(n => n.voice)) {
+      panel.append(this.settingSlider("voice"));
+      for (const c of voiced) { const r = this.settingSlider("v:" + c); r.classList.add("set-sub"); panel.append(r); }
+    }
+    
+    for (const k of ["text", "auto"]) panel.append(this.settingSlider(k));
     // 文字の速さの見本
     const sample = document.createElement("p"); sample.className = "set-sample";
     const full = tr(this.cfg, "文字はこの速さで表示されます。");
@@ -2770,6 +2875,10 @@ class Player {
     const skipping = this.skipMode || this.forceSkip;
     
     this.typing = true; this.skip = !!instant || skipping; this.setState("typing");
+    // ボイス：次の行に進んだら止め（設定による）、スキップ中は鳴らさない
+    if (this.cfg.voice && this.cfg.voice.stop !== false) this.stopVoice();
+    if (n.voice && !skipping && !this.rp) this.playVoice(voicePath(this.cfg, n), n.speaker);
+    this.showVoiceButton(n.voice && !skipping ? voicePath(this.cfg, n) : null, n.speaker);
     const speed = this.T(this.cfg.settings.speed) * this.textFactor();
     for (const s of n.segs) {
       if (s.t === "s" || s.t === "r") {
@@ -2901,6 +3010,7 @@ defCmd("end", ["終了"]);
 defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
+defCmd("voice", ["v", "ボイス"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
@@ -2922,7 +3032,10 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice" };
+// # ボイス の項目
+const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
+  "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
   "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery" };
@@ -2982,7 +3095,8 @@ const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
   "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
-  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。"];
+  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。",
+  "ボイス", "もう一度", "地の文"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -3214,11 +3328,13 @@ function parseScript(src) {
       }
       return;
     }
+    // 台詞の中の [v ID] は、その行のボイス
+    const withVoice = n => { const v = n.segs.find(x => x.t === "c" && x.c.name === "voice"); if (v && v.c.args[0]) n.voice = v.c.args[0]; return n; };
     if ((m = s.match(RE_DIALOG))) {
-      nodes.push({ type: "text", speaker: m[1].trim(), face: m[2] ? m[2].trim() : null, segs: parseInline(m[3], line), line });
+      nodes.push(withVoice({ type: "text", speaker: m[1].trim(), face: m[2] ? m[2].trim() : null, segs: parseInline(m[3], line), line }));
       return;
     }
-    nodes.push({ type: "text", speaker: null, face: null, segs: parseInline(s, line), line });
+    nodes.push(withVoice({ type: "text", speaker: null, face: null, segs: parseInline(s, line), line }));
   });
   /*#if flags*/
   // @もし〜@ここまで の対応を付ける。各分岐に「条件が外れたときの次の分岐(next)」と「ブロックの終わり(end)」を持たせる
@@ -3249,7 +3365,8 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [], settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -3295,6 +3412,14 @@ function parseConfig(src) {
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
     } else if (sec === "bg" || sec === "bgm" || sec === "se" || sec === "images") cfg[sec][k] = v;
+    else if (sec === "voice") {
+      const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
+      if (!vk) { cfg.problems.push({ file: "config", line, level: "warn", msg: `# ボイス の「${k}」は使えません（フォルダ・形式・次の行で止める・BGMを下げる・オフラインに含める）` }); return; }
+      if (vk === "folder") cfg.voice.folder = v.replace(/\\/g, "/").replace(/([^/])$/, "$1/");
+      else if (vk === "ext") cfg.voice.ext = v.replace(/^\./, "");
+      else if (vk === "duck") { const b = parseBool(v, null); cfg.voice.duck = b === false ? 0 : b === true ? 0.5 : Math.max(0, Math.min(1, num(v, 0))); }
+      else { const b = parseBool(v, null); if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` }); else cfg.voice[vk] = b; }
+    }
     else if (sec === "cg") {
       // ## の下は1枚の CG の差分としてまとめる。## の外の項目は1枚ずつの CG
       if (k in cfg.cg) cfg.problems.push({ file: "config", line, level: "warn", msg: `CG「${k}」が重複しています` });
@@ -3382,6 +3507,13 @@ function normPath(p) {
   if (!s || s.split("/").includes("..") || /^[a-z]+:/i.test(s)) return null;
   return s;
 }
+// ボイスのファイル：[v 001] なら # ボイス のフォルダ規則（{キャラ} は話している人）と形式から作る。ファイル名を直接書いてもよい
+function voicePath(cfg, n) {
+  if (!n || !n.voice) return null;
+  const v = cfg.voice || { folder: "voice/{キャラ}/", ext: "m4a" };
+  if (looksFile(n.voice)) return normPath(n.voice);
+  return normPath(v.folder.replace(/\{キャラ\}/g, n.speaker || "地の文") + n.voice + "." + v.ext);
+}
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 function cmdAssets(c, cfg, out) {
@@ -3414,6 +3546,7 @@ function nodeAssets(n, cfg) {
   else if (n.type === "text") {
     const ch = n.speaker && cfg.chars[n.speaker];
     if (ch) { const p = normPath(ch.faces[n.face || ch.def || ch.order[0]]); if (p) out.push({ path: p, kind: "img" }); }
+    const vp = voicePath(cfg, n); if (vp) out.push({ path: vp, kind: "voice" });
     n.segs.forEach(s => { if (s.t === "c") cmdAssets(s.c, cfg, out); });
   }
   return out;
@@ -3502,6 +3635,7 @@ function planPrefetch(prog, start, depth = 1, maxNodes = 1500) {
     if (best.has(i) && best.get(i) <= cost) continue;
     best.set(i, cost); visited++;
     for (const a of prog.assets[i]) {
+      if (a.kind === "voice" && (cost > 0 || d > 12)) continue; // ボイスは今のルートの数行先まで
       const key = cost * 1e6 + (a.kind === "bgm" ? 5e5 : 0) + d;
       const prev = found.get(a.path);
       if (!prev || key < prev.key) found.set(a.path, { ...a, key, cost });
@@ -3645,19 +3779,21 @@ class AssetLoader {
       this.load(p, false).finally(() => { this.active--; this.pump(); });
     }
   }
-  totalBytes() { return Object.keys(this.manifest).reduce((a, p) => a + this.sizeOf(p), 0); }
+  // skip(p) が true の素材（オフラインに含めないボイスなど）は数えない
+  totalBytes(skip) { return Object.keys(this.manifest).filter(p => !(skip && skip(p))).reduce((a, p) => a + this.sizeOf(p), 0); }
+  isVoice(p) { const m = this.manifest[p]; return !!(m && m.k === "voice"); }
   /*#if offline*/
-  async cachedBytes() {
+  async cachedBytes(skip) {
     const cache = await this.cacheP; if (!cache) return 0;
     let n = 0;
-    for (const p of Object.keys(this.manifest)) if (await cache.match(this.href(p))) n += this.sizeOf(p);
+    for (const p of Object.keys(this.manifest)) if (!(skip && skip(p)) && await cache.match(this.href(p))) n += this.sizeOf(p);
     return n;
   }
   // 「オフライン用に全部ダウンロード」：Cache Storage に全素材を保存する
-  async downloadAll(onProgress) {
+  async downloadAll(onProgress, skip) {
     const cache = await this.cacheP; if (!cache) throw new Error("このブラウザでは保存できません");
-    const list = Object.keys(this.manifest).map(p => [p, this.sizeOf(p)]);
-    let done = 0; const total = this.totalBytes();
+    const list = Object.keys(this.manifest).filter(p => !(skip && skip(p))).map(p => [p, this.sizeOf(p)]);
+    let done = 0; const total = this.totalBytes(skip);
     const work = async ([p, size]) => {
       const url = this.href(p);
       if (!(await cache.match(url))) {
@@ -3706,7 +3842,7 @@ class Player {
       <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
       <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
       <div class="loading" hidden>読み込み中…</div>
-      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*/</div>
+      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*//*#if voice*/<button type="button" data-qm="voice" hidden></button>/*#end*/</div>
       <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>/*#end*/`;
     const q = s => el.querySelector(s);
     this.layers = new Map();
@@ -3724,7 +3860,7 @@ class Player {
       e.stopPropagation();
       const a = e.target.closest("[data-qm]"); if (!a) return;
       ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true),
-        settings: () => this.openSettings() })[a.dataset.qm]();
+        settings: () => this.openSettings(), voice: () => this.replayVoice() })[a.dataset.qm]();
     });
     this.blEl.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".bl-close")) this.closeBacklog(); });
     // PC：ホイール上で履歴、Ctrl を押している間は未読も飛ばす、A/S/H/L キー
@@ -3878,6 +4014,11 @@ class Player {
   armAutoPlay() {
     const r = this.clickResolve;
     if (!r || !this.autoPlay) return;
+    // ボイスがあれば、終わるのを待ってから少し間を置いて進む
+    if (this.voiceEnd) {
+      this.voiceEnd.then(() => setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, 500 * this.autoFactor()));
+      return;
+    }
     // 文字数に応じて待つ（1文字 70ms ＋ 1.2秒）
     setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, (1200 + (this.lastLen || 0) * 70) * this.autoFactor());
   }
@@ -3911,7 +4052,7 @@ class Player {
   pushHistory(n) {
     const box = this.textEl.cloneNode(true);
     box.querySelectorAll(".next").forEach(x => x.remove());
-    this.history.push({ name: n.speaker ? this.nameEl.textContent : "", html: box.innerHTML, line: n.line });
+    this.history.push({ name: n.speaker ? this.nameEl.textContent : "", html: box.innerHTML, line: n.line, voice: voicePath(this.cfg, n), speaker: n.speaker });
     if (this.history.length > 300) this.history.shift();
   }
   openBacklog() {
@@ -3921,6 +4062,13 @@ class Player {
     for (const h of this.history) {
       const d = document.createElement("div"); d.className = "bl-item";
       if (h.name) { const b = document.createElement("b"); b.textContent = h.name; d.append(b); }
+      /*#if voice*/
+      if (h.voice) {
+        const vb = document.createElement("button"); vb.type = "button"; vb.className = "bl-voice"; vb.textContent = "▶"; vb.setAttribute("aria-label", tr(this.cfg, "ボイス"));
+        vb.addEventListener("click", e => { e.stopPropagation(); this.playVoice(h.voice, h.speaker); });
+        d.append(vb);
+      }
+      /*#end*/
       const p = document.createElement("p"); p.innerHTML = h.html; d.append(p);
       list.append(d);
     }
@@ -3994,6 +4142,7 @@ class Player {
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
+    this.stopVoice();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -4023,7 +4172,7 @@ class Player {
     this.loadPersist(); this.loadSettings();
     /*#if comfort*/
     this.history = []; this.skipMode = false; this.hideUi(false); this.blEl.hidden = true; this.updateQm();
-    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"]]) {
+    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"], ["voice", "もう一度"]]) {
       const b = this.qmEl.querySelector(`[data-qm="${k}"]`); if (b) b.textContent = tr(cfg, label);
     }
     this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
@@ -4374,29 +4523,73 @@ class Player {
   async buildGallery() { return document.createElement("div"); }
   /*#end*/
 
+  /*#if voice*/
+  // ---- ボイス ----
+  voiceVolume(speaker) { return this.volume("voice") * (speaker ? this.volume("v:" + speaker) : 1); }
+  async playVoice(path, speaker) {
+    this.stopVoice();
+    if (!path) return;
+    const gen = this.tok;
+    const peek = this.res.peek(path);
+    const url = peek === undefined ? this.res.streamUrl(path) : peek;
+    this.emit("voice", { path, line: this.pos && this.pos.line, ok: !!url });
+    if (!url || gen !== this.tok) { this.toast(`ボイス: ${path}（音声ファイル未読み込み）`); return; }
+    const au = new Audio(url); au.volume = this.voiceVolume(speaker);
+    this.voiceEl = au; this.voiceSpeaker = speaker;
+    let done; this.voiceEnd = new Promise(r => { done = r; });
+    const finish = () => { if (this.voiceEl === au) { this.voiceEl = null; this.voiceEnd = null; this.unduck(); } done(); };
+    au.addEventListener("ended", finish); au.addEventListener("error", finish);
+    this.duck();
+    au.play().catch(finish);
+  }
+  stopVoice() {
+    const au = this.voiceEl; if (!au) return;
+    this.voiceEl = null; au.pause(); au.dispatchEvent(new Event("ended"));
+    this.voiceEnd = null; this.unduck();
+  }
+  replayVoice() { if (this.lastVoice) this.playVoice(this.lastVoice.path, this.lastVoice.speaker); }
+  showVoiceButton(path, speaker) {
+    this.lastVoice = path ? { path, speaker } : null;
+    const b = this.qmEl && this.qmEl.querySelector('[data-qm="voice"]'); if (b) b.hidden = !path;
+  }
+  // ボイスの間だけ BGM を下げる（# ボイス の「BGMを下げる」）
+  duck() {
+    const k = this.cfg.voice && this.cfg.voice.duck; if (!k || !this.bgm || this.ducked) return;
+    this.ducked = true; this.ramp(this.bgm, (this.bgmBase ?? 1) * this.volume("bgm") * k, 200);
+  }
+  unduck() {
+    if (!this.ducked) return; this.ducked = false;
+    if (this.bgm) this.ramp(this.bgm, (this.bgmBase ?? 1) * this.volume("bgm"), 400);
+  }
+  /*#else*/
+  playVoice() {} stopVoice() {} showVoiceButton() {}
+  /*#end*/
+
   /*#if settings*/
   // ---- 設定：BGM・効果音の音量、文字の速さ、オートの速さ。ブラウザに残す ----
   settingsKey() { return "hagoromo.settings." + (this.cfg.settings.title || "") + "|"; }
   loadSettings() {
     let v = {};
     try { v = JSON.parse(lsGet(this.settingsKey()) || "{}") || {}; } catch (e) {}
-    this.prefs = { bgm: 1, se: 1, text: 0.5, auto: 0.5, ...v };
+    this.prefs = { bgm: 1, se: 1, voice: 1, text: 0.5, auto: 0.5, ...v };
   }
   setSetting(k, v) {
     this.prefs[k] = Math.max(0, Math.min(1, v));
     lsSet(this.settingsKey(), JSON.stringify(this.prefs));
-    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm;
+    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm * (this.ducked ? this.cfg.voice.duck : 1);
+    if ((k === "voice" || k.startsWith("v:")) && this.voiceEl) this.voiceEl.volume = this.voiceVolume(this.voiceSpeaker);
     this.emit("setting", { key: k, value: this.prefs[k] }, true);
   }
-  volume(k) { return this.prefs ? this.prefs[k] : 1; }
+  volume(k) { return this.prefs && this.prefs[k] != null ? this.prefs[k] : 1; }
   // 文字の速さ：0.5 で config.md の文字速度どおり、右端（1）で一瞬、左端（0）で約3倍の遅さ
   textFactor() { const v = this.prefs ? this.prefs.text : 0.5; return v >= 0.99 ? 0 : Math.pow(2, (0.5 - v) * 3); }
   autoFactor() { const v = this.prefs ? this.prefs.auto : 0.5; return Math.pow(2, (0.5 - v) * 3); }
   // 設定の1項目のスライダー（設定画面と、画面定義の「スライダー」で使う）
   settingSlider(k) {
-    const labels = { bgm: "BGM", se: "効果音", text: "文字の速さ", auto: "オートの速さ" };
+    const labels = { bgm: "BGM", se: "効果音", voice: "ボイス", text: "文字の速さ", auto: "オートの速さ" };
     const row = document.createElement("label"); row.className = "set-row";
-    const name = document.createElement("span"); name.className = "set-name"; name.textContent = tr(this.cfg, labels[k]);
+    const name = document.createElement("span"); name.className = "set-name";
+    name.textContent = labels[k] ? tr(this.cfg, labels[k]) : k.startsWith("v:") ? k.slice(2) : k; // v:名前 はキャラごとのボイス音量
     const input = document.createElement("input"); input.type = "range"; input.min = 0; input.max = 100; input.step = 1;
     input.value = Math.round(this.volume(k) * 100); input.setAttribute("aria-label", name.textContent);
     input.addEventListener("input", () => { this.setSetting(k, input.value / 100); if (k === "text" && this.onTextSetting) this.onTextSetting(); });
@@ -4418,7 +4611,16 @@ class Player {
     const panel = document.createElement("div"); panel.className = "set-panel";
     const h = document.createElement("h2"); h.textContent = tr(this.cfg, "設定");
     panel.append(h);
-    for (const k of ["bgm", "se", "text", "auto"]) panel.append(this.settingSlider(k));
+    for (const k of ["bgm", "se"]) panel.append(this.settingSlider(k));
+    /*#if voice*/
+    // ボイスのある作品だけ、ボイス音量とキャラごとの音量を出す
+    const voiced = [...new Set((this.prog ? this.prog.nodes : []).filter(n => n.voice).map(n => n.speaker).filter(Boolean))];
+    if (this.prog && this.prog.nodes.some(n => n.voice)) {
+      panel.append(this.settingSlider("voice"));
+      for (const c of voiced) { const r = this.settingSlider("v:" + c); r.classList.add("set-sub"); panel.append(r); }
+    }
+    /*#end*/
+    for (const k of ["text", "auto"]) panel.append(this.settingSlider(k));
     // 文字の速さの見本
     const sample = document.createElement("p"); sample.className = "set-sample";
     const full = tr(this.cfg, "文字はこの速さで表示されます。");
@@ -4777,6 +4979,10 @@ class Player {
     const skipping = false;
     /*#end*/
     this.typing = true; this.skip = !!instant || skipping; this.setState("typing");
+    // ボイス：次の行に進んだら止め（設定による）、スキップ中は鳴らさない
+    if (this.cfg.voice && this.cfg.voice.stop !== false) this.stopVoice();
+    if (n.voice && !skipping && !this.rp) this.playVoice(voicePath(this.cfg, n), n.speaker);
+    this.showVoiceButton(n.voice && !skipping ? voicePath(this.cfg, n) : null, n.speaker);
     const speed = this.T(this.cfg.settings.speed) * this.textFactor();
     for (const s of n.segs) {
       if (s.t === "s" || s.t === "r") {
@@ -4998,7 +5204,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 
   /*#if settings*/
   // 設定画面：メニューと標準のタイトル画面から開く
-  player.cfg = player.cfg || cfg;
+  player.cfg = player.cfg || cfg; player.prog = player.prog || prog;
   document.getElementById("gmSettings").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; player.openSettings(); });
   var setBtn = document.getElementById("settingsBtn");
   if (setBtn) setBtn.addEventListener("click", function () {
@@ -5046,16 +5252,18 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
 
   /*#if offline*/
   var mb = function (n) { return (n / 1048576).toFixed(1) + "MB"; };
-  var total = loader.totalBytes();
+  // 「# ボイス」の「オフラインに含める: なし」なら、ボイスはダウンロードしない
+  var skipVoice = cfg.voice && cfg.voice.offline === false ? function (p) { return loader.isVoice(p); } : null;
+  var total = loader.totalBytes(skipVoice);
   if (loader.canCache && total > 0) {
     offBtn.hidden = false;
     offBtn.textContent = tr(cfg, "オフライン用に全部ダウンロード（{size}）", { size: mb(total) });
-    loader.cachedBytes().then(function (n) {
+    loader.cachedBytes(skipVoice).then(function (n) {
       if (n >= total) { offBtn.disabled = true; offBtn.textContent = tr(cfg, "ダウンロード済み"); note.textContent = tr(cfg, "通信が切れても最後まで遊べます。"); }
     });
     offBtn.addEventListener("click", function () {
       offBtn.disabled = true;
-      loader.downloadAll(function (done, all) { note.textContent = tr(cfg, "ダウンロード中… {done} / {total}", { done: mb(done), total: mb(all) }); })
+      loader.downloadAll(function (done, all) { note.textContent = tr(cfg, "ダウンロード中… {done} / {total}", { done: mb(done), total: mb(all) }); }, skipVoice)
         .then(function () { offBtn.textContent = tr(cfg, "ダウンロード済み"); note.textContent = tr(cfg, "通信が切れても最後まで遊べます。"); })
         .catch(function () { offBtn.disabled = false; note.textContent = tr(cfg, "ダウンロードできませんでした。通信を確認して、もう一度押してください。"); });
     });
@@ -5108,6 +5316,15 @@ function validate(prog, cfg) {
       else if (n.face && !(n.face in cfg.chars[n.speaker].faces)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `${n.speaker}の表情「${n.face}」がありません` });
       n.segs.forEach(s => { if (s.t === "c") checkCmd(s.c, "scenario"); });
     }
+  }
+  // ボイス：同じファイルを指す台詞の重複、収録を始めたあとの抜け
+  const vseen = new Map(), voiced = prog.nodes.filter(n => n.type === "text" && n.voice);
+  const anyVoiceFile = voiced.some(n => resolveFile(voicePath(cfg, n)));
+  for (const n of voiced) {
+    const p = voicePath(cfg, n);
+    if (vseen.has(p)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `ボイス「${n.voice}」は ${vseen.get(p)}行目と同じファイル（${p}）です` });
+    else vseen.set(p, n.line);
+    if (anyVoiceFile && !resolveFile(p)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `ボイスのファイル「${p}」が読み込まれていません` });
   }
   for (const [name, items] of Object.entries(cfg.scenes)) items.forEach(it => {
     const c = parseCommand(it.text, it.line);
@@ -5461,7 +5678,7 @@ function analyzeUsage() {
   let bytes = 0; usedFiles.forEach(f => { bytes += f.size; });
   return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
 }
-const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント" };
+const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス" };
 function renderAssets() {
   const u = analyzeUsage();
   const box = $("#ed-assets");
@@ -5483,6 +5700,8 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>ボイス</h3>
+    <div id="voiceInfo"></div>
     <h3>ラベルごとの素材</h3>
     <p>そのラベルの先頭から次のラベルまでで使う素材です。先読みはこの単位ではなく、今いる位置から近い順に行います。</p>
     <div class="tw"><table class="atable"><tr><th>ラベル</th><th>素材</th><th>容量</th><th>ファイル</th></tr>${rows}</table></div>
@@ -5497,6 +5716,7 @@ function renderAssets() {
     ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>`)}
   `;
   renderBuildInfo();
+  renderVoiceInfo();
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
 }
 
@@ -5627,6 +5847,7 @@ const FEATURES = {
   timer: "タイマー",
   settings: "設定画面（音量・文字の速さ）",
   gallery: "CG ギャラリー",
+  voice: "ボイス",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -5663,6 +5884,7 @@ function detectFeatures(prog, cfg, u) {
   };
   for (const n of prog.nodes) {
     const where = `scenario.md:${n.line}`;
+    if (n.voice) mark("voice", `[v ${n.voice}]（${where}）`);
     if (n.type === "cmd") seeCmd(n, where);
     else if (n.type === "choice") n.options.forEach(o => { if (o.cond || hasText(o.text)) mark("flags", `条件か {変数} を含む選択肢（scenario.md:${o.line}）`); });
     else if (n.type === "text") {
@@ -5835,7 +6057,7 @@ async function makeBuild({ hashNames }) {
       name = hashNames ? await hashName(f, p) : p;
       named.set(f, name); files.set(name, f);
     }
-    manifest[p] = { f: name, s: f.size };
+    manifest[p] = u.used.get(p) === "voice" ? { f: name, s: f.size, k: "voice" } : { f: name, s: f.size };
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
@@ -5900,6 +6122,66 @@ async function openLiveBuild({ fromCursor = false } = {}) {
   }
 }
 $("#liveBuild").addEventListener("change", e => { if (e.target.checked) openLiveBuild(); else closeRelease(false); });
+
+
+// ---------- ボイス：台詞にボイス ID を振る・収録台本を書き出す（エディタ） ----------
+function voiceStats() {
+  const talk = prog.nodes.filter(n => n.type === "text" && n.speaker);
+  const voiced = prog.nodes.filter(n => n.type === "text" && n.voice);
+  const missing = voiced.filter(n => !resolveFile(voicePath(cfg, n)));
+  return { talk, voiced, missing };
+}
+function renderVoiceInfo() {
+  const box = $("#voiceInfo"); if (!box) return;
+  const st = voiceStats();
+  box.innerHTML = `<p>台詞 ${st.talk.length}行のうち、ボイスあり ${st.voiced.length}行・ファイルがない ${st.missing.length}行。
+    ファイルの場所は <code>${esc(cfg.voice.folder)}ID.${esc(cfg.voice.ext)}</code>（<code>{キャラ}</code> は話している人）。</p>
+    <div class="row"><button class="btn sm" id="voiceAssign" type="button">ボイスIDを振る</button>
+    <button class="btn sm" id="voiceScript" type="button">収録台本を書き出す（CSV）</button></div>`;
+  $("#voiceAssign").addEventListener("click", assignVoiceIds);
+  $("#voiceScript").addEventListener("click", exportVoiceScript);
+}
+// まだ ID のない台詞に、キャラごとに続きの番号（001, 002 …）を付ける
+function assignVoiceIds() {
+  compile();
+  const lines = edS.value.split("\n"), next = {};
+  for (const n of prog.nodes) if (n.voice && n.speaker && /^\d+$/.test(n.voice)) next[n.speaker] = Math.max(next[n.speaker] || 0, +n.voice);
+  let count = 0;
+  for (const n of prog.nodes) {
+    if (n.type !== "text" || !n.speaker || n.voice) continue;
+    next[n.speaker] = (next[n.speaker] || 0) + 1;
+    lines[n.line - 1] = lines[n.line - 1].replace(/\s+$/, "") + `[v ${String(next[n.speaker]).padStart(3, "0")}]`;
+    count++;
+  }
+  if (!count) { notify("ボイス ID のない台詞はありません。"); return; }
+  edS.value = lines.join("\n");
+  edS.ta.dispatchEvent(new Event("input"));
+  notify(`${count}行の台詞にボイス ID を振りました。`);
+}
+// 収録台本：キャラ・ID・ファイル・台詞・行・ファイルの有無（Excel でも開ける BOM 付き CSV）
+async function exportVoiceScript() {
+  compile();
+  const rows = [["キャラ", "ID", "ファイル", "台詞", "行", "ファイル"]];
+  for (const n of prog.nodes) {
+    if (n.type !== "text" || !n.voice) continue;
+    const text = n.segs.map(s => s.t === "s" ? s.s : s.t === "r" ? `${s.base}（${s.ruby}）` : "").join("").trim();
+    const p = voicePath(cfg, n);
+    rows.push([n.speaker || "地の文", n.voice, p, text, n.line, resolveFile(p) ? "あり" : "なし"]);
+  }
+  if (rows.length === 1) { notify("ボイス ID のある台詞がありません。先に「ボイスIDを振る」を押してください。"); return; }
+  const cell = c => /[",\r\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c);
+  const csv = "﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n");
+  const fname = (cfg.settings.title || "novel").replace(/[\\/:*?"<>|\s]+/g, "_") + "_収録台本.csv";
+  try {
+    const dl = await getDownloads();
+    if (dl) await dl.save({ filename: fname, data: csv });
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = fname; document.body.append(a); a.click(); a.remove(); }
+    notify(`収録台本を書き出しました：${fname}（${rows.length - 1}行）`);
+  } catch (e) {
+    if (e && e.code === "declined") notify("保存をキャンセルしました。");
+    else notify(`書き出せませんでした（${(e && (e.code || e.message)) || "不明なエラー"}）`, "err");
+  }
+}
 
 
 // ---------- デバッグパネル（エンジンの「観察される口」につなぐだけ） ----------

@@ -10,6 +10,13 @@ function normPath(p) {
   if (!s || s.split("/").includes("..") || /^[a-z]+:/i.test(s)) return null;
   return s;
 }
+// ボイスのファイル：[v 001] なら # ボイス のフォルダ規則（{キャラ} は話している人）と形式から作る。ファイル名を直接書いてもよい
+function voicePath(cfg, n) {
+  if (!n || !n.voice) return null;
+  const v = cfg.voice || { folder: "voice/{キャラ}/", ext: "m4a" };
+  if (looksFile(n.voice)) return normPath(n.voice);
+  return normPath(v.folder.replace(/\{キャラ\}/g, n.speaker || "地の文") + n.voice + "." + v.ext);
+}
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 function cmdAssets(c, cfg, out) {
@@ -42,6 +49,7 @@ function nodeAssets(n, cfg) {
   else if (n.type === "text") {
     const ch = n.speaker && cfg.chars[n.speaker];
     if (ch) { const p = normPath(ch.faces[n.face || ch.def || ch.order[0]]); if (p) out.push({ path: p, kind: "img" }); }
+    const vp = voicePath(cfg, n); if (vp) out.push({ path: vp, kind: "voice" });
     n.segs.forEach(s => { if (s.t === "c") cmdAssets(s.c, cfg, out); });
   }
   return out;
@@ -130,6 +138,7 @@ function planPrefetch(prog, start, depth = 1, maxNodes = 1500) {
     if (best.has(i) && best.get(i) <= cost) continue;
     best.set(i, cost); visited++;
     for (const a of prog.assets[i]) {
+      if (a.kind === "voice" && (cost > 0 || d > 12)) continue; // ボイスは今のルートの数行先まで
       const key = cost * 1e6 + (a.kind === "bgm" ? 5e5 : 0) + d;
       const prev = found.get(a.path);
       if (!prev || key < prev.key) found.set(a.path, { ...a, key, cost });
@@ -273,19 +282,21 @@ class AssetLoader {
       this.load(p, false).finally(() => { this.active--; this.pump(); });
     }
   }
-  totalBytes() { return Object.keys(this.manifest).reduce((a, p) => a + this.sizeOf(p), 0); }
+  // skip(p) が true の素材（オフラインに含めないボイスなど）は数えない
+  totalBytes(skip) { return Object.keys(this.manifest).filter(p => !(skip && skip(p))).reduce((a, p) => a + this.sizeOf(p), 0); }
+  isVoice(p) { const m = this.manifest[p]; return !!(m && m.k === "voice"); }
   /*#if offline*/
-  async cachedBytes() {
+  async cachedBytes(skip) {
     const cache = await this.cacheP; if (!cache) return 0;
     let n = 0;
-    for (const p of Object.keys(this.manifest)) if (await cache.match(this.href(p))) n += this.sizeOf(p);
+    for (const p of Object.keys(this.manifest)) if (!(skip && skip(p)) && await cache.match(this.href(p))) n += this.sizeOf(p);
     return n;
   }
   // 「オフライン用に全部ダウンロード」：Cache Storage に全素材を保存する
-  async downloadAll(onProgress) {
+  async downloadAll(onProgress, skip) {
     const cache = await this.cacheP; if (!cache) throw new Error("このブラウザでは保存できません");
-    const list = Object.keys(this.manifest).map(p => [p, this.sizeOf(p)]);
-    let done = 0; const total = this.totalBytes();
+    const list = Object.keys(this.manifest).filter(p => !(skip && skip(p))).map(p => [p, this.sizeOf(p)]);
+    let done = 0; const total = this.totalBytes(skip);
     const work = async ([p, size]) => {
       const url = this.href(p);
       if (!(await cache.match(url))) {
@@ -334,7 +345,7 @@ class Player {
       <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
       <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
       <div class="loading" hidden>読み込み中…</div>
-      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*/</div>
+      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*//*#if voice*/<button type="button" data-qm="voice" hidden></button>/*#end*/</div>
       <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>/*#end*/`;
     const q = s => el.querySelector(s);
     this.layers = new Map();
@@ -352,7 +363,7 @@ class Player {
       e.stopPropagation();
       const a = e.target.closest("[data-qm]"); if (!a) return;
       ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true),
-        settings: () => this.openSettings() })[a.dataset.qm]();
+        settings: () => this.openSettings(), voice: () => this.replayVoice() })[a.dataset.qm]();
     });
     this.blEl.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".bl-close")) this.closeBacklog(); });
     // PC：ホイール上で履歴、Ctrl を押している間は未読も飛ばす、A/S/H/L キー
@@ -506,6 +517,11 @@ class Player {
   armAutoPlay() {
     const r = this.clickResolve;
     if (!r || !this.autoPlay) return;
+    // ボイスがあれば、終わるのを待ってから少し間を置いて進む
+    if (this.voiceEnd) {
+      this.voiceEnd.then(() => setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, 500 * this.autoFactor()));
+      return;
+    }
     // 文字数に応じて待つ（1文字 70ms ＋ 1.2秒）
     setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, (1200 + (this.lastLen || 0) * 70) * this.autoFactor());
   }
@@ -539,7 +555,7 @@ class Player {
   pushHistory(n) {
     const box = this.textEl.cloneNode(true);
     box.querySelectorAll(".next").forEach(x => x.remove());
-    this.history.push({ name: n.speaker ? this.nameEl.textContent : "", html: box.innerHTML, line: n.line });
+    this.history.push({ name: n.speaker ? this.nameEl.textContent : "", html: box.innerHTML, line: n.line, voice: voicePath(this.cfg, n), speaker: n.speaker });
     if (this.history.length > 300) this.history.shift();
   }
   openBacklog() {
@@ -549,6 +565,13 @@ class Player {
     for (const h of this.history) {
       const d = document.createElement("div"); d.className = "bl-item";
       if (h.name) { const b = document.createElement("b"); b.textContent = h.name; d.append(b); }
+      /*#if voice*/
+      if (h.voice) {
+        const vb = document.createElement("button"); vb.type = "button"; vb.className = "bl-voice"; vb.textContent = "▶"; vb.setAttribute("aria-label", tr(this.cfg, "ボイス"));
+        vb.addEventListener("click", e => { e.stopPropagation(); this.playVoice(h.voice, h.speaker); });
+        d.append(vb);
+      }
+      /*#end*/
       const p = document.createElement("p"); p.innerHTML = h.html; d.append(p);
       list.append(d);
     }
@@ -622,6 +645,7 @@ class Player {
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
+    this.stopVoice();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -651,7 +675,7 @@ class Player {
     this.loadPersist(); this.loadSettings();
     /*#if comfort*/
     this.history = []; this.skipMode = false; this.hideUi(false); this.blEl.hidden = true; this.updateQm();
-    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"]]) {
+    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"], ["voice", "もう一度"]]) {
       const b = this.qmEl.querySelector(`[data-qm="${k}"]`); if (b) b.textContent = tr(cfg, label);
     }
     this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
@@ -1002,29 +1026,73 @@ class Player {
   async buildGallery() { return document.createElement("div"); }
   /*#end*/
 
+  /*#if voice*/
+  // ---- ボイス ----
+  voiceVolume(speaker) { return this.volume("voice") * (speaker ? this.volume("v:" + speaker) : 1); }
+  async playVoice(path, speaker) {
+    this.stopVoice();
+    if (!path) return;
+    const gen = this.tok;
+    const peek = this.res.peek(path);
+    const url = peek === undefined ? this.res.streamUrl(path) : peek;
+    this.emit("voice", { path, line: this.pos && this.pos.line, ok: !!url });
+    if (!url || gen !== this.tok) { this.toast(`ボイス: ${path}（音声ファイル未読み込み）`); return; }
+    const au = new Audio(url); au.volume = this.voiceVolume(speaker);
+    this.voiceEl = au; this.voiceSpeaker = speaker;
+    let done; this.voiceEnd = new Promise(r => { done = r; });
+    const finish = () => { if (this.voiceEl === au) { this.voiceEl = null; this.voiceEnd = null; this.unduck(); } done(); };
+    au.addEventListener("ended", finish); au.addEventListener("error", finish);
+    this.duck();
+    au.play().catch(finish);
+  }
+  stopVoice() {
+    const au = this.voiceEl; if (!au) return;
+    this.voiceEl = null; au.pause(); au.dispatchEvent(new Event("ended"));
+    this.voiceEnd = null; this.unduck();
+  }
+  replayVoice() { if (this.lastVoice) this.playVoice(this.lastVoice.path, this.lastVoice.speaker); }
+  showVoiceButton(path, speaker) {
+    this.lastVoice = path ? { path, speaker } : null;
+    const b = this.qmEl && this.qmEl.querySelector('[data-qm="voice"]'); if (b) b.hidden = !path;
+  }
+  // ボイスの間だけ BGM を下げる（# ボイス の「BGMを下げる」）
+  duck() {
+    const k = this.cfg.voice && this.cfg.voice.duck; if (!k || !this.bgm || this.ducked) return;
+    this.ducked = true; this.ramp(this.bgm, (this.bgmBase ?? 1) * this.volume("bgm") * k, 200);
+  }
+  unduck() {
+    if (!this.ducked) return; this.ducked = false;
+    if (this.bgm) this.ramp(this.bgm, (this.bgmBase ?? 1) * this.volume("bgm"), 400);
+  }
+  /*#else*/
+  playVoice() {} stopVoice() {} showVoiceButton() {}
+  /*#end*/
+
   /*#if settings*/
   // ---- 設定：BGM・効果音の音量、文字の速さ、オートの速さ。ブラウザに残す ----
   settingsKey() { return "hagoromo.settings." + (this.cfg.settings.title || "") + "|"; }
   loadSettings() {
     let v = {};
     try { v = JSON.parse(lsGet(this.settingsKey()) || "{}") || {}; } catch (e) {}
-    this.prefs = { bgm: 1, se: 1, text: 0.5, auto: 0.5, ...v };
+    this.prefs = { bgm: 1, se: 1, voice: 1, text: 0.5, auto: 0.5, ...v };
   }
   setSetting(k, v) {
     this.prefs[k] = Math.max(0, Math.min(1, v));
     lsSet(this.settingsKey(), JSON.stringify(this.prefs));
-    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm;
+    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm * (this.ducked ? this.cfg.voice.duck : 1);
+    if ((k === "voice" || k.startsWith("v:")) && this.voiceEl) this.voiceEl.volume = this.voiceVolume(this.voiceSpeaker);
     this.emit("setting", { key: k, value: this.prefs[k] }, true);
   }
-  volume(k) { return this.prefs ? this.prefs[k] : 1; }
+  volume(k) { return this.prefs && this.prefs[k] != null ? this.prefs[k] : 1; }
   // 文字の速さ：0.5 で config.md の文字速度どおり、右端（1）で一瞬、左端（0）で約3倍の遅さ
   textFactor() { const v = this.prefs ? this.prefs.text : 0.5; return v >= 0.99 ? 0 : Math.pow(2, (0.5 - v) * 3); }
   autoFactor() { const v = this.prefs ? this.prefs.auto : 0.5; return Math.pow(2, (0.5 - v) * 3); }
   // 設定の1項目のスライダー（設定画面と、画面定義の「スライダー」で使う）
   settingSlider(k) {
-    const labels = { bgm: "BGM", se: "効果音", text: "文字の速さ", auto: "オートの速さ" };
+    const labels = { bgm: "BGM", se: "効果音", voice: "ボイス", text: "文字の速さ", auto: "オートの速さ" };
     const row = document.createElement("label"); row.className = "set-row";
-    const name = document.createElement("span"); name.className = "set-name"; name.textContent = tr(this.cfg, labels[k]);
+    const name = document.createElement("span"); name.className = "set-name";
+    name.textContent = labels[k] ? tr(this.cfg, labels[k]) : k.startsWith("v:") ? k.slice(2) : k; // v:名前 はキャラごとのボイス音量
     const input = document.createElement("input"); input.type = "range"; input.min = 0; input.max = 100; input.step = 1;
     input.value = Math.round(this.volume(k) * 100); input.setAttribute("aria-label", name.textContent);
     input.addEventListener("input", () => { this.setSetting(k, input.value / 100); if (k === "text" && this.onTextSetting) this.onTextSetting(); });
@@ -1046,7 +1114,16 @@ class Player {
     const panel = document.createElement("div"); panel.className = "set-panel";
     const h = document.createElement("h2"); h.textContent = tr(this.cfg, "設定");
     panel.append(h);
-    for (const k of ["bgm", "se", "text", "auto"]) panel.append(this.settingSlider(k));
+    for (const k of ["bgm", "se"]) panel.append(this.settingSlider(k));
+    /*#if voice*/
+    // ボイスのある作品だけ、ボイス音量とキャラごとの音量を出す
+    const voiced = [...new Set((this.prog ? this.prog.nodes : []).filter(n => n.voice).map(n => n.speaker).filter(Boolean))];
+    if (this.prog && this.prog.nodes.some(n => n.voice)) {
+      panel.append(this.settingSlider("voice"));
+      for (const c of voiced) { const r = this.settingSlider("v:" + c); r.classList.add("set-sub"); panel.append(r); }
+    }
+    /*#end*/
+    for (const k of ["text", "auto"]) panel.append(this.settingSlider(k));
     // 文字の速さの見本
     const sample = document.createElement("p"); sample.className = "set-sample";
     const full = tr(this.cfg, "文字はこの速さで表示されます。");
@@ -1405,6 +1482,10 @@ class Player {
     const skipping = false;
     /*#end*/
     this.typing = true; this.skip = !!instant || skipping; this.setState("typing");
+    // ボイス：次の行に進んだら止め（設定による）、スキップ中は鳴らさない
+    if (this.cfg.voice && this.cfg.voice.stop !== false) this.stopVoice();
+    if (n.voice && !skipping && !this.rp) this.playVoice(voicePath(this.cfg, n), n.speaker);
+    this.showVoiceButton(n.voice && !skipping ? voicePath(this.cfg, n) : null, n.speaker);
     const speed = this.T(this.cfg.settings.speed) * this.textFactor();
     for (const s of n.segs) {
       if (s.t === "s" || s.t === "r") {

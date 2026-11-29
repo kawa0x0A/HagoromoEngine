@@ -1,6 +1,6 @@
 // エディタ上での動作（プレビュー・チェック・デバッグパネル・各機能）
 const { test, expect } = require("@playwright/test");
-const { openEditor, setSources, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
+const { openEditor, setSources, wav, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
 const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
@@ -335,5 +335,61 @@ test("CG ギャラリー：見た CG だけが解放され、差分を全画面�
   await page.click("#dtab-debug");
   const vars = await page.$$eval("#dbgVars input", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
   expect(vars["見た.夕焼け"]).toBe("true"); expect(vars["見た.告白"]).toBe("true"); expect(vars["見た.告白_笑顔"]).toBeUndefined();
+  expect(errors).toEqual([]);
+});
+
+test("ボイス：ID を振る・収録台本・次の行で止める・聞き直し・音量・オートはボイスを待つ", async ({ page }) => {
+  const errors = await openEditor(page);
+  await setSources(page, "あかね「おはよう。」\nあかね「今日もいい天気。」\n地の文です。\nみお「うん。」\nあかね「またね。」[v 009]",
+    "# ボイス\n- 形式: wav\n- BGMを下げる: 0.5");
+  await page.click("#tab-assets");
+  await expect(page.locator("#voiceInfo")).toContainText("台詞 4行のうち、ボイスあり 1行");
+  await page.click("#voiceAssign");
+  // キャラごとに、すでにある番号の続きから振る（地の文には振らない）
+  expect(await page.inputValue("#src-scenario")).toBe("あかね「おはよう。」[v 010]\nあかね「今日もいい天気。」[v 011]\n地の文です。\nみお「うん。」[v 001]\nあかね「またね。」[v 009]");
+  await page.waitForTimeout(700);
+  await addAssets(page, [["010.wav", wav(1500), "audio/wav"], ["011.wav", wav(300), "audio/wav"]]);
+  await page.click("#tab-assets");
+  await expect(page.locator("#voiceInfo")).toContainText("ボイスあり 4行・ファイルがない 2行");
+  // 収録を始めると、抜けているファイルを知らせる
+  await expect(page.locator("#problems")).toContainText("voice/あかね/009.wav");
+  // 収録台本（BOM 付き CSV）
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#voiceScript")]);
+  const csv = require("fs").readFileSync(await dl.path(), "utf8");
+  expect(csv.charCodeAt(0)).toBe(0xfeff);
+  expect(csv.slice(1).split("\r\n")).toEqual(["キャラ,ID,ファイル,台詞,行,ファイル",
+    "あかね,010,voice/あかね/010.wav,「おはよう。」,1,あり", "あかね,011,voice/あかね/011.wav,「今日もいい天気。」,2,あり",
+    "みお,001,voice/みお/001.wav,「うん。」,4,なし", "あかね,009,voice/あかね/009.wav,「またね。」,5,なし"]);
+
+  await page.evaluate(() => { window.__voices = []; player.on(e => { if (e.type === "voice") window.__voices.push(e.path); }); });
+  await page.click("#playTop");
+  await expect.poll(() => page.evaluate(() => player.voiceEl && !player.voiceEl.paused)).toBe(true);
+  expect(await page.evaluate(() => player.voiceEl.volume)).toBe(1);
+  await expect(page.locator('#stage .qm [data-qm="voice"]')).toBeVisible();
+  // 次の行に進むと止まる。地の文ではボイスなし・「もう一度」も出さない
+  await advanceUntil(page, async () => (await stageText(page)).includes("いい天気"), { max: 4 });
+  expect(await page.evaluate(() => window.__voices)).toEqual(["voice/あかね/010.wav", "voice/あかね/011.wav"]);
+  await advanceUntil(page, async () => (await stageText(page)) === "地の文です。", { max: 4 });
+  expect(await page.evaluate(() => player.voiceEl)).toBe(null);
+  await expect(page.locator('#stage .qm [data-qm="voice"]')).toBeHidden();
+  // 履歴の ▶ で聞き直す
+  await page.click('#stage .qm [data-qm="log"]');
+  await expect(page.locator("#stage .bl-voice")).toHaveCount(2);
+  await page.locator("#stage .bl-voice").first().click();
+  await expect.poll(() => page.evaluate(() => window.__voices.at(-1))).toBe("voice/あかね/010.wav");
+  await page.keyboard.press("Escape");
+  // 設定：ボイス全体とキャラごとの音量
+  await page.click('#stage .qm [data-qm="settings"]');
+  await expect(page.locator('#stage .settings .set-sub input')).toHaveCount(2);
+  await page.locator('#stage .settings input[aria-label="ボイス"]').fill("50");
+  await page.locator('#stage .settings input[aria-label="あかね"]').fill("50");
+  await page.click("#stage .set-close");
+  await page.click("#playTop");
+  await expect.poll(() => page.evaluate(() => player.voiceEl && player.voiceEl.volume)).toBe(0.25);
+  // オートはボイス（1.5秒）が終わるまで進まない
+  await page.click('#stage .qm [data-qm="auto"]');
+  await page.waitForTimeout(900);
+  expect(await stageText(page)).toContain("おはよう");
+  await expect.poll(() => stageText(page), { timeout: 5000 }).toContain("いい天気");
   expect(errors).toEqual([]);
 });

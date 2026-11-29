@@ -110,7 +110,7 @@ function analyzeUsage() {
   let bytes = 0; usedFiles.forEach(f => { bytes += f.size; });
   return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
 }
-const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント" };
+const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス" };
 function renderAssets() {
   const u = analyzeUsage();
   const box = $("#ed-assets");
@@ -132,6 +132,8 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>ボイス</h3>
+    <div id="voiceInfo"></div>
     <h3>ラベルごとの素材</h3>
     <p>そのラベルの先頭から次のラベルまでで使う素材です。先読みはこの単位ではなく、今いる位置から近い順に行います。</p>
     <div class="tw"><table class="atable"><tr><th>ラベル</th><th>素材</th><th>容量</th><th>ファイル</th></tr>${rows}</table></div>
@@ -146,6 +148,7 @@ function renderAssets() {
     ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>`)}
   `;
   renderBuildInfo();
+  renderVoiceInfo();
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
 }
 

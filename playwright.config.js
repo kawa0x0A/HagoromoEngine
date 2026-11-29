@@ -10,5 +10,5 @@ module.exports = defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: { baseURL: "http://localhost:4173", trace: "off", viewport: { width: 1360, height: 860 }, acceptDownloads: true },
   webServer: { command: "node tests/server.js 4173", url: "http://localhost:4173/index.html", reuseExistingServer: !process.env.CI },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  projects: [{ name: "chromium", use: { browserName: "chromium", launchOptions: { args: ["--autoplay-policy=no-user-gesture-required"] } } }],
 });
