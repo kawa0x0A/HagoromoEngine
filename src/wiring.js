@@ -36,8 +36,8 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
-const edS = new Editor($("#ed-scenario"), highlightScenario);
-const edC = new Editor($("#ed-config"), highlightConfig);
+const edS = new Editor($("#ed-scenario"), hlScenarioLine);
+const edC = new Editor($("#ed-config"), hlConfigLine);
 edC.value = store.get("hagoromo.config") ?? SAMPLE_CONFIG;
 
 const player = new Player($("#stage"), { res: editorRes, debug: true });

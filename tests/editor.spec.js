@@ -752,3 +752,28 @@ test("シナリオを複数のファイルに分ける：作業フォルダの s
   expect(await opts()).not.toContain("03_二章.md");
   expect(errors).toEqual([]);
 });
+
+test("色付けは書き換えた行だけ作り直し、コメントの範囲の変化は後ろの行にも反映する", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n一行目。\n二行目。\n三行目。\n@終了");
+  const kinds = () => page.$$eval("#ed-scenario pre:not(.marks) .ln", ls => ls.map(l => l.firstElementChild ? l.firstElementChild.className : "plain"));
+  expect(await kinds()).toEqual(["h-label", "plain", "plain", "plain", "h-cmd"]);
+  const keep = await page.evaluate(() => { window.__keep = document.querySelectorAll("#ed-scenario pre .ln")[4]; return true; });
+  // 2行目を <!-- にすると、閉じるまで後ろもコメントになる
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.value = t.value.replace("一行目。", "<!-- 一行目。"); t.dispatchEvent(new Event("input")); });
+  expect(await kinds()).toEqual(["h-label", "h-comment", "h-comment", "h-comment", "h-comment"]);
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.value = t.value.replace("二行目。", "二行目。-->"); t.dispatchEvent(new Event("input")); });
+  expect(await kinds()).toEqual(["h-label", "h-comment", "h-comment", "plain", "h-cmd"]);
+  // 書き換えていない行の要素はそのまま使う
+  expect(await page.evaluate(() => document.querySelectorAll("#ed-scenario pre .ln")[4] === window.__keep)).toBe(true);
+  // 行を足す・消す
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.value = t.value.replace("三行目。", "三行目。\n@背景 通学路"); t.dispatchEvent(new Event("input")); });
+  expect(await kinds()).toEqual(["h-label", "h-comment", "h-comment", "plain", "h-cmd", "h-cmd"]);
+  expect(await page.$$eval("#ed-scenario pre:not(.marks) .ln", ls => ls.map(l => l.textContent).join("\n"))).toBe(await page.inputValue("#src-scenario"));
+  // 再生中の行の印は、その行だけ付け替える
+  await page.click("#playTop");
+  await expect(page.locator("#ed-scenario .ln.cur")).toHaveText("三行目。");
+  await expect(page.locator("#ed-scenario .ln.cur")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});

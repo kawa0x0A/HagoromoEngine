@@ -143,6 +143,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .filebar .scn-form { display: inline-flex; gap: 6px; flex: 1 1 220px; }
 .filebar .scn-form input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
 .filebar button:disabled { opacity: .45; cursor: default; }
+.filebar .warn-chip { color: var(--warn); cursor: help; }
+.filebar .warn-chip::before { content: "長いファイル・"; }
 .findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .findbar input[type=search], .findbar input[type=text] { flex: 1 1 120px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
 .findbar input.bad { border-color: var(--err); }
@@ -781,6 +783,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       <button class="btn sm" id="scnAdd" type="button" title="シナリオのファイルを追加">＋ 追加</button>
       <button class="btn sm" id="scnRename" type="button">名前を変更</button>
       <button class="btn sm" id="scnDel" type="button">削除</button>
+      <span class="chip warn-chip" id="scnLong" hidden></span>
       <span class="scn-form" id="scnForm" hidden><input id="scnName" type="text" aria-label="ファイル名" autocomplete="off" spellcheck="false"><button class="btn sm primary" id="scnOk" type="button">決定</button><button class="btn sm" id="scnCancel" type="button">やめる</button></span>
     </div>
     <div class="findbar" id="findBar" role="search" hidden>
@@ -6160,58 +6163,85 @@ function hlCmdBody(t) {
     return m ? `<span class="h-key">${esc(m[1] + m[2])}</span>${esc(m[3])}` : esc(tok);
   }).join("");
 }
-function highlightScenario(src, cur) {
-  let inC = false;
-  return src.split("\n").map((line, i) => {
-    const s = line.trimStart(), ind = esc(line.slice(0, line.length - s.length));
-    let h;
-    if (inC || s.startsWith("\x3C!--")) { inC = !s.includes("-->") ; h = `<span class="h-comment">${esc(line)}</span>`; }
-    else if (!s) h = "";
-    else if (s.startsWith("//")) h = `<span class="h-comment">${esc(line)}</span>`;
-    else if (RE_LABEL.test(s)) h = ind + `<span class="h-label">${esc(s)}</span>`;
-    else if (s[0] === "@" || s[0] === "＠") h = ind + `<span class="h-cmd">${esc(s[0])}</span>` + hlCmdBody(s.slice(1));
-    else if (RE_CHOICE.test(s)) {
-      const m = s.match(/^([-*+]\s+)(.*?)(\s*(?:→|->|=>|⇒)\s*)(.*)$/);
-      h = ind + (m ? `<span class="h-arrow">${esc(m[1])}</span><span class="h-choice">${esc(m[2])}</span><span class="h-arrow">${esc(m[3])}</span><span class="h-label">${esc(m[4])}</span>`
-        : `<span class="h-choice">${esc(s)}</span>`);
-    } else {
-      const m = s.match(RE_DIALOG);
-      if (m) {
-        const pre = s.slice(0, s.length - m[3].length);
-        const fm = pre.match(/^(.*?)(\s*[（(].*[）)]\s*)?$/);
-        h = ind + `<span class="h-speaker">${esc(fm[1])}</span>` + (fm[2] ? `<span class="h-face">${esc(fm[2])}</span>` : "") + hlInline(m[3]);
-      } else h = ind + hlInline(s);
-    }
-    return `<span class="ln${i + 1 === cur ? " cur" : ""}">${h || " "}</span>`;
-  }).join("");
+// 1行ずつ色を付ける。state は「\x3C!-- … --> の中か」で、次の行に引き継ぐ
+function hlScenarioLine(line, inC) {
+  const s = line.trimStart(), ind = esc(line.slice(0, line.length - s.length));
+  let h;
+  if (inC || s.startsWith("\x3C!--")) { inC = !s.includes("-->"); h = `<span class="h-comment">${esc(line)}</span>`; }
+  else if (!s) h = "";
+  else if (s.startsWith("//")) h = `<span class="h-comment">${esc(line)}</span>`;
+  else if (RE_LABEL.test(s)) h = ind + `<span class="h-label">${esc(s)}</span>`;
+  else if (s[0] === "@" || s[0] === "＠") h = ind + `<span class="h-cmd">${esc(s[0])}</span>` + hlCmdBody(s.slice(1));
+  else if (RE_CHOICE.test(s)) {
+    const m = s.match(/^([-*+]\s+)(.*?)(\s*(?:→|->|=>|⇒)\s*)(.*)$/);
+    h = ind + (m ? `<span class="h-arrow">${esc(m[1])}</span><span class="h-choice">${esc(m[2])}</span><span class="h-arrow">${esc(m[3])}</span><span class="h-label">${esc(m[4])}</span>`
+      : `<span class="h-choice">${esc(s)}</span>`);
+  } else {
+    const m = s.match(RE_DIALOG);
+    if (m) {
+      const pre = s.slice(0, s.length - m[3].length);
+      const fm = pre.match(/^(.*?)(\s*[（(].*[）)]\s*)?$/);
+      h = ind + `<span class="h-speaker">${esc(fm[1])}</span>` + (fm[2] ? `<span class="h-face">${esc(fm[2])}</span>` : "") + hlInline(m[3]);
+    } else h = ind + hlInline(s);
+  }
+  return { html: h, state: inC };
 }
-function highlightConfig(src) {
-  return src.split("\n").map(line => {
-    const s = line.trimStart(), ind = esc(line.slice(0, line.length - s.length));
-    let h;
-    if (!s) h = "";
-    else if (s.startsWith("//") || s.startsWith("\x3C!--")) h = `<span class="h-comment">${esc(line)}</span>`;
-    else if (/^#{1,3}\s/.test(s)) h = ind + `<span class="h-head">${esc(s)}</span>`;
-    else {
-      const m = s.match(/^([-*+]\s+)([@＠].*)$/);
-      const kv = s.match(/^([-*+]\s+)(.+?)(\s*[:：]\s*)(.*)$/);
-      if (m) h = ind + esc(m[1]) + `<span class="h-cmd">${esc(m[2][0])}</span>` + hlCmdBody(m[2].slice(1));
-      else if (kv) h = ind + `<span class="h-arrow">${esc(kv[1])}</span><span class="h-speaker">${esc(kv[2])}</span><span class="h-arrow">${esc(kv[3])}</span>${esc(kv[4])}`;
-      else h = ind + esc(s);
-    }
-    return `<span class="ln">${h || " "}</span>`;
-  }).join("");
+function hlConfigLine(line) {
+  const s = line.trimStart(), ind = esc(line.slice(0, line.length - s.length));
+  let h;
+  if (!s) h = "";
+  else if (s.startsWith("//") || s.startsWith("\x3C!--")) h = `<span class="h-comment">${esc(line)}</span>`;
+  else if (/^#{1,3}\s/.test(s)) h = ind + `<span class="h-head">${esc(s)}</span>`;
+  else {
+    const m = s.match(/^([-*+]\s+)([@＠].*)$/);
+    const kv = s.match(/^([-*+]\s+)(.+?)(\s*[:：]\s*)(.*)$/);
+    if (m) h = ind + esc(m[1]) + `<span class="h-cmd">${esc(m[2][0])}</span>` + hlCmdBody(m[2].slice(1));
+    else if (kv) h = ind + `<span class="h-arrow">${esc(kv[1])}</span><span class="h-speaker">${esc(kv[2])}</span><span class="h-arrow">${esc(kv[3])}</span>${esc(kv[4])}`;
+    else h = ind + esc(s);
+  }
+  return { html: h, state: false };
 }
+// 入力欄（textarea）の下に、色を付けた同じ文字を重ねる。書き換えた行だけを作り直す（長いシナリオでも重くしない）
 class Editor {
-  constructor(root, hl) {
-    this.root = root; this.pre = root.querySelector("pre"); this.ta = root.querySelector("textarea"); this.hl = hl; this.cur = null;
+  constructor(root, hlLine) {
+    this.root = root; this.pre = root.querySelector("pre"); this.ta = root.querySelector("textarea"); this.hlLine = hlLine; this.cur = null;
+    this.lines = []; this.states = []; // 行の文字と、行の始まりの状態
     this.ta.addEventListener("scroll", () => { this.pre.scrollTop = this.ta.scrollTop; });
     this.ta.addEventListener("input", () => this.render());
   }
   get value() { return this.ta.value; }
   set value(v) { this.ta.value = v; this.render(); }
-  render() { this.pre.innerHTML = this.hl(this.ta.value, this.cur); this.pre.scrollTop = this.ta.scrollTop; }
-  setCur(line) { if (this.cur !== line) { this.cur = line; this.render(); } }
+  span(i, html) { const el = document.createElement("span"); el.className = "ln" + (i + 1 === this.cur ? " cur" : ""); el.innerHTML = html || " "; return el; }
+  render() {
+    const nl = this.ta.value.split("\n"), ol = this.lines, pre = this.pre;
+    if (pre.children.length !== ol.length) { this.lines = []; this.states = []; pre.textContent = ""; return this.render(); }
+    // 前後の変わっていない行を除いた範囲だけ作り直す
+    const max = Math.min(nl.length, ol.length);
+    let p = 0; while (p < max && nl[p] === ol[p]) p++;
+    let q = 0; while (q < max - p && nl[nl.length - 1 - q] === ol[ol.length - 1 - q]) q++;
+    let state = p ? this.states[p] : false;
+    const spans = [], states = [];
+    for (let i = p; i < nl.length - q; i++) { states.push(state); const r = this.hlLine(nl[i], state); state = r.state; spans.push(this.span(i, r.html)); }
+    const tail = ol.length - q, kids = pre.children;
+    for (let k = tail - 1; k >= p; k--) kids[k].remove();
+    const before = kids[p] || null, frag = document.createDocumentFragment(); spans.forEach(x => frag.append(x));
+    pre.insertBefore(frag, before);
+    this.lines = nl; this.states.splice(p, tail - p, ...states);
+    // 後ろの変わっていない行も、コメントの中かどうかが変わったなら、変わらなくなるところまで作り直す
+    for (let i = nl.length - q; i < nl.length && this.states[i] !== state; i++) {
+      this.states[i] = state; const r = this.hlLine(nl[i], state); state = r.state; pre.children[i].innerHTML = r.html || " ";
+    }
+    if (this.states.length > nl.length) this.states.length = nl.length;
+    this.pre.scrollTop = this.ta.scrollTop;
+  }
+  // 再生中の行の印：その行の印だけを付け替える
+  setCur(line) {
+    if (this.cur === line) return;
+    const kids = this.pre.children, old = this.cur;
+    this.cur = line;
+    if (old && kids[old - 1]) kids[old - 1].classList.remove("cur");
+    if (line && kids[line - 1]) kids[line - 1].classList.add("cur");
+  }
   caretLine() { return this.ta.value.slice(0, this.ta.selectionStart).split("\n").length; }
   goLine(line) {
     const lines = this.ta.value.split("\n");
@@ -6221,8 +6251,6 @@ class Editor {
     if (el) this.ta.scrollTop = Math.max(0, el.offsetTop - this.ta.clientHeight / 3);
   }
 }
-
-
 
 // ---------- samples ----------
 const SAMPLE_SCENARIO = `\x3C!-- Hagoromo サンプル。右のプレビューは書き換えるとカーソル行から再生し直します -->
@@ -6359,8 +6387,8 @@ const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch {} },
 };
-const edS = new Editor($("#ed-scenario"), highlightScenario);
-const edC = new Editor($("#ed-config"), highlightConfig);
+const edS = new Editor($("#ed-scenario"), hlScenarioLine);
+const edC = new Editor($("#ed-config"), hlConfigLine);
 edC.value = store.get("hagoromo.config") ?? SAMPLE_CONFIG;
 
 const player = new Player($("#stage"), { res: editorRes, debug: true });
@@ -6610,7 +6638,7 @@ function scnLoad() {
 function scnSetFiles(files, cur = 0) {
   SCN.files = files.map(f => ({ name: f.name, text: f.text, lines: f.text.split("\n").length }));
   SCN.cur = Math.min(cur, SCN.files.length - 1);
-  edS.cur = null; edS.value = SCN.files[SCN.cur].text;
+  edS.setCur(null); edS.value = SCN.files[SCN.cur].text;
   renderFileBar();
 }
 function scnSave() {
@@ -6646,7 +6674,7 @@ function scnSetCur(gl) {
 }
 function scnSelect(fi, keepFind) {
   if (fi === SCN.cur || !SCN.files[fi]) return;
-  scnSave(); SCN.cur = fi; edS.cur = null; edS.value = SCN.files[fi].text; edS.ta.scrollTop = 0;
+  scnSave(); SCN.cur = fi; edS.setCur(null); edS.value = SCN.files[fi].text; edS.ta.scrollTop = 0;
   renderFileBar(); acClose();
   if (!$("#findBar").hidden && FIND.ed === edS) { if (keepFind) renderMarks(); else findRefresh(false); }
   updateStatus();
@@ -6706,6 +6734,11 @@ function renderFileBar() {
   sel.innerHTML = order.map(fi => `<option value="${fi}"${fi === SCN.cur ? " selected" : ""}>${esc(SCN.files[fi].name)}</option>`).join("");
   $("#scnDel").disabled = !scnMulti();
   $("#tab-scenario").textContent = SCN.files[SCN.cur].name;
+  // 1つのファイルが長いと、入力欄そのものが重くなる（ブラウザの入力欄の限界）。分けると軽くなる
+  const n = SCN.files[SCN.cur].lines, long = $("#scnLong");
+  long.hidden = n < 3000;
+  long.textContent = `${n.toLocaleString()}行`;
+  long.title = "長いファイルは入力が重くなることがあります。章ごとなどに分けると軽くなります（「＋ 追加」で新しいファイルを作り、切り取って貼り付けます）";
 }
 function validName(name, except) {
   name = name.trim().replace(/[\\/:*?"<>|]/g, "_");
@@ -6764,7 +6797,7 @@ async function deleteCurrentFile(btn) {
   scnSave(); compile();
   notify(`「${name}」を削除しました。`);
 }
-function scnSelectAfterDelete() { const fi = scnOrdered()[0]; SCN.cur = fi; edS.cur = null; edS.value = SCN.files[fi].text; renderFileBar(); }
+function scnSelectAfterDelete() { const fi = scnOrdered()[0]; SCN.cur = fi; edS.setCur(null); edS.value = SCN.files[fi].text; renderFileBar(); }
 // config.md の # シナリオ を、ファイルの追加・名前の変更・削除に合わせて書き換える。
 // 見出しがなく、ファイルが2つ以上になったら、今の順番で見出しを作る
 function syncScenarioOrder(op) {

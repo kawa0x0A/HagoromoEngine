@@ -143,6 +143,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .filebar .scn-form { display: inline-flex; gap: 6px; flex: 1 1 220px; }
 .filebar .scn-form input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
 .filebar button:disabled { opacity: .45; cursor: default; }
+.filebar .warn-chip { color: var(--warn); cursor: help; }
+.filebar .warn-chip::before { content: "長いファイル・"; }
 .findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .findbar input[type=search], .findbar input[type=text] { flex: 1 1 120px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
 .findbar input.bad { border-color: var(--err); }

@@ -14,7 +14,7 @@ function scnLoad() {
 function scnSetFiles(files, cur = 0) {
   SCN.files = files.map(f => ({ name: f.name, text: f.text, lines: f.text.split("\n").length }));
   SCN.cur = Math.min(cur, SCN.files.length - 1);
-  edS.cur = null; edS.value = SCN.files[SCN.cur].text;
+  edS.setCur(null); edS.value = SCN.files[SCN.cur].text;
   renderFileBar();
 }
 function scnSave() {
@@ -50,7 +50,7 @@ function scnSetCur(gl) {
 }
 function scnSelect(fi, keepFind) {
   if (fi === SCN.cur || !SCN.files[fi]) return;
-  scnSave(); SCN.cur = fi; edS.cur = null; edS.value = SCN.files[fi].text; edS.ta.scrollTop = 0;
+  scnSave(); SCN.cur = fi; edS.setCur(null); edS.value = SCN.files[fi].text; edS.ta.scrollTop = 0;
   renderFileBar(); acClose();
   if (!$("#findBar").hidden && FIND.ed === edS) { if (keepFind) renderMarks(); else findRefresh(false); }
   updateStatus();
@@ -110,6 +110,11 @@ function renderFileBar() {
   sel.innerHTML = order.map(fi => `<option value="${fi}"${fi === SCN.cur ? " selected" : ""}>${esc(SCN.files[fi].name)}</option>`).join("");
   $("#scnDel").disabled = !scnMulti();
   $("#tab-scenario").textContent = SCN.files[SCN.cur].name;
+  // 1つのファイルが長いと、入力欄そのものが重くなる（ブラウザの入力欄の限界）。分けると軽くなる
+  const n = SCN.files[SCN.cur].lines, long = $("#scnLong");
+  long.hidden = n < 3000;
+  long.textContent = `${n.toLocaleString()}行`;
+  long.title = "長いファイルは入力が重くなることがあります。章ごとなどに分けると軽くなります（「＋ 追加」で新しいファイルを作り、切り取って貼り付けます）";
 }
 function validName(name, except) {
   name = name.trim().replace(/[\\/:*?"<>|]/g, "_");
@@ -168,7 +173,7 @@ async function deleteCurrentFile(btn) {
   scnSave(); compile();
   notify(`「${name}」を削除しました。`);
 }
-function scnSelectAfterDelete() { const fi = scnOrdered()[0]; SCN.cur = fi; edS.cur = null; edS.value = SCN.files[fi].text; renderFileBar(); }
+function scnSelectAfterDelete() { const fi = scnOrdered()[0]; SCN.cur = fi; edS.setCur(null); edS.value = SCN.files[fi].text; renderFileBar(); }
 // config.md の # シナリオ を、ファイルの追加・名前の変更・削除に合わせて書き換える。
 // 見出しがなく、ファイルが2つ以上になったら、今の順番で見出しを作る
 function syncScenarioOrder(op) {
