@@ -352,6 +352,7 @@ class AssetLoader {
 }
 
 // ブラウザへの保存（使えない環境では何もしない）
+const reduceMotion = () => { try { return matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 // 「共通.」「通過.」で始まる変数はブラウザに残す。「通過.ラベル名」はラベルに着くと自動で true になる
@@ -411,10 +412,11 @@ class Player {
       <div class="overlay"></div><div class="flashlayer"></div>
       <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
       <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
-      <div class="loading" hidden>読み込み中…</div>
+      <div class="loading" hidden>読み込み中…</div><div class="sr-live" aria-live="polite" aria-atomic="true"></div>
       /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*//*#if voice*/<button type="button" data-qm="voice" hidden></button>/*#end*/</div>
       <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>/*#end*/`;
     const q = s => el.querySelector(s);
+    this.liveEl = q(".sr-live");
     this.layers = new Map();
     Object.assign(this, { layersBack: q(".layers-back"), layersFront: q(".layers-front") });
     Object.assign(this, { shaker: q(".shaker"), bgLayer: q(".bglayer"), charaLayer: q(".charalayer"), overlay: q(".overlay"),
@@ -426,6 +428,7 @@ class Player {
     /*#if comfort*/
     this.history = []; this.autoPlay = false; this.skipMode = false; this.forceSkip = false;
     this.qmEl = el.querySelector(".qm"); this.blEl = el.querySelector(".backlog");
+    this.blEl.setAttribute("role", "dialog");
     this.qmEl.addEventListener("click", e => {
       e.stopPropagation();
       const a = e.target.closest("[data-qm]"); if (!a) return;
@@ -480,6 +483,12 @@ class Player {
     for (const fn of this.listeners) { try { fn(ev); } catch {} }
   }
   setState(s) { if (this.state !== s) { this.state = s; this.emit("state", { state: s }, true); } }
+  // ---- 読み上げとキーボード操作 ----
+  // 読み上げソフトに伝える（画面には出さない）。スキップ中は読み上げない
+  announce(t) { if (this.liveEl && !(this.skipMode || this.forceSkip)) this.liveEl.textContent = t; }
+  // フォーカスがゲームの中（またはどこにもない）か。エディタで入力中のときは、フォーカスを奪わない
+  ownsFocus() { const d = this.el.ownerDocument, a = d.activeElement; return !a || a === d.body || this.el.contains(a); }
+  refocus() { if (this.ownsFocus() && this.el.ownerDocument.activeElement !== this.el) this.el.focus({ preventScroll: true }); }
   labelAt(index) {
     if (!this.prog) return null;
     let best = null, bi = -1;
@@ -660,8 +669,14 @@ class Player {
     }
     this.blEl.hidden = false;
     list.scrollTop = list.scrollHeight;
+    if (this.ownsFocus()) this.blEl.querySelector(".bl-close").focus({ preventScroll: true });
   }
-  closeBacklog() { this.blEl.hidden = true; if (this.state === "click") this.armAutoPlay(); }
+  closeBacklog() {
+    if (this.blEl.hidden) return;
+    const had = this.blEl.contains(this.el.ownerDocument.activeElement);
+    this.blEl.hidden = true; if (had) this.el.focus({ preventScroll: true });
+    if (this.state === "click") this.armAutoPlay();
+  }
   /*#else*/
   loadPersist() {} markRead() {} pushHistory() {} setSkip() {}
   /*#end*/
@@ -763,6 +778,7 @@ class Player {
       const b = this.qmEl.querySelector(`[data-qm="${k}"]`); if (b) b.textContent = tr(cfg, label);
     }
     this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
+    this.blEl.setAttribute("aria-label", tr(cfg, "履歴"));
     /*#end*/
     const first = prog.nodes[index];
     this.pos = { index, line: first ? first.line : null };
@@ -1097,6 +1113,7 @@ class Player {
     if (to === 0) this.overlay.style.background = "#000";
   }
   async shake(power, ms) {
+    if (reduceMotion()) return; // 動きを減らす設定の端末では揺らさない
     const px = ({ "弱": .006, weak: .006, "中": .012, mid: .012, medium: .012, "強": .024, strong: .024 })[power] ?? (isNum(power) ? parseFloat(power) / 1000 : .012);
     const d = this.el.clientWidth * px, frames = [];
     for (let k = 0; k < 8; k++) frames.push({ transform: `translate(${(Math.random() * 2 - 1) * d}px, ${(Math.random() * 2 - 1) * d}px)` });
@@ -1105,7 +1122,7 @@ class Player {
   }
   async flash(color, ms) {
     this.flashL.style.background = color;
-    await this.flashL.animate([{ opacity: .9 }, { opacity: 0 }], { duration: ms, easing: "ease-out" }).finished.catch(() => {});
+    await this.flashL.animate([{ opacity: reduceMotion() ? .3 : .9 }, { opacity: 0 }], { duration: ms, easing: "ease-out" }).finished.catch(() => {}); // 動きを減らす設定では弱く
   }
   /*#else*/
   async fade() {} async shake() {} async flash() {}
@@ -1277,7 +1294,7 @@ class Player {
     close.focus({ preventScroll: true });
     this.emit("settings", { phase: "open" }, true);
     this.settingsOpen = new Promise(res => {
-      const done = () => { clearTimeout(timer); this.onTextSetting = null; box.remove(); this.settingsOpen = null; this.emit("settings", { phase: "close" }, true); res(); };
+      const done = () => { const had = box.contains(this.el.ownerDocument.activeElement); clearTimeout(timer); this.onTextSetting = null; box.remove(); if (had) this.el.focus({ preventScroll: true }); this.settingsOpen = null; this.emit("settings", { phase: "close" }, true); res(); };
       close.addEventListener("click", e => { e.stopPropagation(); done(); });
       box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); done(); } });
     });
@@ -1604,6 +1621,7 @@ class Player {
     } else this.nameEl.hidden = true;
     this.setSpeaking(ch ? n.speaker : null);
     this.check(tok);
+    this.announce((n.speaker ? this.nameEl.textContent + "　" : "") + n.segs.map(x => x.t === "s" ? interp(x.s, this.vars) : x.t === "r" ? x.base : "").join(""));
     this.textEl.textContent = ""; this.nextEl.hidden = true;
     /*#if comfort*/
     // 既読スキップ：未読の文章に来たら止まる（Ctrl を押している間は未読も飛ばす）
@@ -1673,9 +1691,22 @@ class Player {
         b.addEventListener("click", e => { e.stopPropagation(); res(o); });
         this.choicesEl.append(b);
       });
+      // キーボード：↑↓で選択肢を移り、数字キーでその番号を選ぶ。フォーカスがゲームにあれば最初の選択肢に置く
+      const bs = [...this.choicesEl.children];
+      this.choiceKeys = e => {
+        const k = bs.indexOf(this.el.ownerDocument.activeElement);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); bs[(k + (e.key === "ArrowDown" ? 1 : bs.length - 1 + (k < 0 ? 1 : 0))) % bs.length].focus(); }
+        else if (/^[1-9]$/.test(e.key) && bs[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); bs[+e.key - 1].click(); }
+        else if (e.key === "Enter" || e.key === " ") e.stopPropagation(); // 選択肢のボタンが自分で押される
+      };
+      this.el.addEventListener("keydown", this.choiceKeys, true);
+      if (this.ownsFocus()) bs[0].focus({ preventScroll: true });
     });
+    this.el.removeEventListener("keydown", this.choiceKeys, true);
+    const hadFocus = this.choicesEl.contains(this.el.ownerDocument.activeElement);
     this.cancelWait = null;
     this.choicesEl.hidden = true; this.choicesEl.innerHTML = ""; this.choosing = false;
+    if (hadFocus) this.el.focus({ preventScroll: true });
     this.setState("running");
     this.check(tok);
     return picked;

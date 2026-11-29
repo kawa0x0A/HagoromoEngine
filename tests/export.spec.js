@@ -356,3 +356,33 @@ test("複数のファイルに分けたシナリオ：つなげて書き出し�
   await expect(page.locator("#relSame")).toHaveText("エディタの内容と同じ");
   expect(await page.$$eval("#scnFile option", os => os.map(o => o.textContent))).toEqual(["a.md", "b.md"]);
 });
+
+test("キーボードだけで遊べ、読み上げソフトに文章が伝わる（動きを減らす設定も守る）", async ({ page, context }) => {
+  await openEditor(page);
+  await setSources(page, "# はじまり\nあかね「おはよう」\n- 右へ → 右\n- 左へ → 左\n# 右\n右に来た。\n@終了\n# 左\n@揺れ 強 1000\n左に来た。\n@終了",
+    "# 設定\n- タイトル: キーボード");
+  const out = await exportGame(page, "keyboard");
+  const game = await context.newPage();
+  await game.emulateMedia({ reducedMotion: "reduce" });
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(300);
+  await game.focus("#startBtn"); await game.keyboard.press("Enter");
+  await expect.poll(() => game.textContent(".sr-live")).toBe("あかね　「おはよう」");
+  const active = () => game.evaluate(() => document.activeElement.id === "stage" ? "stage" : document.activeElement.textContent);
+  await expect.poll(active).toBe("stage"); // 開始後はゲーム画面にフォーカス
+  for (let k = 0; k < 3 && !(await game.locator(".choices button").count()); k++) { await game.keyboard.press("Enter"); await game.waitForTimeout(250); }
+  await expect(game.locator(".choices button")).toHaveCount(2);
+  await expect.poll(active).toBe("右へ"); // 選択肢が出たら最初の選択肢へ
+  await game.keyboard.press("ArrowDown");
+  await expect.poll(active).toBe("左へ");
+  await game.keyboard.press("Enter");
+  await expect.poll(() => stageText(game)).toBe("左に来た。");
+  expect(await game.evaluate(() => document.activeElement.id)).toBe("stage"); // 選んだあとはゲーム画面に戻る
+  expect(await game.evaluate(() => document.querySelector(".shaker").getAnimations().length)).toBe(0); // 揺らさない
+  // 履歴：L で開くと閉じるボタンへ、Esc で閉じるとゲーム画面へ
+  await game.keyboard.press("l");
+  await expect.poll(active).toBe("履歴を閉じる");
+  await game.keyboard.press("Escape");
+  await expect.poll(() => game.evaluate(() => document.activeElement.id)).toBe("stage");
+  expect(errors).toEqual([]);
+});
