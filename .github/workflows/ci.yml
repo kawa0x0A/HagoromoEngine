@@ -35,21 +35,14 @@ jobs:
           path: playwright-report
           retention-days: 7
 
-  deploy:
+  # サイトのファイルを集めてアップロードする。公開は別のジョブで行う（同じジョブで続けて公開すると、
+  # アップロード直後はまだ一覧に出ておらず「ファイルが見つからない」で失敗することがあった）
+  pages-build:
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read   # アップロードしたサイトのファイルを、公開の手順が探すのに使う
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - name: Collect site files
@@ -64,5 +57,21 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
+
+  deploy:
+    needs: pages-build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read   # アップロードしたサイトのファイルを、公開の手順が探すのに使う
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
