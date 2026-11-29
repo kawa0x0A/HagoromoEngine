@@ -8,6 +8,9 @@
   <input class="file-in" type="file" id="assetDir" webkitdirectory multiple>
   <label class="btn" for="assetFiles"><span>素材<span class="hide-narrow">ファイル</span>を追加</span></label>
   <input class="file-in" type="file" id="assetFiles" multiple accept="image/*,audio/*,video/*">
+  <label class="layout-sel" title="エディタとプレビューの並べ方"><span>配置</span><select id="layoutSel" aria-label="画面の配置">
+    <option value="auto">自動</option><option value="cols">左右</option><option value="rows">上下</option><option value="editor">エディタだけ</option><option value="preview">プレビューだけ</option>
+  </select></label>
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
@@ -220,9 +223,11 @@
       <p>「zipを検証」で書き出したzipを読み込むと、その中のゲームをそのままのコードでプレビュー欄で動かします。デバッグパネルはリリース版につながり、状態・ログ・ジャンプ・通信の再現が使えます。エディタの内容が書き出し時と同じなら、実行中の行もハイライトされます。</p>
       <h3>プレビュー</h3>
       <p>書き換えると、カーソルのある行から自動で再生し直します。それより前の背景・立ち絵・BGMの状態は、上から順に辿って再現します。素材を読み込んでいない場合は仮の画像を表示します。<code>Ctrl</code>+<code>Enter</code> でもカーソル行から再生できます。</p>
+      <p>上の「配置」で、エディタとプレビューを左右・上下に並べるか、どちらかだけを出すかを選べます。「自動」では、横長の画面は左右、縦長の画面（スマホなど）は上下に並べます。上下のときは、プレビューの高さをゲーム画面に合わせます。エディタとプレビューの境目はドラッグ（または矢印キー）で動かせ、ダブルクリックで元に戻ります。選んだ配置と広さはブラウザに残ります。</p>
     </div>
   </section>
 
+  <div class="gutter" id="gutter" role="separator" tabindex="0" aria-label="エディタとプレビューの境目（ドラッグか矢印キーで広さを変える。ダブルクリックで元に戻す）" aria-valuemin="15" aria-valuemax="85"></div>
   <section class="pane preview-pane" aria-label="プレビュー">
     <div class="ptools">
       <button class="btn primary" id="playTop" type="button">▶ 最初から</button>

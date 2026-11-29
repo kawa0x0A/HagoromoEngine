@@ -217,6 +217,7 @@ $("#playCursor").addEventListener("click", () => { if (rel) return playFromCurso
 
 function setMode(sp) {
   $("#stage").classList.toggle("portrait", sp);
+  $("#stageWrap").classList.toggle("sp", sp);
   $("#relFrame").classList.toggle("portrait", sp);
   $("#modePC").setAttribute("aria-pressed", String(!sp));
   $("#modeSP").setAttribute("aria-pressed", String(sp));
@@ -225,6 +226,61 @@ function setMode(sp) {
 $("#modePC").addEventListener("click", () => setMode(false));
 $("#modeSP").addEventListener("click", () => setMode(true));
 setMode(store.get("hagoromo.mode") === "sp");
+
+// ---------- 画面の配置：左右・上下・エディタだけ・プレビューだけ。自動なら画面の向きで決める ----------
+const SPLIT_DEF = { cols: 0.45, rows: null }; // エディタの広さの割合（上下の null はゲーム画面の高さに合わせる）
+function currentLayout() {
+  const v = $("#layoutSel").value;
+  if (v !== "auto") return v;
+  return innerWidth < 820 || innerHeight > innerWidth * 1.05 ? "rows" : "cols"; // 細いか縦長なら上下
+}
+// k：エディタの広さの割合。上下で k を決めていない（null）ときは、プレビューをゲーム画面の高さに合わせる
+function setSplit(k, save) {
+  const l = $("main").dataset.layout, m = $("main"); if (!(l in SPLIT_DEF)) return;
+  if (l === "rows" && k == null) {
+    m.style.removeProperty("--ph"); m.classList.remove("ph");
+    $("#gutter").removeAttribute("aria-valuenow");
+    if (save) store.set("hagoromo.split.rows", "");
+    return;
+  }
+  k = Math.min(0.85, Math.max(0.15, k));
+  m.style.setProperty("--sa", (k * 100).toFixed(1) + "fr");
+  m.style.setProperty("--sb", ((1 - k) * 100).toFixed(1) + "fr");
+  if (l === "rows") { m.style.setProperty("--ph", ((1 - k) * 100).toFixed(1) + "%"); m.classList.add("ph"); }
+  $("#gutter").setAttribute("aria-valuenow", String(Math.round(k * 100)));
+  if (save) store.set("hagoromo.split." + l, String(k));
+}
+function applyLayout() {
+  const l = currentLayout(), m = $("main");
+  if (m.dataset.layout === l) return;
+  m.dataset.layout = l;
+  $("#gutter").setAttribute("aria-orientation", l === "rows" ? "horizontal" : "vertical");
+  const saved = store.get("hagoromo.split." + l);
+  if (l in SPLIT_DEF) setSplit(saved ? +saved : SPLIT_DEF[l]);
+}
+$("#layoutSel").value = ["auto", "cols", "rows", "editor", "preview"].includes(store.get("hagoromo.layout")) ? store.get("hagoromo.layout") : "auto";
+$("#layoutSel").addEventListener("change", () => { store.set("hagoromo.layout", $("#layoutSel").value); $("main").dataset.layout = ""; applyLayout(); });
+window.addEventListener("resize", applyLayout);
+applyLayout();
+// 境目をドラッグして広さを変える（上下ではプレビューが上）。矢印キーでも動かせ、ダブルクリックで元に戻す
+(() => {
+  const g = $("#gutter"); let drag = false;
+  const at = e => {
+    const r = $("main").getBoundingClientRect(), rows = $("main").dataset.layout === "rows";
+    return rows ? 1 - (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+  };
+  g.addEventListener("pointerdown", e => { drag = true; g.setPointerCapture(e.pointerId); g.classList.add("drag"); e.preventDefault(); });
+  g.addEventListener("pointermove", e => { if (drag) setSplit(at(e)); });
+  const end = () => { if (!drag) return; drag = false; g.classList.remove("drag"); if (g.hasAttribute("aria-valuenow")) setSplit(+g.getAttribute("aria-valuenow") / 100, true); };
+  g.addEventListener("pointerup", end); g.addEventListener("pointercancel", end);
+  g.addEventListener("dblclick", () => setSplit(SPLIT_DEF[$("main").dataset.layout], true));
+  g.addEventListener("keydown", e => {
+    const rows = $("main").dataset.layout === "rows";
+    const k = g.hasAttribute("aria-valuenow") ? +g.getAttribute("aria-valuenow") / 100 : 1 - $(".preview-pane").getBoundingClientRect().height / $("main").getBoundingClientRect().height;
+    const d = { ArrowLeft: rows ? 0 : -0.05, ArrowRight: rows ? 0 : 0.05, ArrowUp: rows ? 0.05 : 0, ArrowDown: rows ? -0.05 : 0 }[e.key];
+    if (d) { e.preventDefault(); setSplit(k + d, true); }
+  });
+})();
 
 $("#fullscreen").addEventListener("click", async () => {
   const wrap = $("#stageWrap");

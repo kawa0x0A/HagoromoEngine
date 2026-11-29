@@ -777,3 +777,38 @@ test("色付けは書き換えた行だけ作り直し、コメントの範囲�
   await expect(page.locator("#ed-scenario .ln.cur")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("配置：縦長の画面は上下に並べ、ゲーム画面の周りに黒い余白を作らない。切り替えと境目のドラッグ", async ({ browser }) => {
+  // スマホの縦向き（幅 390）
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  const errors = await openEditor(page);
+  const box = sel => page.locator(sel).evaluate(e => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390); // 横にはみ出さない
+  expect(await page.getAttribute("main", "data-layout")).toBe("rows");
+  const wrap = await box("#stageWrap"), stage = await box("#stage");
+  expect(Math.abs(wrap.h - stage.h)).toBeLessThan(2); // ゲーム画面の上下に余白がない
+  expect(Math.abs(stage.w / stage.h - 16 / 9)).toBeLessThan(0.02);
+  expect((await box(".preview-pane")).y).toBeLessThan((await box(".editor-pane")).y); // プレビューが上
+  // 境目をドラッグしてプレビューを広げると、読み直しても残る
+  const g = await box("#gutter");
+  await page.mouse.move(g.x + g.w / 2, g.y + g.h / 2); await page.mouse.down();
+  await page.mouse.move(g.x + g.w / 2, g.y + 120, { steps: 4 }); await page.mouse.up();
+  const grown = (await box(".preview-pane")).h;
+  expect(grown).toBeGreaterThan(wrap.h + 100);
+  await page.reload(); await page.waitForTimeout(400);
+  expect(Math.abs((await box(".preview-pane")).h - grown)).toBeLessThan(4);
+  // ダブルクリックで元に戻す
+  await page.dblclick("#gutter");
+  expect(Math.abs((await box("#stageWrap")).h - wrap.h)).toBeLessThan(2);
+  // エディタだけ・プレビューだけ
+  await page.selectOption("#layoutSel", "editor");
+  await expect(page.locator(".preview-pane")).toBeHidden();
+  await expect(page.locator("#src-scenario")).toBeVisible();
+  await page.selectOption("#layoutSel", "preview");
+  await expect(page.locator(".editor-pane")).toBeHidden();
+  await page.selectOption("#layoutSel", "cols");
+  expect(await page.getAttribute("main", "data-layout")).toBe("cols");
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
