@@ -175,6 +175,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .ref { overflow: auto; padding: 18px 20px 40px; line-height: 1.75; }
 .ref h3 { font-size: 15px; margin: 22px 0 8px; }
 .ref h3:first-child { margin-top: 0; }
+.ref .ref-link { margin-bottom: 16px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-soft); color: var(--fg); max-width: none; }
+.ref .ref-link a { color: var(--accent); font-weight: 700; }
 .ref p { margin: 0 0 8px; color: var(--muted); max-width: 62ch; }
 .ref table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .ref td, .ref th { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
@@ -811,6 +813,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     <div class="ref" id="ed-outline" hidden></div>
     <div class="ref" id="ed-assets" hidden></div>
     <div class="ref" id="ed-ref" hidden>
+      <p class="ref-link">すべての命令の引数・初期値と、config.md の項目の一覧は <a href="https://github.com/kawa0x0A/HagoromoEngine/blob/main/docs/reference.md" target="_blank" rel="noopener">リファレンス（docs/reference.md）</a> にまとめています。</p>
       <h3>シナリオ（scenario.md）</h3>
       <p>普段は原稿を書く感覚で、地の文と台詞だけを並べます。演出は <code>@</code> で始まる行で足します。</p>
       <div class="tw"><table>

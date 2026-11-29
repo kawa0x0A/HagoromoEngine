@@ -16,7 +16,7 @@
 ## 使い方
 
 1. `index.html` をブラウザで開きます。エディタが起動し、サンプルのシナリオが表示されます。
-2. 左の `scenario.md` にシナリオを、`config.md` にキャラクターや素材の登録を書きます。書き方は、エディタの「書き方」タブにまとめてあります。
+2. 左の `scenario.md` にシナリオを、`config.md` にキャラクターや素材の登録を書きます。書き方は、エディタの「書き方」タブにまとめてあります。すべての命令の引数・初期値と config.md の項目は、[リファレンス（docs/reference.md）](docs/reference.md) にあります。
 3. 「フォルダを読み込む」または「素材ファイルを追加」で、画像・音声・フォントを読み込みます。
    Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選ぶと、`scenario.md`（または `scenario/` フォルダの `.md`）・`config.md`・素材をそのフォルダで管理できます（自動保存、ほかのエディタでの変更の取り込み、次回の自動オープン）。
 4. 「ゲームを書き出す」で、`index.html` と `assets/` が入った zip を作ります。中身を Web サーバー（GitHub Pages など）に置けば、そのまま遊べます。
@@ -125,6 +125,7 @@ python3 tools/assemble.py   # src/ から index.html を作り直す
 | `src/debug.js` `src/release.js` | デバッグパネル、リリース版の検証 |
 | `src/project.js` | 作業フォルダ（File System Access API） |
 | `tests/media/` | テスト用の小さな動画（WebM・faststart あり／なしの MP4） |
+| `docs/reference.md` | 命令と config.md の項目のリファレンス |
 | `brand/` | アイコン（SVG と 512・192・32 ピクセルの PNG）。`python3 brand/make_icon.py` で SVG を作り直す |
 | `src/head.html` `src/markup.html` | エディタの画面 |
 
@@ -140,7 +141,7 @@ npm test
 
 | ファイル | 内容 |
 |---|---|
-| `tests/build.spec.js` | `index.html` が `src/` から組み立てた最新のものか、機能の全組み合わせで書き出すコードが正しいか |
+| `tests/build.spec.js` | `index.html` が `src/` から組み立てた最新のものか、機能の組み合わせで書き出すコードが正しいか、リファレンスにすべての命令と設定の項目が載っているか |
 | `tests/editor.spec.js` | エディタ上の動作（サンプル、チェック、デバッグパネル、遊びやすさ、ルビと縦書き、レイヤー、作業フォルダ、画面定義、タイマー・回想・フローチャート、ボイス、書く人の補助、立ち絵の重ね合わせ、BGM のループと動画・診断、名前入力、表記のゆれと台本、シナリオの分割） |
 | `tests/export.spec.js` | 書き出したゲームの動作（先読み、オフライン保存、再試行、不具合報告と再現、最小構成とコード圧縮、UI とフォント、画面とタイマー、ボイス、立ち絵の重ね合わせ、動画と BGM のループ、名前入力、シナリオの分割） |
 

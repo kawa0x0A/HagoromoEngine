@@ -2,6 +2,8 @@
 const { test, expect } = require("@playwright/test");
 const fs = require("fs"), path = require("path");
 const { ROOT } = require("./helpers");
+// index.html を組み立て直すテストがあるので、このファイルのテストは順番に動かす
+test.describe.configure({ mode: "serial" });
 
 const html = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
 const textScript = id => html.match(new RegExp(`<script type="text/plain" id="${id}">([\\s\\S]*?)</script>`))[1];
@@ -42,4 +44,22 @@ test(`機能（${FEATURES.length}個）の組み合わせで、書き出すコ�
     if (bad.length > 5) break;
   }
   expect(bad).toEqual([]);
+});
+
+// docs/reference.md に、すべての命令と config.md の見出し・設定の項目が載っているか（命令を足したら資料も直す）
+test("リファレンスに、すべての命令と設定の項目が載っている", () => {
+  const doc = fs.readFileSync(path.join(ROOT, "docs/reference.md"), "utf8").toLowerCase();
+  const parse = fs.readFileSync(path.join(ROOT, "src/parse.js"), "utf8");
+  const missing = [];
+  for (const m of parse.matchAll(/defCmd\("(\w[\w-]*)", \[([^\]]*)\]\)/g)) {
+    const names = [m[1], ...[...m[2].matchAll(/"([^"]+)"/g)].map(x => x[1])];
+    for (const n of names) if (!doc.includes("@" + n.toLowerCase()) && !doc.includes("[" + n.toLowerCase())) missing.push("@" + n);
+  }
+  const keys = src => [...src.matchAll(/"([^"\x00-\x7f][^"]*)":/g)].map(x => x[1]);
+  const block = name => parse.slice(parse.indexOf(`const ${name} = {`), parse.indexOf("};", parse.indexOf(`const ${name} = {`)));
+  const has = t => doc.includes(t.toLowerCase());
+  for (const k of keys(block("SETKEY"))) if (!has("`" + k + "`")) missing.push("# 設定 の " + k);
+  for (const k of keys(block("SECTION"))) if (!has("# " + k)) missing.push("見出し # " + k);
+  for (const k of keys(block("SCREEN_KIND"))) if (!has("`" + k + "`")) missing.push("画面の部品 " + k);
+  expect(missing).toEqual([]);
 });
