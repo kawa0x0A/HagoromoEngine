@@ -58,9 +58,11 @@ jobs:
           cp index.html hb-subset.wasm hb-subset.LICENSE.txt _site/
           cp -r brand _site/brand
           rm -f _site/brand/make_icon.py
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
+      # Pages の部品は、この組み合わせで動作を確かめている（upload-pages-artifact v5 と deploy-pages v5 の
+      # 組み合わせでは、アップロードしたサイトのファイルを公開の手順が見つけられなかった）
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: _site
       - id: deployment
-        uses: actions/deploy-pages@v5
+        uses: actions/deploy-pages@v4
