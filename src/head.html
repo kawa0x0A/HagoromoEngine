@@ -134,6 +134,20 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .h-ruby { color: var(--hl-key); }
 .h-comment { color: var(--hl-comment); font-style: italic; }
 .h-head { color: var(--hl-label); font-weight: 500; }
+.ed pre.marks { color: transparent; -webkit-text-fill-color: transparent; }
+.marks .ln::before { content: none; }
+.marks mark { background: rgba(255, 196, 0, .35); color: transparent; border-radius: 2px; }
+.marks mark.cur { background: rgba(255, 140, 0, .65); }
+.findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.findbar input[type=search], .findbar input[type=text] { flex: 1 1 120px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
+.findbar input.bad { border-color: var(--err); }
+.ac { position: fixed; z-index: 50; min-width: 180px; max-width: min(420px, 90vw); max-height: 50vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 13px; }
+.ac-item { display: flex; gap: 10px; align-items: baseline; padding: 4px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.ac-item b { font-weight: 500; font-family: var(--font-code); }
+.ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.ac-item.on { background: var(--accent-soft); color: var(--accent); }
+.otable tr.unreach td { color: var(--warn); }
+.otable .lbl { margin-right: 4px; }
 
 .ref { overflow: auto; padding: 18px 20px 40px; line-height: 1.75; }
 .ref h3 { font-size: 15px; margin: 22px 0 8px; }

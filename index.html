@@ -134,6 +134,20 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .h-ruby { color: var(--hl-key); }
 .h-comment { color: var(--hl-comment); font-style: italic; }
 .h-head { color: var(--hl-label); font-weight: 500; }
+.ed pre.marks { color: transparent; -webkit-text-fill-color: transparent; }
+.marks .ln::before { content: none; }
+.marks mark { background: rgba(255, 196, 0, .35); color: transparent; border-radius: 2px; }
+.marks mark.cur { background: rgba(255, 140, 0, .65); }
+.findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.findbar input[type=search], .findbar input[type=text] { flex: 1 1 120px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
+.findbar input.bad { border-color: var(--err); }
+.ac { position: fixed; z-index: 50; min-width: 180px; max-width: min(420px, 90vw); max-height: 50vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 13px; }
+.ac-item { display: flex; gap: 10px; align-items: baseline; padding: 4px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.ac-item b { font-weight: 500; font-family: var(--font-code); }
+.ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
+.ac-item.on { background: var(--accent-soft); color: var(--accent); }
+.otable tr.unreach td { color: var(--warn); }
+.otable .lbl { margin-right: 4px; }
 
 .ref { overflow: auto; padding: 18px 20px 40px; line-height: 1.75; }
 .ref h3 { font-size: 15px; margin: 22px 0 8px; }
@@ -696,12 +710,25 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-scenario" aria-selected="true" type="button">scenario.md</button>
       <button class="tab" role="tab" id="tab-config" aria-selected="false" type="button">config.md</button>
+      <button class="tab" role="tab" id="tab-outline" aria-selected="false" type="button">構成</button>
       <button class="tab" role="tab" id="tab-assets" aria-selected="false" type="button">素材</button>
       <button class="tab" role="tab" id="tab-ref" aria-selected="false" type="button">書き方</button>
       <span class="chip" id="status">行 1</span>
     </div>
+    <div class="findbar" id="findBar" role="search" hidden>
+      <input id="findQ" type="search" placeholder="検索" aria-label="検索" autocomplete="off">
+      <input id="findR" type="text" placeholder="置換" aria-label="置換後の文字" autocomplete="off">
+      <label class="toggle sm" title="正規表現で探す（置換では $1 などが使えます）"><input type="checkbox" id="findRe"> .*</label>
+      <span class="chip" id="findCount"></span>
+      <button class="btn sm" id="findPrev" type="button" title="前へ（Shift+Enter）" aria-label="前へ">↑</button>
+      <button class="btn sm" id="findNext" type="button" title="次へ（Enter）" aria-label="次へ">↓</button>
+      <button class="btn sm" id="findRep" type="button">置換</button>
+      <button class="btn sm" id="findRepAll" type="button">すべて置換</button>
+      <button class="btn sm" id="findClose" type="button" aria-label="閉じる">×</button>
+    </div>
     <div class="ed" id="ed-scenario"><pre aria-hidden="true"></pre><textarea id="src-scenario" spellcheck="false" aria-label="シナリオ"></textarea></div>
     <div class="ed" id="ed-config" hidden><pre aria-hidden="true"></pre><textarea id="src-config" spellcheck="false" aria-label="設定"></textarea></div>
+    <div class="ref" id="ed-outline" hidden></div>
     <div class="ref" id="ed-assets" hidden></div>
     <div class="ref" id="ed-ref" hidden>
       <h3>シナリオ（scenario.md）</h3>
@@ -813,6 +840,11 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       <p><code>共通.</code> で始まる変数（例：<code>@変数 共通.クリア = true</code>）は、ブラウザを閉じても残ります。クリア後の特典や、最初の画面の切り替えに使えます。</p>
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
+      <h3>書く人の補助</h3>
+      <p><b>入力補完</b>：<code>@</code> のあとに命令の名前、命令のあとに背景・キャラ・表情・BGM・効果音・ラベル・場面・画面・変数の名前、<code>→</code> のあとにラベル、<code>[</code> のあとに台詞の途中の命令、<code>{</code> のあとに変数の名前を出します。行の先頭でキャラの名前を打ちはじめると、名前と「」を入れてカーソルをかっこの中に置きます。<code>名前(</code> のあとには表情を出します。config.md では、<code>#</code> のあとに見出し、<code>- 名前:</code> のあとに読み込んだ素材のパスを出します。↑↓ で選び、Enter か Tab で入れ、Esc で閉じます。Ctrl+Space でいつでも呼び出せます。</p>
+      <p><b>検索と置換</b>：Ctrl+F（置換は Ctrl+H）。Enter で次、Shift+Enter で前へ。<code>.*</code> をオンにすると正規表現で探し、置換で <code>$1</code> などが使えます。置換は Ctrl+Z で元に戻せます。</p>
+      <p><b>コメント</b>：Ctrl+/ で、選んでいる行（またはカーソルの行）の先頭に <code>//</code> を付けたり外したりします。</p>
+      <p><b>構成</b>：「構成」タブで、本文の文字数と読む時間の目安、ラベルごとの文字数・台詞の数・行き先、キャラごとの台詞の数と文字数を確認できます。どこからもたどり着けないラベルと、「」『』（）の数が合わない行は、チェック欄でも知らせます。</p>
       <h3>作業フォルダ</h3>
       <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code> と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
       <p>Firefox や Safari、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込み、シナリオはブラウザの中に保存されます。</p>
@@ -5317,6 +5349,19 @@ function validate(prog, cfg) {
       n.segs.forEach(s => { if (s.t === "c") checkCmd(s.c, "scenario"); });
     }
   }
+  // 原稿：かっこの対応、たどり着けないラベル
+  const PAIRS = [["「", "」"], ["『", "』"], ["（", "）"]];
+  for (const n of prog.nodes) if (n.type === "text") {
+    const t = n.segs.map(s => s.t === "s" ? s.s : s.t === "r" ? s.base : "").join("");
+    for (const [o, c] of PAIRS) {
+      const a = t.split(o).length - 1, b = t.split(c).length - 1;
+      if (a !== b) { P.push({ file: "scenario", line: n.line, level: "warn", msg: `${o}${c}の数が合っていません（${o} ${a}つ・${c} ${b}つ）` }); break; }
+    }
+  }
+  if (Object.keys(prog.labels).length) {
+    const reach = reachableLabels(prog, cfg);
+    for (const name of reach.graph.nodes) if (!reach.has(name)) P.push({ file: "scenario", line: prog.labelLines[name], level: "warn", msg: `ラベル「${name}」には、どこからもたどり着けません` });
+  }
   // ボイス：同じファイルを指す台詞の重複、収録を始めたあとの抜け
   const vseen = new Map(), voiced = prog.nodes.filter(n => n.type === "text" && n.voice);
   const anyVoiceFile = voiced.some(n => resolveFile(voicePath(cfg, n)));
@@ -5620,6 +5665,7 @@ function compile() {
   renderProblems(validate(prog, cfg));
   fillLabels();
   if (activeTab === "assets") renderAssets();
+  if (activeTab === "outline") renderOutline();
 }
 function indexForLine(line) {
   const i = prog.nodes.findIndex(n => (n.endLine || n.line) >= line);
@@ -5733,7 +5779,7 @@ function notify(msg, kind) {
 }
 
 // ---------- tabs, editing ----------
-const TABS = ["scenario", "config", "assets", "ref"];
+const TABS = ["scenario", "config", "outline", "assets", "ref"];
 function showTab(t) {
   activeTab = t;
   for (const k of TABS) {
@@ -5741,7 +5787,9 @@ function showTab(t) {
     $("#ed-" + k).hidden = k !== t;
   }
   if (t === "scenario" || t === "config") (t === "config" ? edC : edS).render();
-  if (t === "assets") { compile(); }
+  if (t === "assets" || t === "outline") { compile(); }
+  if (!$("#findBar").hidden) { if (t === "scenario" || t === "config") { FIND.ed = t === "config" ? edC : edS; findRefresh(false); } else { $("#findBar").hidden = true; renderMarks(); } }
+  acClose();
   updateStatus();
 }
 TABS.forEach(k => $("#tab-" + k).addEventListener("click", () => showTab(k)));
@@ -5827,6 +5875,332 @@ $("#resetSample").addEventListener("click", e => {
   play(1, false);
 });
 $("#uiTextList").textContent = UI_TEXT_KEYS.join(" ／ ");
+
+
+// ---------- 書く人の補助：入力補完・検索と置換・コメントの切り替え ----------
+// 命令の一覧（補完の候補と、その説明）。名前は CMD に登録した日本語名
+const CMD_HELP = [
+  ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
+  ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前"], ["待つ", "待つ ミリ秒"],
+  ["揺れ", "画面を揺らす"], ["フラッシュ", "画面を光らせる"], ["暗転", "暗くする"], ["明転", "明るくする"],
+  ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
+  ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
+  ["レイヤー", "レイヤー 名前 画像 横= 縦= 拡大= 時間="], ["レイヤー消去", "レイヤー消去 名前"], ["画面", "画面 名前（# 画面）"],
+  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ボイス", "ボイス ID"],
+];
+const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "終了", "でなければ", "ここまで", "タイマー停止", "回想終わり"]);
+const INLINE_HELP = [["待つ", "[待つ 500] 途中で止める"], ["v", "[v 001] この台詞のボイス"], ["効果音", "[効果音 名前]"], ["揺れ", "[揺れ]"], ["フラッシュ", "[フラッシュ]"], ["改行", "[改行]"]];
+const CONFIG_SECTIONS = ["キャラ", "背景", "BGM", "効果音", "画像", "CG", "場面", "画面", "ボイス", "UI", "文言", "設定"];
+
+const uniq = a => [...new Set(a.filter(Boolean))];
+function scenarioNames() {
+  const p = prog || { nodes: [], labels: {} }, c = cfg || { chars: {} };
+  const speakers = uniq([...Object.keys(c.chars), ...p.nodes.filter(n => n.type === "text" && n.speaker).map(n => n.speaker)]);
+  const vars = uniq(p.nodes.filter(n => n.type === "cmd" && n.name === "set" && n.var).map(n => n.var));
+  const layers = uniq(p.nodes.filter(n => n.type === "cmd" && n.name === "layer").map(n => n.args[0]));
+  return { speakers, vars, layers, labels: Object.keys(p.labels) };
+}
+// 読み込んだ素材のパス（config.md に書くときの候補）
+function assetPaths() {
+  return uniq([...new Set([...assets.values()].map(a => a.file))].map(f => {
+    const r = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
+    return r.includes("/") ? r.split("/").slice(1).join("/") : r;
+  })).sort();
+}
+
+// カーソルの前の文字から、補完の候補を作る。{ start, items: [{ label, insert, hint, back, again }] }
+function completionsFor(which, before) {
+  const N = scenarioNames(), c = cfg;
+  const words = (list, typed, f = x => ({ label: x, insert: x })) => {
+    const t = typed.toLowerCase();
+    const a = list.filter(x => x.toLowerCase().startsWith(t)), b = list.filter(x => !x.toLowerCase().startsWith(t) && x.toLowerCase().includes(t));
+    return [...a, ...b].map(f);
+  };
+  const at = (typed, items) => items.length ? { start: before.length - typed.length, items } : null;
+  if (/^\s*(\/\/|\x3C!--)/.test(before)) return null;
+  let m;
+  if (which === "config") {
+    if ((m = before.match(/^#\s*([^\s#]*)$/))) return at(m[1], words(CONFIG_SECTIONS, m[1], x => ({ label: x, insert: x })));
+    if ((m = before.match(/^(\s*[-*+]\s+)([@＠].*)$/))) { const r = completionsFor("scenario", m[2]); return r && { start: r.start + m[1].length, items: r.items }; }
+    if ((m = before.match(/^\s*[-*+]\s+[^:：]+[:：]\s*([^\s　]*)$/)) && (m[1] || assets.size)) return at(m[1], words(assetPaths(), m[1]));
+    return null;
+  }
+  // 命令の名前
+  if ((m = before.match(/^\s*[@＠]([^\s　]*)$/)))
+    return at(m[1], words(CMD_HELP.map(x => x[0]), m[1], x => ({ label: x, insert: NO_ARG.has(x) ? x : x + " ", hint: CMD_HELP.find(h => h[0] === x)[1], again: !NO_ARG.has(x) })));
+  // 矢印の先（選択肢・タイマー）はラベル
+  if ((m = before.match(/(?:→|->|=>|⇒)\s*([^\s　]*)$/))) return at(m[1], words(N.labels, m[1]));
+  // 命令の引数
+  if ((m = before.match(/^\s*[@＠]([^\s　]+)[\s　]+(.*)$/))) {
+    const name = CMD[m[1].toLowerCase()], toks = m[2].split(/[\s　]+/), typed = toks[toks.length - 1], k = toks.length - 1;
+    if (typed.includes("=") || typed.includes("＝")) return null;
+    const cs = Object.keys(c.chars);
+    const list = {
+      bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
+      chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, "左", "中央", "右"] : ["左", "中央", "右"],
+      hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
+      jump: k === 0 && N.labels, scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
+      layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
+      set: k === 0 && N.vars, if: N.vars, elseif: N.vars,
+    }[name];
+    return list ? at(typed, words(uniq(list), typed, x => ({ label: x, insert: name === "chara" && k === 0 ? x + " " : x, again: name === "chara" && k === 0 }))) : null;
+  }
+  // 台詞の途中の命令・変数の埋め込み
+  if ((m = before.match(/\[(?:効果音|se)[\s　]+([^\]\s　]*)$/i))) return at(m[1], words(Object.keys(c.se), m[1], x => ({ label: x, insert: x + "]" })));
+  if ((m = before.match(/\[([^\]\s　]*)$/)))
+    return at(m[1], words(INLINE_HELP.map(x => x[0]), m[1], x => ({ label: x, insert: ["揺れ", "フラッシュ", "改行"].includes(x) ? x + "]" : x + " ", hint: INLINE_HELP.find(h => h[0] === x)[1] })));
+  if ((m = before.match(/\{([^{}\s]*)$/))) return at(m[1], words(N.vars, m[1], x => ({ label: x, insert: x + "}" })));
+  // 行の先頭：話す人の名前。選ぶと「」まで入れる
+  if ((m = before.match(/^\s*([^\s「『（(@＠#\-\[{][^「『（(\s]{0,23})[（(]([^）)]*)$/)) && c.chars[m[1]]) {
+    const close = before.includes("（") ? "）" : ")";
+    return at(m[2], words(c.chars[m[1]].order, m[2], x => ({ label: x, insert: x + close + "「」", back: 1 })));
+  }
+  if ((m = before.match(/^\s*([^\s「『（(@＠#\-\[{*+][^「『（(\s]{0,23})$/))) {
+    const t = m[1];
+    const items = N.speakers.filter(s => s.startsWith(t)).map(s => ({ label: s, insert: s + "「」", back: 1, hint: c.chars[s] ? "台詞" : "台詞（立ち絵なし）" }));
+    return at(t, items);
+  }
+  return null;
+}
+
+// 補完の一覧（カーソルの下に出す）
+const AC = { el: null, ed: null, which: null, start: 0, items: [], sel: 0 };
+function caretRect(ed) {
+  const ta = ed.ta, pos = ta.selectionStart, before = ta.value.slice(0, pos);
+  const line = before.split("\n").length, col = pos - before.lastIndexOf("\n") - 1;
+  const el = ed.pre.children[line - 1]; if (!el) return ta.getBoundingClientRect();
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let left = col, node;
+  while ((node = w.nextNode())) {
+    if (left <= node.length) { const r = document.createRange(); r.setStart(node, left); r.collapse(true); const rc = r.getClientRects()[0]; if (rc) return rc; break; }
+    left -= node.length;
+  }
+  return el.getBoundingClientRect();
+}
+function acClose() { if (AC.el) AC.el.hidden = true; AC.items = []; }
+function acRender() {
+  if (!AC.el) {
+    AC.el = document.createElement("div"); AC.el.className = "ac"; AC.el.setAttribute("role", "listbox"); AC.el.hidden = true;
+    AC.el.addEventListener("mousedown", e => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) acAccept(+li.dataset.i); });
+    document.body.append(AC.el);
+  }
+  AC.el.innerHTML = AC.items.slice(0, 40).map((it, i) => `<div class="ac-item${i === AC.sel ? " on" : ""}" role="option" data-i="${i}" aria-selected="${i === AC.sel}"><b>${esc(it.label)}</b>${it.hint ? `<span>${esc(it.hint)}</span>` : ""}</div>`).join("");
+  AC.el.hidden = false;
+  const r = caretRect(AC.ed), h = AC.el.offsetHeight, w = AC.el.offsetWidth;
+  const top = r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4;
+  AC.el.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left)) + "px"; AC.el.style.top = Math.max(4, top) + "px";
+  const on = AC.el.querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
+}
+function acUpdate(ed, which, force) {
+  const ta = ed.ta;
+  if (ta.selectionStart !== ta.selectionEnd) return acClose();
+  const pos = ta.selectionStart, before = ta.value.slice(ta.value.lastIndexOf("\n", pos - 1) + 1, pos);
+  const r = completionsFor(which, before);
+  // 打った文字がそのまま候補1つと同じなら、わざわざ出さない（明示的に呼んだときは出す）
+  if (!r || !r.items.length || (!force && r.items.length === 1 && r.items[0].insert.replace(/[\s」]+$/, "") === before.slice(r.start) && !r.items[0].back)) return acClose();
+  if (!force && r.start === before.length && !/[@＠\[{→>（(]\s*$/.test(before.slice(0, r.start)) && !/[\s　]$/.test(before)) return acClose();
+  Object.assign(AC, { ed, which, start: pos - (before.length - r.start), items: r.items, sel: 0 });
+  acRender();
+}
+// 文字を入れる（元に戻すで戻せるように、できるだけブラウザの入力として入れる）
+function insertText(ta, from, to, text) {
+  ta.focus(); ta.setSelectionRange(from, to);
+  if (!document.execCommand("insertText", false, text)) { ta.setRangeText(text, from, to, "end"); ta.dispatchEvent(new Event("input")); }
+}
+function acAccept(i) {
+  const it = AC.items[i]; if (!it) return;
+  const { ed, which } = AC, ta = ed.ta;
+  insertText(ta, AC.start, ta.selectionStart, it.insert);
+  if (it.back) { const p = ta.selectionStart - it.back; ta.setSelectionRange(p, p); }
+  acClose();
+  if (it.again) acUpdate(ed, which, true);
+}
+function setupAssist(ed, which) {
+  const ta = ed.ta;
+  ta.addEventListener("input", e => { if (!e.isComposing) acUpdate(ed, which); });
+  ta.addEventListener("compositionend", () => setTimeout(() => acUpdate(ed, which), 0));
+  ta.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== ta) acClose(); }, 0));
+  ta.addEventListener("mousedown", acClose);
+  ta.addEventListener("scroll", () => { if (AC.items.length) acRender(); });
+  ta.addEventListener("keydown", e => {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (AC.items.length && AC.ed === ed) {
+      const n = Math.min(40, AC.items.length);
+      if (e.key === "ArrowDown") { e.preventDefault(); AC.sel = (AC.sel + 1) % n; return acRender(); }
+      if (e.key === "ArrowUp") { e.preventDefault(); AC.sel = (AC.sel + n - 1) % n; return acRender(); }
+      if ((e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.shiftKey) || e.key === "Tab") { e.preventDefault(); return acAccept(AC.sel); }
+      if (e.key === "Escape") { e.preventDefault(); return acClose(); }
+      if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") acClose();
+    }
+    if (e.key === " " && e.ctrlKey) { e.preventDefault(); return acUpdate(ed, which, true); }
+    if (e.key === "/" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); toggleComment(ed); }
+    if ((e.key === "f" || e.key === "h") && (e.ctrlKey || e.metaKey) && !e.altKey) { e.preventDefault(); openFind(ed, e.key === "h"); }
+    if (e.key === "F3" || (e.key === "g" && (e.ctrlKey || e.metaKey))) { if (FIND.q) { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); } }
+  });
+}
+
+// 選んでいる行（なければカーソルの行）の先頭に // を付ける・外す
+function toggleComment(ed) {
+  const ta = ed.ta, v = ta.value;
+  const a = v.lastIndexOf("\n", ta.selectionStart - 1) + 1;
+  let b = v.indexOf("\n", ta.selectionEnd - (ta.selectionEnd > ta.selectionStart && v[ta.selectionEnd - 1] === "\n" ? 1 : 0)); if (b < 0) b = v.length;
+  const lines = v.slice(a, b).split("\n");
+  const on = lines.filter(l => l.trim()).every(l => /^\s*\/\//.test(l));
+  const out = lines.map(l => !l.trim() ? l : on ? l.replace(/^(\s*)\/\/ ?/, "$1") : l.replace(/^(\s*)/, "$1// ")).join("\n");
+  insertText(ta, a, b, out);
+  ta.setSelectionRange(a, a + out.length);
+}
+
+// ---------- 検索と置換 ----------
+const FIND = { ed: null, q: "", hits: [], cur: -1 };
+function findRegex() {
+  const q = $("#findQ").value; if (!q) return null;
+  try { return new RegExp($("#findRe").checked ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); }
+  catch { return null; }
+}
+function findRefresh(keepPos) {
+  const ed = FIND.ed; if (!ed) return;
+  const re = findRegex(); FIND.q = $("#findQ").value; FIND.hits = [];
+  $("#findQ").classList.toggle("bad", !!FIND.q && !re);
+  if (re) for (const m of ed.value.matchAll(re)) { if (!m[0].length) break; FIND.hits.push([m.index, m.index + m[0].length]); }
+  if (!keepPos || FIND.cur >= FIND.hits.length) {
+    const p = ed.ta.selectionStart; FIND.cur = FIND.hits.findIndex(h => h[0] >= p); if (FIND.cur < 0) FIND.cur = FIND.hits.length ? 0 : -1;
+  }
+  $("#findCount").textContent = FIND.q ? (FIND.hits.length ? `${FIND.cur + 1} / ${FIND.hits.length}` : "見つかりません") : "";
+  renderMarks();
+}
+// 見つけた箇所を、文字の下の層に色で示す（入力欄の選択はフォーカスがないと見えないため）
+function renderMarks() {
+  for (const ed of [edS, edC]) {
+    let lay = ed.root.querySelector(".marks");
+    const hits = FIND.ed === ed && !$("#findBar").hidden ? FIND.hits : [];
+    if (!hits.length) { if (lay) lay.remove(); continue; }
+    if (!lay) { lay = document.createElement("pre"); lay.className = "marks"; lay.setAttribute("aria-hidden", "true"); ed.root.prepend(lay); }
+    const v = ed.value; let html = "", last = 0;
+    hits.forEach(([a, b], i) => { html += esc(v.slice(last, a)) + `<mark${i === FIND.cur ? ' class="cur"' : ""}>${esc(v.slice(a, b))}</mark>`; last = b; });
+    html += esc(v.slice(last));
+    lay.innerHTML = html.split("\n").map(l => `<span class="ln">${l || " "}</span>`).join("");
+    lay.scrollTop = ed.ta.scrollTop;
+  }
+}
+function findShow() {
+  const h = FIND.hits[FIND.cur], ed = FIND.ed; if (!h || !ed) return;
+  ed.ta.setSelectionRange(h[0], h[1]);
+  const line = ed.value.slice(0, h[0]).split("\n").length, el = ed.pre.children[line - 1];
+  if (el && (el.offsetTop < ed.ta.scrollTop || el.offsetTop > ed.ta.scrollTop + ed.ta.clientHeight - 60)) ed.ta.scrollTop = Math.max(0, el.offsetTop - ed.ta.clientHeight / 3);
+  ed.pre.scrollTop = ed.ta.scrollTop;
+  $("#findCount").textContent = `${FIND.cur + 1} / ${FIND.hits.length}`;
+  renderMarks();
+}
+function findStep(d) { if (!FIND.hits.length) return; FIND.cur = (FIND.cur + d + FIND.hits.length) % FIND.hits.length; findShow(); }
+function openFind(ed, replace) {
+  FIND.ed = ed; $("#findBar").hidden = false;
+  const ta = ed.ta, sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
+  if (sel && !sel.includes("\n")) $("#findQ").value = sel;
+  (replace && $("#findQ").value ? $("#findR") : $("#findQ")).focus(); $("#findQ").select();
+  findRefresh(false);
+}
+function closeFind() { $("#findBar").hidden = true; renderMarks(); if (FIND.ed) FIND.ed.ta.focus(); }
+// 置換：$1 などのグループは正規表現のときだけ使える
+function replaceOne() {
+  const h = FIND.hits[FIND.cur], ed = FIND.ed; if (!h) return;
+  const re = findRegex(), src = ed.value.slice(h[0], h[1]);
+  const to = $("#findRe").checked ? src.replace(new RegExp(re.source), $("#findR").value) : $("#findR").value;
+  insertText(ed.ta, h[0], h[1], to); $("#findR").focus();
+  findRefresh(true); findShow();
+}
+function replaceAll() {
+  const ed = FIND.ed, re = findRegex(); if (!ed || !re || !FIND.hits.length) return;
+  const n = FIND.hits.length, v = ed.value;
+  const out = $("#findRe").checked ? v.replace(re, $("#findR").value) : v.split($("#findQ").value).join($("#findR").value);
+  insertText(ed.ta, 0, v.length, out); ed.ta.setSelectionRange(0, 0); $("#findR").focus();
+  findRefresh(false); notify(`${n}か所を置き換えました。`);
+}
+$("#findQ").addEventListener("input", () => findRefresh(false));
+$("#findRe").addEventListener("change", () => findRefresh(false));
+$("#findBar").addEventListener("keydown", e => {
+  if (e.key === "Escape") { e.preventDefault(); closeFind(); }
+  else if (e.key === "Enter" && e.target.id === "findQ") { e.preventDefault(); findStep(e.shiftKey ? -1 : 1); }
+  else if (e.key === "Enter" && e.target.id === "findR") { e.preventDefault(); (e.ctrlKey || e.metaKey) ? replaceAll() : replaceOne(); }
+});
+$("#findPrev").addEventListener("click", () => findStep(-1));
+$("#findNext").addEventListener("click", () => findStep(1));
+$("#findRep").addEventListener("click", replaceOne);
+$("#findRepAll").addEventListener("click", replaceAll);
+$("#findClose").addEventListener("click", closeFind);
+for (const ed of [edS, edC]) {
+  ed.ta.addEventListener("input", () => { if (!$("#findBar").hidden && FIND.ed === ed) findRefresh(true); });
+  ed.ta.addEventListener("scroll", () => { const l = ed.root.querySelector(".marks"); if (l) l.scrollTop = ed.ta.scrollTop; });
+}
+setupAssist(edS, "scenario");
+setupAssist(edC, "config");
+
+
+// ---------- 構成：ラベルごとの分量・行き先・たどり着けないラベル、キャラごとの台詞 ----------
+// 本文の文字数（ルビは親文字だけ、かぎかっこと空白は数えない）
+function textChars(n) {
+  return n.segs.map(s => s.t === "s" ? s.s : s.t === "r" ? s.base : "").join("").replace(/[\s　「」『』]/g, "").length;
+}
+// 冒頭と、画面定義のボタン（開始・飛び先・回想）からたどれるラベル
+function reachableLabels(prog, cfg) {
+  const g = labelGraph(prog), first = {};
+  for (const n of g.nodes) first[prog.labels[n]] = n;
+  const head = name => first[prog.labels[name]];
+  const roots = g.nodes.length ? [g.nodes[0]] : [];
+  for (const sc of Object.values(cfg.screens || {})) for (const it of sc.items) {
+    const a = it.action; if (a && (a.type === "jump" || a.type === "recall") && a.label in prog.labels) roots.push(head(a.label));
+  }
+  const seen = new Set(roots), q = [...roots];
+  while (q.length) for (const b of g.edges.get(q.shift()) || []) if (!seen.has(b)) { seen.add(b); q.push(b); }
+  return { graph: g, has: name => seen.has(head(name)) };
+}
+// 1分あたりに読む文字数の目安
+const READ_PER_MIN = 500;
+function renderOutline() {
+  const box = $("#ed-outline"); if (!box || !prog) return;
+  const reach = reachableLabels(prog, cfg), g = reach.graph;
+  const starts = g.nodes.map(n => prog.labels[n]);
+  const rows = g.nodes.map((name, k) => {
+    const s = starts[k], e = k + 1 < starts.length ? starts[k + 1] : prog.nodes.length;
+    let chars = 0, talk = 0, choices = 0;
+    for (let i = s; i < e; i++) { const n = prog.nodes[i]; if (n.type === "text") { chars += textChars(n); if (n.speaker) talk++; } else if (n.type === "choice") choices++; }
+    const aliases = Object.keys(prog.labels).filter(l => prog.labels[l] === s && l !== name);
+    return { name, aliases, line: prog.labelLines[name], chars, talk, choices, to: [...(g.edges.get(name) || [])], ok: reach.has(name), depth: g.depth[name] };
+  });
+  // 冒頭のラベルより前の文章も数える
+  let pre = 0; for (let i = 0; i < (starts[0] ?? prog.nodes.length); i++) if (prog.nodes[i].type === "text") pre += textChars(prog.nodes[i]);
+  const total = pre + rows.reduce((a, r) => a + r.chars, 0);
+  const chars = new Map();
+  for (const n of prog.nodes) if (n.type === "text" && n.speaker) {
+    const c = chars.get(n.speaker) || { lines: 0, chars: 0, voice: 0 }; c.lines++; c.chars += textChars(n); if (n.voice) c.voice++; chars.set(n.speaker, c);
+  }
+  const narr = prog.nodes.filter(n => n.type === "text" && !n.speaker);
+  const bad = rows.filter(r => !r.ok);
+  const mins = Math.max(1, Math.round(total / READ_PER_MIN));
+  const link = (name, line) => `<button type="button" class="lbl" data-line="${line}">${esc(name)}</button>`;
+  box.innerHTML = `
+    <h3>分量</h3>
+    <div class="stats">
+      <div><span>本文の文字数</span><b>${total.toLocaleString()}字</b></div>
+      <div><span>読む時間の目安</span><b>約${mins}分</b></div>
+      <div><span>ラベル</span><b>${rows.length}</b></div>
+      <div><span>選択肢</span><b>${prog.nodes.filter(n => n.type === "choice").length}か所</b></div>
+      <div class="${bad.length ? "warn" : ""}"><span>たどり着けないラベル</span><b>${bad.length}</b></div>
+    </div>
+    <p>読む時間は、1分に${READ_PER_MIN}字読むとしたときの、すべてのルートを合わせた目安です。</p>
+    <h3>ラベル</h3>
+    <p>冒頭からたどった順に、そのラベルから次のラベルまでの分量と行き先を並べています。名前を押すとその行に移ります。</p>
+    <div class="tw"><table class="atable otable"><tr><th>ラベル</th><th>文字数</th><th>台詞</th><th>行き先</th></tr>
+    ${[...rows].sort((a, b) => a.depth - b.depth || a.line - b.line).map(r => `<tr class="${r.ok ? "" : "unreach"}"><td>${"　".repeat(Math.min(r.depth, 6))}${link(r.name, r.line)}${r.aliases.length ? `<span class="sub">別名 ${r.aliases.map(esc).join("、")}</span>` : ""}${r.ok ? "" : '<span class="sub">たどり着けません</span>'}</td>
+      <td class="n">${r.chars.toLocaleString()}</td><td class="n">${r.talk}</td>
+      <td>${r.choices ? `<span class="sub">選択肢 ${r.choices}</span>` : ""}${r.to.length ? r.to.map(t => link(t, rows.find(x => x.name === t).line)).join(" ") : '<span class="sub">終わり</span>'}</td></tr>`).join("")}
+    </table></div>
+    <h3>キャラごとの台詞</h3>
+    <div class="tw"><table class="atable"><tr><th>キャラ</th><th>台詞</th><th>文字数</th>${cfg.voice && [...chars.values()].some(c => c.voice) ? "<th>ボイス</th>" : ""}</tr>
+    ${[...chars].sort((a, b) => b[1].chars - a[1].chars).map(([name, c]) => `<tr><td>${esc(name)}${cfg.chars[name] ? "" : '<span class="sub">config.md にいない</span>'}</td><td class="n">${c.lines}</td><td class="n">${c.chars.toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? `<td class="n">${c.voice}/${c.lines}</td>` : ""}</tr>`).join("")}
+    <tr><td><span class="sub">地の文</span></td><td class="n">${narr.length}</td><td class="n">${narr.reduce((a, n) => a + textChars(n), 0).toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? "<td></td>" : ""}</tr>
+    </table></div>`;
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+}
 
 
 // ---------- 書き出し：使う機能だけを入れたゲームを作る ----------

@@ -393,3 +393,77 @@ test("ボイス：ID を振る・収録台本・次の行で止める・聞き�
   await expect.poll(() => stageText(page), { timeout: 5000 }).toContain("いい天気");
   expect(errors).toEqual([]);
 });
+
+test("書く人の補助：入力補完・コメント・検索と置換・構成・原稿のチェック", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n@背景 通学路\nあかね「おはよう」\n- 行く → 行く\n# 行く\nおしまい。\n@終了\n# 孤立\n誰も来ない。",
+    "# キャラクター\n## あかね\n### 表情\n- 通常: a.png\n- 笑: b.png\n# 背景\n- 通学路: road.png\n- 教室: room.png");
+  // たどり着けないラベル
+  await expect(page.locator("#problems")).toContainText("ラベル「孤立」には、どこからもたどり着けません");
+  const ta = page.locator("#src-scenario");
+  const val = () => ta.inputValue();
+  const items = () => page.$$eval(".ac:not([hidden]) .ac-item b", bs => bs.map(b => b.textContent));
+  await ta.focus(); await page.keyboard.press("Control+End");
+  // 命令の名前 → 引数（背景の名前）
+  await page.keyboard.type("\n@背");
+  expect(await items()).toEqual(["背景"]);
+  await page.keyboard.press("Enter");
+  expect(await items()).toEqual(["通学路", "教室"]);
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+  expect((await val()).endsWith("\n@背景 教室")).toBe(true);
+  // 話す人の名前 → 「」の中にカーソル
+  await page.keyboard.press("Enter"); await page.keyboard.type("あ");
+  expect(await items()).toEqual(["あかね"]);
+  await page.keyboard.press("Tab"); await page.keyboard.type("やあ");
+  expect((await val()).endsWith("\nあかね「やあ」")).toBe(true);
+  // 表情
+  await page.keyboard.press("End"); await page.keyboard.type("\nあかね(");
+  expect(await items()).toEqual(["通常", "笑"]);
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter"); await page.keyboard.type("ふふ");
+  expect((await val()).endsWith("\nあかね(笑)「ふふ」")).toBe(true);
+  // 選択肢の行き先
+  await page.keyboard.press("End"); await page.keyboard.type("\n- 戻る → 孤");
+  expect(await items()).toEqual(["孤立"]);
+  await page.keyboard.press("Enter");
+  expect((await val()).endsWith("\n- 戻る → 孤立")).toBe(true);
+  // Esc で閉じれば、Enter はふつうの改行
+  await page.keyboard.type("\nあ"); await page.keyboard.press("Escape"); await page.keyboard.press("Enter");
+  expect((await val()).endsWith("\nあ\n")).toBe(true);
+  await page.keyboard.press("Backspace"); await page.keyboard.press("Backspace"); await page.keyboard.press("Backspace");
+  // Ctrl+/ でコメントにする・戻す
+  await page.keyboard.press("Control+/");
+  expect((await val()).endsWith("\n// - 戻る → 孤立")).toBe(true);
+  await page.keyboard.press("Control+/");
+  expect((await val()).endsWith("\n- 戻る → 孤立")).toBe(true);
+  // 「孤立」の中から自分へ戻る選択肢を足しても、たどり着けないまま
+  await expect(page.locator("#problems")).toContainText("ラベル「孤立」には、どこからもたどり着けません");
+
+  // 検索と置換（元に戻すで戻せる）
+  await page.keyboard.press("Control+f");
+  await expect(page.locator("#findBar")).toBeVisible();
+  await page.locator("#findQ").fill("あかね");
+  await expect(page.locator("#findCount")).toHaveText(/\d \/ 3/);
+  await expect(page.locator("#ed-scenario .marks mark")).toHaveCount(3);
+  await page.locator("#findR").fill("アカネ");
+  await page.click("#findRepAll");
+  expect((await val()).match(/アカネ/g).length).toBe(3);
+  await expect(page.locator("#findCount")).toHaveText("見つかりません");
+  await ta.focus(); await page.keyboard.press("Control+z");
+  expect((await val()).match(/あかね/g).length).toBe(3);
+  await page.click("#findClose");
+  await expect(page.locator("#ed-scenario .marks")).toHaveCount(0);
+
+  // かっこの閉じ忘れ
+  await page.keyboard.press("Control+End"); await page.keyboard.type("\nあかね「閉じ忘れ"); await page.keyboard.press("Escape");
+  await expect(page.locator("#problems")).toContainText("「」の数が合っていません（「 1つ・」 0つ）");
+  // 構成：分量・行き先・キャラごとの台詞
+  await page.click("#tab-outline");
+  const box = page.locator("#ed-outline");
+  await expect(box.locator(".stats")).toContainText("たどり着けないラベル1");
+  expect(await box.locator(".otable tr").nth(1).innerText()).toMatch(/はじまり\s+\d+\s+1\s+選択肢 1\s*行く/);
+  await expect(box).toContainText("あかね");
+  await box.locator(".otable .lbl", { hasText: "孤立" }).first().click();
+  await expect(page.locator("#ed-scenario")).toBeVisible();
+  expect(errors).toEqual([]);
+});

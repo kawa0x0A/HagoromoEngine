@@ -52,6 +52,7 @@ function compile() {
   renderProblems(validate(prog, cfg));
   fillLabels();
   if (activeTab === "assets") renderAssets();
+  if (activeTab === "outline") renderOutline();
 }
 function indexForLine(line) {
   const i = prog.nodes.findIndex(n => (n.endLine || n.line) >= line);
@@ -165,7 +166,7 @@ function notify(msg, kind) {
 }
 
 // ---------- tabs, editing ----------
-const TABS = ["scenario", "config", "assets", "ref"];
+const TABS = ["scenario", "config", "outline", "assets", "ref"];
 function showTab(t) {
   activeTab = t;
   for (const k of TABS) {
@@ -173,7 +174,9 @@ function showTab(t) {
     $("#ed-" + k).hidden = k !== t;
   }
   if (t === "scenario" || t === "config") (t === "config" ? edC : edS).render();
-  if (t === "assets") { compile(); }
+  if (t === "assets" || t === "outline") { compile(); }
+  if (!$("#findBar").hidden) { if (t === "scenario" || t === "config") { FIND.ed = t === "config" ? edC : edS; findRefresh(false); } else { $("#findBar").hidden = true; renderMarks(); } }
+  acClose();
   updateStatus();
 }
 TABS.forEach(k => $("#tab-" + k).addEventListener("click", () => showTab(k)));

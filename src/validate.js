@@ -40,6 +40,19 @@ function validate(prog, cfg) {
       n.segs.forEach(s => { if (s.t === "c") checkCmd(s.c, "scenario"); });
     }
   }
+  // 原稿：かっこの対応、たどり着けないラベル
+  const PAIRS = [["「", "」"], ["『", "』"], ["（", "）"]];
+  for (const n of prog.nodes) if (n.type === "text") {
+    const t = n.segs.map(s => s.t === "s" ? s.s : s.t === "r" ? s.base : "").join("");
+    for (const [o, c] of PAIRS) {
+      const a = t.split(o).length - 1, b = t.split(c).length - 1;
+      if (a !== b) { P.push({ file: "scenario", line: n.line, level: "warn", msg: `${o}${c}の数が合っていません（${o} ${a}つ・${c} ${b}つ）` }); break; }
+    }
+  }
+  if (Object.keys(prog.labels).length) {
+    const reach = reachableLabels(prog, cfg);
+    for (const name of reach.graph.nodes) if (!reach.has(name)) P.push({ file: "scenario", line: prog.labelLines[name], level: "warn", msg: `ラベル「${name}」には、どこからもたどり着けません` });
+  }
   // ボイス：同じファイルを指す台詞の重複、収録を始めたあとの抜け
   const vseen = new Map(), voiced = prog.nodes.filter(n => n.type === "text" && n.voice);
   const anyVoiceFile = voiced.some(n => resolveFile(voicePath(cfg, n)));
