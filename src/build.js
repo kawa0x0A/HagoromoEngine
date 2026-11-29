@@ -58,10 +58,10 @@ function detectFeatures(prog, cfg, u) {
     }
   };
   for (const n of prog.nodes) {
-    const where = `scenario.md:${n.line}`;
+    const where = lineName(n.line);
     if (n.voice) mark("voice", `[v ${n.voice}]（${where}）`);
     if (n.type === "cmd") seeCmd(n, where);
-    else if (n.type === "choice") n.options.forEach(o => { if (o.cond || hasText(o.text)) mark("flags", `条件か {変数} を含む選択肢（scenario.md:${o.line}）`); });
+    else if (n.type === "choice") n.options.forEach(o => { if (o.cond || hasText(o.text)) mark("flags", `条件か {変数} を含む選択肢（${lineName(o.line)}）`); });
     else if (n.type === "text") {
       if (n.speaker && hasText(n.speaker)) mark("flags", `{変数} を含む名前（${where}）`);
       if (n.speaker && cfg.chars[n.speaker] && cfg.chars[n.speaker].display && hasText(cfg.chars[n.speaker].display)) mark("flags", `{変数} を含む表示名（「${n.speaker}」、config.md:${cfg.chars[n.speaker].line}）`);
@@ -239,7 +239,9 @@ async function makeBuild({ hashNames }) {
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
-    title, scenario: edS.value, config: edC.value, manifest };
+    title, scenario: scnText(), config: edC.value, manifest };
+  // 複数のファイルに分けた作品は、エディタに読み込み直せるようにファイルごとの中身も入れる（ゲームはつなげた scenario を使う）
+  if (scnMulti()) data.files = scnOrdered().map(fi => ({ name: SCN.files[fi].name, text: SCN.files[fi].text }));
   const built = await buildPlayerHtml(data, det.on, { minify: cfg.settings.minify });
   return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo };
 }

@@ -72,7 +72,7 @@ function relReload(after) {
     stream: p => { const name = relFileName(p); return name ? relBlobUrl(name) : null; },
     attach: ctx => {
       rel.ctx = ctx;
-      ctx.player.onLine = line => { if (rel && rel.sameText) edS.setCur(line); };
+      ctx.player.onLine = line => { if (rel && rel.sameText) scnSetCur(line); };
       setDebugTarget(relTarget);
       if (after) setTimeout(after, 0);
     },
@@ -85,7 +85,7 @@ function relReload(after) {
 
 function relFromCursor() {
   if (!rel || !rel.ctx) return;
-  const pg = rel.ctx.prog, line = edS.caretLine();
+  const pg = rel.ctx.prog, line = scnCaret();
   let i = pg.nodes.findIndex(n => (n.endLine || n.line) >= line);
   if (i < 0) i = pg.nodes.length;
   rel.ctx.title.hidden = true;
@@ -104,7 +104,7 @@ function closeRelease(silent) {
   if (!silent) play(lastStartLine, false);
 }
 
-function checkSameText() { if (rel) rel.sameText = rel.data.scenario === edS.value && rel.data.config === edC.value; }
+function checkSameText() { if (rel) rel.sameText = rel.data.scenario === scnText() && rel.data.config === edC.value; }
 function renderRelBar() {
   if (!rel) return;
   const D = rel.data;
@@ -123,7 +123,7 @@ function renderRelBar() {
 $("#relFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) openRelease(f); });
 $("#relClose").addEventListener("click", () => closeRelease(false));
 let relLoadArmed = false;
-$("#relLoad").addEventListener("click", e => {
+$("#relLoad").addEventListener("click", async e => {
   const b = e.currentTarget;
   if (!rel) return;
   if (!relLoadArmed) {
@@ -133,8 +133,10 @@ $("#relLoad").addEventListener("click", e => {
   }
   relLoadArmed = false; b.textContent = "シナリオと素材をエディタに読み込む";
   const D = rel.data;
-  edS.value = D.scenario; edC.value = D.config;
-  store.set("hagoromo.scenario", D.scenario); store.set("hagoromo.config", D.config);
+  // 複数のファイルに分けていた作品は、ファイルごとに戻す
+  scnSetFiles(Array.isArray(D.files) && D.files.length ? D.files : [{ name: "scenario.md", text: D.scenario }]); edC.value = D.config;
+  scnSave(); store.set("hagoromo.config", D.config);
+  if (typeof projReplaceFiles === "function") await projReplaceFiles();
   // 素材は書き出し時の名前ではなく、config.md に書いてある元のパスで登録し直す（今の素材とは入れ替え）
   new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
   assets.clear();

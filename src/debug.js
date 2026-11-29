@@ -44,10 +44,10 @@ function fillLabels() {
   sel.innerHTML = names.length ? names.map(n => `<option>${esc(n)}</option>`).join("") : `<option value="">（ラベルなし）</option>`;
   if (names.includes(cur)) sel.value = cur;
 }
-const lineLink = line => line ? `<button type="button" class="ln2" data-line="${line}">scenario.md:${line}</button>` : "";
+const lineLink = line => line ? `<button type="button" class="ln2" data-line="${line}">${esc(lineName(line))}</button>` : "";
 function bindLineLinks(root) {
   root.querySelectorAll("[data-line]").forEach(b => b.addEventListener("click", () => {
-    showTab("scenario"); edS.goLine(+b.dataset.line);
+    gotoLine(+b.dataset.line);
     if (rel && !rel.sameText) notify("エディタの内容は書き出し時と違うため、行がずれている可能性があります。");
   }));
 }
@@ -201,7 +201,7 @@ $("#dbgReplay").addEventListener("click", () => {
   let r;
   try { r = parseRecord($("#dbgReplayText").value); } catch (e) { info.textContent = e.message; info.className = "sub warn"; return; }
   const notes = [];
-  notes.push(`${r.title || "（タイトルなし）"}${r.exportedAt ? `・${fmtWhen(r.exportedAt)} 書き出し版` : "・エディタでの記録"}・選択 ${r.choices.length}回・最後の位置 ${r.pos && r.pos.line ? "scenario.md:" + r.pos.line : "不明"}`);
+  notes.push(`${r.title || "（タイトルなし）"}${r.exportedAt ? `・${fmtWhen(r.exportedAt)} 書き出し版` : "・エディタでの記録"}・選択 ${r.choices.length}回・最後の位置 ${r.pos && r.pos.line ? lineName(r.pos.line) : "不明"}`);
   let warn = false;
   if (rel && dbgTarget === relTarget) {
     if (r.exportedAt !== rel.data.exportedAt) { notes.push("読み込んだリリース版とは別の書き出しの記録です。内容が違うと途中でずれることがあります。"); warn = true; }
@@ -220,7 +220,7 @@ $("#dbgReport").addEventListener("click", () => {
 });
 $("#dbgClearLog").addEventListener("click", () => { dbgTarget.player.log.length = 0; renderLog(true); });
 $("#dbgCopy").addEventListener("click", () => {
-  const text = visibleLog().map(ev => { const d = describe(ev); return `${fmtTime(ev.time)}\t${d.ty}\t${d.msg}${ev.line ? `\tscenario.md:${ev.line}` : ""}`; }).join("\n");
+  const text = visibleLog().map(ev => { const d = describe(ev); return `${fmtTime(ev.time)}\t${d.ty}\t${d.msg}${ev.line ? `\t${lineName(ev.line)}` : ""}`; }).join("\n");
   const done = () => notify(`ログを ${visibleLog().length}件 コピーしました。`);
   try {
     navigator.clipboard.writeText(text).then(done, () => notify("コピーできませんでした。ログの部分を選択してコピーしてください。", "err"));

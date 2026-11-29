@@ -19,19 +19,17 @@ function renderVoiceInfo() {
 // まだ ID のない台詞に、キャラごとに続きの番号（001, 002 …）を付ける
 function assignVoiceIds() {
   compile();
-  const lines = edS.value.split("\n"), next = {};
+  const next = {}, add = new Map();
   for (const n of prog.nodes) if (n.voice && n.speaker && /^\d+$/.test(n.voice)) next[n.speaker] = Math.max(next[n.speaker] || 0, +n.voice);
-  let count = 0;
   for (const n of prog.nodes) {
     if (n.type !== "text" || !n.speaker || n.voice) continue;
     next[n.speaker] = (next[n.speaker] || 0) + 1;
-    lines[n.line - 1] = lines[n.line - 1].replace(/\s+$/, "") + `[v ${String(next[n.speaker]).padStart(3, "0")}]`;
-    count++;
+    add.set(n.line, `[v ${String(next[n.speaker]).padStart(3, "0")}]`);
   }
-  if (!count) { notify("ボイス ID のない台詞はありません。"); return; }
-  edS.value = lines.join("\n");
-  edS.ta.dispatchEvent(new Event("input"));
-  notify(`${count}行の台詞にボイス ID を振りました。`);
+  if (!add.size) { notify("ボイス ID のない台詞はありません。"); return; }
+  // 番号はファイルをまたいで、つなげた順に続ける
+  scnEditLines([...add.keys()], (gl, line) => line.replace(/\s+$/, "") + add.get(gl));
+  notify(`${add.size}行の台詞にボイス ID を振りました。`);
 }
 // 収録台本：キャラ・ID・ファイル・台詞・行・ファイルの有無（Excel でも開ける BOM 付き CSV）
 async function exportVoiceScript() {
@@ -41,7 +39,7 @@ async function exportVoiceScript() {
     if (n.type !== "text" || !n.voice) continue;
     const text = n.segs.map(s => s.t === "s" ? s.s : s.t === "r" ? `${s.base}（${s.ruby}）` : "").join("").trim();
     const p = voicePath(cfg, n);
-    rows.push([n.speaker || "地の文", n.voice, p, text, n.line, resolveFile(p) ? "あり" : "なし"]);
+    rows.push([n.speaker || "地の文", n.voice, p, text, lineNum(n.line), resolveFile(p) ? "あり" : "なし"]);
   }
   if (rows.length === 1) { notify("ボイス ID のある台詞がありません。先に「ボイスIDを振る」を押してください。"); return; }
   const cell = c => /[",\r\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c);

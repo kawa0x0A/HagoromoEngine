@@ -138,6 +138,11 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .marks .ln::before { content: none; }
 .marks mark { background: rgba(255, 196, 0, .35); color: transparent; border-radius: 2px; }
 .marks mark.cur { background: rgba(255, 140, 0, .65); }
+.filebar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.filebar select { height: 28px; max-width: 46%; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); font-family: var(--font-code); }
+.filebar .scn-form { display: inline-flex; gap: 6px; flex: 1 1 220px; }
+.filebar .scn-form input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--accent); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
+.filebar button:disabled { opacity: .45; cursor: default; }
 .findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .findbar input[type=search], .findbar input[type=text] { flex: 1 1 120px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
 .findbar input.bad { border-color: var(--err); }
@@ -147,6 +152,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .ac-item.on { background: var(--accent-soft); color: var(--accent); }
 .otable tr.unreach td { color: var(--warn); }
+#ed-outline .cont { color: var(--warn); }
 .proof { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
 .proof .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #ed-outline > .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
@@ -770,10 +776,18 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       <button class="tab" role="tab" id="tab-ref" aria-selected="false" type="button">書き方</button>
       <span class="chip" id="status">行 1</span>
     </div>
+    <div class="filebar" id="fileBar">
+      <select id="scnFile" aria-label="シナリオのファイル" title="シナリオのファイル（config.md の # シナリオ の順）"></select>
+      <button class="btn sm" id="scnAdd" type="button" title="シナリオのファイルを追加">＋ 追加</button>
+      <button class="btn sm" id="scnRename" type="button">名前を変更</button>
+      <button class="btn sm" id="scnDel" type="button">削除</button>
+      <span class="scn-form" id="scnForm" hidden><input id="scnName" type="text" aria-label="ファイル名" autocomplete="off" spellcheck="false"><button class="btn sm primary" id="scnOk" type="button">決定</button><button class="btn sm" id="scnCancel" type="button">やめる</button></span>
+    </div>
     <div class="findbar" id="findBar" role="search" hidden>
       <input id="findQ" type="search" placeholder="検索" aria-label="検索" autocomplete="off">
       <input id="findR" type="text" placeholder="置換" aria-label="置換後の文字" autocomplete="off">
       <label class="toggle sm" title="正規表現で探す（置換では $1 などが使えます）"><input type="checkbox" id="findRe"> .*</label>
+      <label class="toggle sm" id="findAllWrap" title="シナリオのすべてのファイルから探す" hidden><input type="checkbox" id="findAll"> 全ファイル</label>
       <span class="chip" id="findCount"></span>
       <button class="btn sm" id="findPrev" type="button" title="前へ（Shift+Enter）" aria-label="前へ">↑</button>
       <button class="btn sm" id="findNext" type="button" title="次へ（Enter）" aria-label="次へ">↓</button>
@@ -800,6 +814,13 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         <tr><td><code>｜漢字《かんじ》</code>、<code>漢字《かんじ》</code></td><td>ルビ。<code>｜</code>を省くと、直前に続く漢字に振ります</td></tr>
         <tr><td><code>[wait 500]</code> など</td><td>台詞の途中に入れる演出。<code>[揺れ]</code> <code>[flash]</code> <code>[改行]</code></td></tr>
       </table></div>
+      <h3>シナリオを複数のファイルに分ける</h3>
+      <p>長い作品は、章ごとなどにファイルを分けられます。エディタの上の「＋ 追加」でファイルを足し、一覧から切り替えます。ファイルは <code>config.md</code> の <code># シナリオ</code> に書いた順につなげて、1本のシナリオとして動きます（ファイルを足すと自動で書き足します。書いていないファイルは最後につなげます）。</p>
+      <pre><code># シナリオ
+- 01_プロローグ.md
+- 02_一章.md
+- 03_二章.md</code></pre>
+      <p>ラベルは全ファイル共通の名前で、<code>@ジャンプ</code> や選択肢でどのファイルのラベルにも飛べます（同じ名前はエラーになります）。ファイルの最後まで来たら、次のファイルの先頭に続きます。そこで分かれたいときは、最後に <code>@ジャンプ</code> か <code>@終了</code> を書きます。どこで次のファイルに続くかは「構成」タブで確かめられます。チェック欄やデバッグパネルの場所は「ファイル名:行」で表し、押すとそのファイルに移ります。検索と置換では「全ファイル」をオンにすると、すべてのファイルから探します。作業フォルダでは、直下の <code>scenario.md</code> と <code>scenario/</code> フォルダの <code>.md</code> をシナリオとして読み書きし、追加したファイルは <code>scenario/</code> に作ります。</p>
       <h3>命令（日本語・英語どちらでも）</h3>
       <div class="tw"><table>
         <tr><th>命令</th><th>例</th></tr>
@@ -937,7 +958,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       <p><b>表記のゆれ</b>：「構成」タブで、三点リーダ（「……」と 2つ続けているか、「...」「・・・」がないか）、ダッシュ（「――」）、「！」「？」のあとの全角スペース、波ダッシュ（〜 と ～）・感嘆符と疑問符・数字の全角と半角の混在を調べます。「まとめて置換…」を押すと検索と置換の欄に入るので、見つかった箇所を確かめてから置換します（Ctrl+Z で戻せます）。</p>
       <p><b>台本の書き出し</b>：「構成」タブの「台本を書き出す」で、読み合わせ用の台本を作ります。台詞と地の文を並べ、背景・登場・BGM・効果音などの演出はト書き（かっこ書き）に、選択肢と分岐は流れがわかる形にします。テキストと、印刷しやすい HTML（行番号・ボイス ID つき）を選べます。</p>
       <h3>作業フォルダ</h3>
-      <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code> と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
+      <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code>（と <code>scenario/</code> フォルダの <code>.md</code>）と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
       <p>Firefox や Safari、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込み、シナリオはブラウザの中に保存されます。</p>
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
@@ -1088,7 +1109,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios" };
 // # ボイス の項目
 const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
@@ -1432,7 +1453,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -1443,6 +1464,7 @@ function parseConfig(src) {
     let m;
     if ((m = s.match(/^#\s+(.+)$/))) {
       sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
+      if (sec === "scenarios" && cfg.scenarioSection == null) cfg.scenarioSection = line;
       if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
       return;
     }
@@ -1457,6 +1479,8 @@ function parseConfig(src) {
     if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
+    // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
+    if (sec === "scenarios") { cfg.scenarioOrder.push({ name: item.replace(/\\/g, "/").split("/").pop().trim(), line }); return; }
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
       return;
@@ -3443,7 +3467,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios" };
 // # ボイス の項目
 const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
@@ -3792,7 +3816,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -3803,6 +3827,7 @@ function parseConfig(src) {
     let m;
     if ((m = s.match(/^#\s+(.+)$/))) {
       sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
+      if (sec === "scenarios" && cfg.scenarioSection == null) cfg.scenarioSection = line;
       if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
       return;
     }
@@ -3817,6 +3842,8 @@ function parseConfig(src) {
     if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
+    // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
+    if (sec === "scenarios") { cfg.scenarioOrder.push({ name: item.replace(/\\/g, "/").split("/").pop().trim(), line }); return; }
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
       return;
@@ -6334,18 +6361,18 @@ const store = {
 };
 const edS = new Editor($("#ed-scenario"), highlightScenario);
 const edC = new Editor($("#ed-config"), highlightConfig);
-edS.value = store.get("hagoromo.scenario") ?? SAMPLE_SCENARIO;
 edC.value = store.get("hagoromo.config") ?? SAMPLE_CONFIG;
 
 const player = new Player($("#stage"), { res: editorRes, debug: true });
 let prog, cfg, activeTab = "scenario", lastStartLine = 1;
-player.onLine = line => edS.setCur(line);
+player.onLine = line => scnSetCur(line);
 player.onRestart = () => play(1, false);
 
 function compile() {
-  prog = parseScript(edS.value); cfg = parseConfig(edC.value);
+  cfg = parseConfig(edC.value); prog = parseScript(scnText()); // シナリオは # シナリオ の順にファイルをつなげて1本にする
   annotate(prog, cfg);
-  renderProblems(validate(prog, cfg));
+  renderProblems([...validate(prog, cfg), ...scnProblems()]);
+  renderFileBar();
   fillLabels();
   if (activeTab === "assets") renderAssets();
   if (activeTab === "outline") renderOutline();
@@ -6359,7 +6386,7 @@ function play(line, instantFirst) {
   if (line <= 1 && cfg.screens && cfg.screens["タイトル"]) player.showTitle(prog, cfg); // タイトル画面があればそこから
   else player.start(prog, cfg, line <= 1 ? 0 : indexForLine(line), { instantFirst });
 }
-function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(edS.caretLine(), true); }
+function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(scnCaret(), true); }
 
 function renderProblems(list) {
   const box = $("#problems");
@@ -6370,8 +6397,8 @@ function renderProblems(list) {
   const ul = box.querySelector("ul");
   list.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file === "scenario" ? -1 : 1)).forEach(p => {
     const li = document.createElement("li"); li.className = "lv-" + p.level;
-    li.innerHTML = `<button type="button"><span class="dot">●</span><span class="where">${p.file}.md:${p.line}</span><span>${esc(p.msg)}</span></button>`;
-    li.querySelector("button").addEventListener("click", () => { showTab(p.file); (p.file === "config" ? edC : edS).goLine(p.line); });
+    li.innerHTML = `<button type="button"><span class="dot">●</span><span class="where">${p.file === "scenario" ? lineName(p.line) : `config.md:${p.line}`}</span><span>${esc(p.msg)}</span></button>`;
+    li.querySelector("button").addEventListener("click", () => { if (p.file === "scenario") gotoLine(p.line); else { showTab("config"); edC.goLine(p.line); } });
     ul.append(li);
   });
 }
@@ -6453,7 +6480,7 @@ function renderAssets() {
   renderVoiceInfo();
   renderPartsInfo();
   renderMediaInfo();
-  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
 }
 
 // ---------- 書き出し ----------
@@ -6476,6 +6503,7 @@ function showTab(t) {
     $("#tab-" + k).setAttribute("aria-selected", String(k === t));
     $("#ed-" + k).hidden = k !== t;
   }
+  $("#fileBar").hidden = t !== "scenario";
   if (t === "scenario" || t === "config") (t === "config" ? edC : edS).render();
   if (t === "assets" || t === "outline") { compile(); }
   if (!$("#findBar").hidden) { if (t === "scenario" || t === "config") { FIND.ed = t === "config" ? edC : edS; findRefresh(false); } else { $("#findBar").hidden = true; renderMarks(); } }
@@ -6490,7 +6518,7 @@ function updateStatus() {
 }
 let timer;
 function onEdit(which) {
-  store.set("hagoromo." + which, (which === "config" ? edC : edS).value);
+  if (which === "config") store.set("hagoromo.config", edC.value); else scnSave();
   updateStatus();
   clearTimeout(timer);
   timer = setTimeout(() => {
@@ -6560,11 +6588,218 @@ $("#resetSample").addEventListener("click", e => {
     return;
   }
   resetArmed = false; b.textContent = "サンプルに戻す";
-  edS.value = SAMPLE_SCENARIO; edC.value = SAMPLE_CONFIG;
-  store.set("hagoromo.scenario", SAMPLE_SCENARIO); store.set("hagoromo.config", SAMPLE_CONFIG);
+  scnSetFiles([{ name: "scenario.md", text: SAMPLE_SCENARIO }]); edC.value = SAMPLE_CONFIG;
+  scnSave(); store.set("hagoromo.config", SAMPLE_CONFIG);
   play(1, false);
 });
 $("#uiTextList").textContent = UI_TEXT_KEYS.join(" ／ ");
+
+
+// ---------- シナリオのファイル：複数のファイルを config.md の # シナリオ の順につなげて1本にする ----------
+// SCN.files[i] = { name, text, lines }。edS には今選んでいるファイル（SCN.cur）を出す。
+// 行の番号は、つなげた1本の中での番号（全体の行）と「ファイル名:行」を行き来する。
+const SCN = { files: [], cur: 0 };
+const SCN_KEY = "hagoromo.scenarioFiles";
+function scnLoad() {
+  let files = null;
+  try { files = JSON.parse(store.get(SCN_KEY)); } catch {}
+  if (!Array.isArray(files) || !files.length || !files.every(f => f && typeof f.name === "string" && typeof f.text === "string"))
+    files = [{ name: "scenario.md", text: store.get("hagoromo.scenario") ?? SAMPLE_SCENARIO }];
+  scnSetFiles(files, 0);
+}
+function scnSetFiles(files, cur = 0) {
+  SCN.files = files.map(f => ({ name: f.name, text: f.text, lines: f.text.split("\n").length }));
+  SCN.cur = Math.min(cur, SCN.files.length - 1);
+  edS.cur = null; edS.value = SCN.files[SCN.cur].text;
+  renderFileBar();
+}
+function scnSave() {
+  const f = SCN.files[SCN.cur]; f.text = edS.value; f.lines = f.text.split("\n").length;
+  store.set(SCN_KEY, JSON.stringify(SCN.files.map(x => ({ name: x.name, text: x.text }))));
+}
+function scnMulti() { return SCN.files.length > 1; }
+// 並び順：# シナリオ に書いた順。書いていないファイルは、その後ろに名前の順で
+function scnOrdered() {
+  const byName = new Map(SCN.files.map((f, i) => [f.name, i])), seen = new Set(), out = [];
+  for (const o of (cfg && cfg.scenarioOrder) || []) { const i = byName.get(o.name); if (i != null && !seen.has(i)) { seen.add(i); out.push(i); } }
+  const rest = SCN.files.map((f, i) => i).filter(i => !seen.has(i)).sort((a, b) => SCN.files[a].name.localeCompare(SCN.files[b].name, "ja", { numeric: true }));
+  return [...out, ...rest];
+}
+function scnMap() {
+  let start = 1;
+  return scnOrdered().map(fi => { const f = SCN.files[fi], m = { fi, name: f.name, start, lines: f.lines }; start += f.lines; return m; });
+}
+function scnText() { scnSave(); return scnOrdered().map(fi => SCN.files[fi].text).join("\n"); }
+function scnLoc(gl) {
+  const map = scnMap();
+  for (const m of map) if (gl < m.start + m.lines) return { fi: m.fi, name: m.name, line: Math.max(1, gl - m.start + 1) };
+  const l = map[map.length - 1]; return { fi: l.fi, name: l.name, line: l.lines };
+}
+function scnGlobal(fi, line) { const m = scnMap().find(x => x.fi === fi); return m ? m.start + line - 1 : line; }
+function lineName(gl) { const l = scnLoc(gl); return `${l.name}:${l.line}`; }           // 「ファイル名:行」
+function lineShort(gl) { return scnMulti() ? lineName(gl) : `${gl}行`; }                // 1ファイルなら「12行」
+function lineNum(gl) { return scnMulti() ? lineName(gl) : gl; }                         // 表の「行」の欄
+function scnCaret() { return scnGlobal(SCN.cur, edS.caretLine()); }
+function scnSetCur(gl) {
+  if (gl == null) return edS.setCur(null);
+  const l = scnLoc(gl); edS.setCur(l.fi === SCN.cur ? l.line : null);
+}
+function scnSelect(fi, keepFind) {
+  if (fi === SCN.cur || !SCN.files[fi]) return;
+  scnSave(); SCN.cur = fi; edS.cur = null; edS.value = SCN.files[fi].text; edS.ta.scrollTop = 0;
+  renderFileBar(); acClose();
+  if (!$("#findBar").hidden && FIND.ed === edS) { if (keepFind) renderMarks(); else findRefresh(false); }
+  updateStatus();
+  if (player.pos) scnSetCur(player.pos.line);
+}
+// 全体の行へ移る（必要ならファイルを切り替える）
+function gotoLine(gl) { const l = scnLoc(gl); showTab("scenario"); scnSelect(l.fi); edS.goLine(l.line); }
+
+// 全体の行の番号で、行を書き換える（ボイス ID の付与などに使う）。fn(全体の行, 行の文字列) → 新しい文字列
+function scnEditLines(lines, fn) {
+  const byFile = new Map();
+  for (const gl of lines) { const l = scnLoc(gl); if (!byFile.has(l.fi)) byFile.set(l.fi, []); byFile.get(l.fi).push([gl, l.line]); }
+  scnSave();
+  for (const [fi, list] of byFile) {
+    const arr = SCN.files[fi].text.split("\n");
+    for (const [gl, ln] of list) arr[ln - 1] = fn(gl, arr[ln - 1]);
+    scnWrite(fi, arr.join("\n"));
+  }
+}
+// ファイルの中身を書き換える（今のファイルは入力として、ほかは直接）
+function scnWrite(fi, text) {
+  if (fi === SCN.cur) { edS.value = text; edS.ta.dispatchEvent(new Event("input")); return; }
+  const f = SCN.files[fi]; f.text = text; f.lines = text.split("\n").length;
+  scnSave(); if (typeof markDirty === "function") markDirty("scenario", f.name);
+  clearTimeout(timer); timer = setTimeout(compile, 300);
+}
+// ファイルの境目：ファイルの最後で止まらずに、次のファイルへ続くか
+function scnFallThrough() {
+  const map = scnMap(), out = [];
+  map.forEach((m, k) => {
+    if (k === map.length - 1) return;
+    const end = m.start + m.lines - 1;
+    const nodes = prog.nodes.filter(n => n.line >= m.start && n.line <= end);
+    const last = nodes[nodes.length - 1];
+    const stops = last && last.type === "cmd" && (last.name === "jump" || last.name === "end");
+    out.push({ from: m.name, to: map[k + 1].name, fi: m.fi, continues: !stops, empty: !nodes.length });
+  });
+  return out;
+}
+// # シナリオ と実際のファイルの食い違い
+function scnProblems() {
+  const P = [], names = new Set(SCN.files.map(f => f.name)), listed = new Set();
+  for (const o of cfg.scenarioOrder) {
+    if (!names.has(o.name)) P.push({ file: "config", line: o.line, level: "error", msg: `# シナリオ の「${o.name}」というファイルがありません` });
+    else if (listed.has(o.name)) P.push({ file: "config", line: o.line, level: "warn", msg: `「${o.name}」が # シナリオ に2回書かれています（最初の位置を使います）` });
+    listed.add(o.name);
+  }
+  if (cfg.scenarioOrder.length) for (const f of SCN.files) if (!listed.has(f.name))
+    P.push({ file: "config", line: cfg.scenarioSection, level: "warn", msg: `「${f.name}」が # シナリオ にありません（最後につなげます）` });
+  return P;
+}
+
+// ---------- ファイルの一覧（追加・名前の変更・削除） ----------
+function renderFileBar() {
+  const sel = $("#scnFile"); if (!sel) return;
+  const order = scnOrdered();
+  sel.innerHTML = order.map(fi => `<option value="${fi}"${fi === SCN.cur ? " selected" : ""}>${esc(SCN.files[fi].name)}</option>`).join("");
+  $("#scnDel").disabled = !scnMulti();
+  $("#tab-scenario").textContent = SCN.files[SCN.cur].name;
+}
+function validName(name, except) {
+  name = name.trim().replace(/[\\/:*?"<>|]/g, "_");
+  if (!name) return { error: "ファイル名を入れてください" };
+  if (!/\.md$/i.test(name)) name += ".md";
+  if (SCN.files.some((f, i) => i !== except && f.name === name)) return { error: `「${name}」はもうあります` };
+  return { name };
+}
+let fileForm = null; // { mode: "add" | "rename" }
+function openFileForm(mode) {
+  fileForm = { mode };
+  const inp = $("#scnName");
+  $("#scnForm").hidden = false;
+  inp.value = mode === "rename" ? SCN.files[SCN.cur].name : nextFileName();
+  inp.focus(); inp.setSelectionRange(0, inp.value.replace(/\.md$/i, "").length);
+}
+function nextFileName() {
+  const nums = SCN.files.map(f => +((f.name.match(/^(\d+)/) || [])[1] || 0));
+  const n = Math.max(SCN.files.length, ...nums) + 1;
+  return `${String(n).padStart(2, "0")}_新しい章.md`;
+}
+function closeFileForm() { fileForm = null; $("#scnForm").hidden = true; }
+async function submitFileForm() {
+  if (!fileForm) return;
+  const v = validName($("#scnName").value, fileForm.mode === "rename" ? SCN.cur : -1);
+  if (v.error) { notify(v.error, "err"); return; }
+  const mode = fileForm.mode; closeFileForm();
+  scnSave();
+  if (mode === "add") {
+    SCN.files.push({ name: v.name, text: "", lines: 1 });
+    const fi = SCN.files.length - 1;
+    syncScenarioOrder({ add: v.name });
+    if (typeof projFileAdded === "function") await projFileAdded(v.name);
+    scnSave(); compile(); scnSelect(fi); edS.ta.focus();
+    notify(`「${v.name}」を追加しました。つなげる順番は config.md の # シナリオ で変えられます。`);
+  } else {
+    const old = SCN.files[SCN.cur].name; if (old === v.name) return;
+    SCN.files[SCN.cur].name = v.name;
+    syncScenarioOrder({ rename: [old, v.name] });
+    if (typeof projFileRenamed === "function") await projFileRenamed(old, v.name);
+    scnSave(); renderFileBar(); compile();
+    notify(`「${old}」を「${v.name}」に変えました。`);
+  }
+}
+let delArmed = false;
+async function deleteCurrentFile(btn) {
+  if (!scnMulti()) return;
+  const name = SCN.files[SCN.cur].name;
+  if (!delArmed) { delArmed = true; btn.textContent = "もう一度押すと削除"; setTimeout(() => { delArmed = false; btn.textContent = "削除"; }, 3000); return; }
+  delArmed = false; btn.textContent = "削除";
+  const fi = SCN.cur;
+  SCN.files.splice(fi, 1);
+  SCN.cur = -1; scnSelectAfterDelete();
+  syncScenarioOrder({ remove: name });
+  if (typeof projFileRemoved === "function") await projFileRemoved(name);
+  scnSave(); compile();
+  notify(`「${name}」を削除しました。`);
+}
+function scnSelectAfterDelete() { const fi = scnOrdered()[0]; SCN.cur = fi; edS.cur = null; edS.value = SCN.files[fi].text; renderFileBar(); }
+// config.md の # シナリオ を、ファイルの追加・名前の変更・削除に合わせて書き換える。
+// 見出しがなく、ファイルが2つ以上になったら、今の順番で見出しを作る
+function syncScenarioOrder(op) {
+  const cf = parseConfig(edC.value), lines = edC.value.split("\n");
+  if (cf.scenarioSection == null) {
+    if (SCN.files.length < 2) return;
+    const prevOrder = SCN.files.map(f => f.name).filter(n => n !== op.add).sort((a, b) => a.localeCompare(b, "ja", { numeric: true }));
+    const names = op.add ? [...prevOrder, op.add] : prevOrder;
+    const text = edC.value.replace(/\s*$/, "") + `\n\n# シナリオ\n\x3C!-- つなげる順にファイルを並べます -->\n${names.map(n => `- ${n}`).join("\n")}\n`;
+    edC.value = text;
+  } else {
+    const items = cf.scenarioOrder;
+    if (op.add) {
+      const after = items.length ? items[items.length - 1].line : cf.scenarioSection;
+      lines.splice(after, 0, `- ${op.add}`);
+    } else if (op.rename) {
+      for (const it of items) if (it.name === op.rename[0]) lines[it.line - 1] = lines[it.line - 1].replace(op.rename[0], op.rename[1]);
+    } else if (op.remove) {
+      for (const it of [...items].reverse()) if (it.name === op.remove) lines.splice(it.line - 1, 1);
+    }
+    edC.value = lines.join("\n");
+  }
+  edC.ta.dispatchEvent(new Event("input"));
+}
+$("#scnFile").addEventListener("change", e => scnSelect(+e.target.value));
+$("#scnAdd").addEventListener("click", () => openFileForm("add"));
+$("#scnRename").addEventListener("click", () => openFileForm("rename"));
+$("#scnDel").addEventListener("click", e => deleteCurrentFile(e.currentTarget));
+$("#scnOk").addEventListener("click", submitFileForm);
+$("#scnCancel").addEventListener("click", closeFileForm);
+$("#scnName").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); submitFileForm(); }
+  if (e.key === "Escape") { e.preventDefault(); closeFileForm(); }
+});
+scnLoad();
 
 
 // ---------- 書く人の補助：入力補完・検索と置換・コメントの切り替え ----------
@@ -6747,13 +6982,20 @@ function findRegex() {
   try { return new RegExp($("#findRe").checked ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); }
   catch { return null; }
 }
+// 全ファイルから探すのは、シナリオで「全ファイル」をオンにしたとき。見つけた箇所は { fi（ファイル。config.md は -1）, a, b }
+const findAllFiles = () => FIND.ed === edS && scnMulti() && $("#findAll").checked;
 function findRefresh(keepPos) {
   const ed = FIND.ed; if (!ed) return;
   const re = findRegex(); FIND.q = $("#findQ").value; FIND.hits = [];
   $("#findQ").classList.toggle("bad", !!FIND.q && !re);
-  if (re) for (const m of ed.value.matchAll(re)) { if (!m[0].length) break; FIND.hits.push([m.index, m.index + m[0].length]); }
+  $("#findAllWrap").hidden = !(FIND.ed === edS && scnMulti());
+  if (ed === edS) scnSave();
+  const files = ed !== edS ? [[-1, ed.value]] : findAllFiles() ? scnOrdered().map(fi => [fi, SCN.files[fi].text]) : [[SCN.cur, ed.value]];
+  if (re) for (const [fi, text] of files) for (const m of text.matchAll(re)) { if (!m[0].length) break; FIND.hits.push({ fi, a: m.index, b: m.index + m[0].length }); }
   if (!keepPos || FIND.cur >= FIND.hits.length) {
-    const p = ed.ta.selectionStart; FIND.cur = FIND.hits.findIndex(h => h[0] >= p); if (FIND.cur < 0) FIND.cur = FIND.hits.length ? 0 : -1;
+    const here = ed === edS ? SCN.cur : -1, p = ed.ta.selectionStart, ord = files.map(f => f[0]);
+    FIND.cur = FIND.hits.findIndex(h => ord.indexOf(h.fi) > ord.indexOf(here) || (h.fi === here && h.a >= p));
+    if (FIND.cur < 0) FIND.cur = FIND.hits.length ? 0 : -1;
   }
   $("#findCount").textContent = FIND.q ? (FIND.hits.length ? `${FIND.cur + 1} / ${FIND.hits.length}` : "見つかりません") : "";
   renderMarks();
@@ -6762,11 +7004,12 @@ function findRefresh(keepPos) {
 function renderMarks() {
   for (const ed of [edS, edC]) {
     let lay = ed.root.querySelector(".marks");
-    const hits = FIND.ed === ed && !$("#findBar").hidden ? FIND.hits : [];
+    const here = ed === edS ? SCN.cur : -1;
+    const hits = FIND.ed === ed && !$("#findBar").hidden ? FIND.hits.map((h, i) => ({ ...h, i })).filter(h => h.fi === here) : [];
     if (!hits.length) { if (lay) lay.remove(); continue; }
     if (!lay) { lay = document.createElement("pre"); lay.className = "marks"; lay.setAttribute("aria-hidden", "true"); ed.root.prepend(lay); }
     const v = ed.value; let html = "", last = 0;
-    hits.forEach(([a, b], i) => { html += esc(v.slice(last, a)) + `<mark${i === FIND.cur ? ' class="cur"' : ""}>${esc(v.slice(a, b))}</mark>`; last = b; });
+    hits.forEach(({ a, b, i }) => { html += esc(v.slice(last, a)) + `<mark${i === FIND.cur ? ' class="cur"' : ""}>${esc(v.slice(a, b))}</mark>`; last = b; });
     html += esc(v.slice(last));
     lay.innerHTML = html.split("\n").map(l => `<span class="ln">${l || " "}</span>`).join("");
     lay.scrollTop = ed.ta.scrollTop;
@@ -6774,11 +7017,12 @@ function renderMarks() {
 }
 function findShow() {
   const h = FIND.hits[FIND.cur], ed = FIND.ed; if (!h || !ed) return;
-  ed.ta.setSelectionRange(h[0], h[1]);
-  const line = ed.value.slice(0, h[0]).split("\n").length, el = ed.pre.children[line - 1];
+  if (ed === edS && h.fi !== SCN.cur) scnSelect(h.fi, true); // 別のファイルの箇所なら、そのファイルに切り替える
+  ed.ta.setSelectionRange(h.a, h.b);
+  const line = ed.value.slice(0, h.a).split("\n").length, el = ed.pre.children[line - 1];
   if (el && (el.offsetTop < ed.ta.scrollTop || el.offsetTop > ed.ta.scrollTop + ed.ta.clientHeight - 60)) ed.ta.scrollTop = Math.max(0, el.offsetTop - ed.ta.clientHeight / 3);
   ed.pre.scrollTop = ed.ta.scrollTop;
-  $("#findCount").textContent = `${FIND.cur + 1} / ${FIND.hits.length}`;
+  $("#findCount").textContent = `${FIND.cur + 1} / ${FIND.hits.length}${findAllFiles() ? `（${SCN.files[h.fi].name}）` : ""}`;
   renderMarks();
 }
 function findStep(d) { if (!FIND.hits.length) return; FIND.cur = (FIND.cur + d + FIND.hits.length) % FIND.hits.length; findShow(); }
@@ -6791,20 +7035,24 @@ function openFind(ed, replace) {
 }
 function closeFind() { $("#findBar").hidden = true; renderMarks(); if (FIND.ed) FIND.ed.ta.focus(); }
 // 置換：$1 などのグループは正規表現のときだけ使える
+const findTo = src => $("#findRe").checked ? src.replace(new RegExp(findRegex().source), $("#findR").value) : $("#findR").value;
 function replaceOne() {
   const h = FIND.hits[FIND.cur], ed = FIND.ed; if (!h) return;
-  const re = findRegex(), src = ed.value.slice(h[0], h[1]);
-  const to = $("#findRe").checked ? src.replace(new RegExp(re.source), $("#findR").value) : $("#findR").value;
-  insertText(ed.ta, h[0], h[1], to); $("#findR").focus();
+  if (ed === edS && h.fi !== SCN.cur) { findShow(); return; } // まず箇所を見せてから
+  insertText(ed.ta, h.a, h.b, findTo(ed.value.slice(h.a, h.b))); $("#findR").focus();
   findRefresh(true); findShow();
 }
 function replaceAll() {
   const ed = FIND.ed, re = findRegex(); if (!ed || !re || !FIND.hits.length) return;
-  const n = FIND.hits.length, v = ed.value;
-  const out = $("#findRe").checked ? v.replace(re, $("#findR").value) : v.split($("#findQ").value).join($("#findR").value);
-  insertText(ed.ta, 0, v.length, out); ed.ta.setSelectionRange(0, 0); $("#findR").focus();
-  findRefresh(false); notify(`${n}か所を置き換えました。`);
+  const n = FIND.hits.length, rep = v => $("#findRe").checked ? v.replace(re, $("#findR").value) : v.split($("#findQ").value).join($("#findR").value);
+  const others = ed === edS ? [...new Set(FIND.hits.map(h => h.fi))].filter(fi => fi !== SCN.cur) : [];
+  for (const fi of others) scnWrite(fi, rep(SCN.files[fi].text)); // ほかのファイルは直接書き換える（元に戻すはこのファイルだけ）
+  const v = ed.value, out = rep(v);
+  if (out !== v) { insertText(ed.ta, 0, v.length, out); ed.ta.setSelectionRange(0, 0); }
+  $("#findR").focus();
+  findRefresh(false); notify(`${n}か所を置き換えました${others.length ? `（${others.length + (out !== v ? 1 : 0)}ファイル）` : ""}。`);
 }
+$("#findAll").addEventListener("change", () => findRefresh(false));
 $("#findQ").addEventListener("input", () => findRefresh(false));
 $("#findRe").addEventListener("change", () => findRefresh(false));
 $("#findBar").addEventListener("keydown", e => {
@@ -6879,6 +7127,16 @@ function renderOutline() {
       <div class="${bad.length ? "warn" : ""}"><span>たどり着けないラベル</span><b>${bad.length}</b></div>
     </div>
     <p>読む時間は、1分に${READ_PER_MIN}字読むとしたときの、すべてのルートを合わせた目安です。</p>
+    ${scnMulti() ? `<h3>ファイル</h3>
+    <p>config.md の # シナリオ の順につなげています。ファイルの最後に @ジャンプ や @終了 がないときは、次のファイルの先頭に続きます。</p>
+    <div class="tw"><table class="atable"><tr><th>ファイル</th><th>文字数</th><th>台詞</th><th>最後まで来たら</th></tr>
+    ${scnMap().map((m, k, all) => {
+      const ns = prog.nodes.filter(n => n.type === "text" && n.line >= m.start && n.line < m.start + m.lines);
+      const ft = scnFallThrough().find(x => x.fi === m.fi);
+      return `<tr><td>${link(m.name, m.start)}</td><td class="n">${ns.reduce((a, n) => a + textChars(n), 0).toLocaleString()}</td><td class="n">${ns.filter(n => n.speaker).length}</td>
+        <td>${k === all.length - 1 ? '<span class="sub">終わり</span>' : ft && ft.continues ? `<span class="cont">→ 次の「${esc(ft.to)}」へ続く</span>` : '<span class="sub">ここで分かれる（ジャンプ・終了）</span>'}</td></tr>`;
+    }).join("")}
+    </table></div>` : ""}
     <h3>ラベル</h3>
     <p>冒頭からたどった順に、そのラベルから次のラベルまでの分量と行き先を並べています。名前を押すとその行に移ります。</p>
     <div class="tw"><table class="atable otable"><tr><th>ラベル</th><th>文字数</th><th>台詞</th><th>行き先</th></tr>
@@ -6894,7 +7152,7 @@ function renderOutline() {
     ${[...chars].sort((a, b) => b[1].chars - a[1].chars).map(([name, c]) => `<tr><td>${esc(name)}${cfg.chars[name] ? "" : '<span class="sub">config.md にいない</span>'}</td><td class="n">${c.lines}</td><td class="n">${c.chars.toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? `<td class="n">${c.voice}/${c.lines}</td>` : ""}</tr>`).join("")}
     <tr><td><span class="sub">地の文</span></td><td class="n">${narr.length}</td><td class="n">${narr.reduce((a, n) => a + textChars(n), 0).toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? "<td></td>" : ""}</tr>
     </table></div>`;
-  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
   $("#scriptTxt").addEventListener("click", () => exportScript("txt"));
   $("#scriptHtml").addEventListener("click", () => exportScript("html"));
   renderProof();
@@ -6966,9 +7224,9 @@ function renderProof() {
   box.innerHTML = issues.map((is, i) => `<div class="proof">
     <div class="row"><b>${esc(is.title)}</b><span class="chip">${is.count}か所</span>${is.find ? `<button type="button" class="btn sm" data-fix="${i}">まとめて置換…</button>` : ""}</div>
     <p class="sub">${esc(is.note)}</p>
-    <ul class="flist">${is.lines.slice(0, 8).map(l => `<li><button type="button" class="lbl" data-line="${l.line}">${l.line}行</button> ${esc(l.text.length > 40 ? l.text.slice(0, 40) + "…" : l.text)}</li>`).join("")}${is.lines.length > 8 ? `<li class="sub">ほか ${is.lines.length - 8}行</li>` : ""}</ul>
+    <ul class="flist">${is.lines.slice(0, 8).map(l => `<li><button type="button" class="lbl" data-line="${l.line}">${esc(lineShort(l.line))}</button> ${esc(l.text.length > 40 ? l.text.slice(0, 40) + "…" : l.text)}</li>`).join("")}${is.lines.length > 8 ? `<li class="sub">ほか ${is.lines.length - 8}行</li>` : ""}</ul>
   </div>`).join("");
-  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
   box.querySelectorAll("[data-fix]").forEach(b => b.addEventListener("click", () => {
     const is = issues[+b.dataset.fix];
     showTab("scenario");
@@ -7008,7 +7266,9 @@ function scriptItems() {
       case "endif": items.push({ t: "flow", text: "〔ここまで〕" }); break;
     }
   };
+  let curFile = null;
   prog.nodes.forEach((n, i) => {
+    if (scnMulti()) { const f = scnLoc(n.line).name; if (f !== curFile) { curFile = f; items.push({ t: "file", text: f }); } }
     for (const l of (prog.labelsAt && prog.labelsAt[i]) || []) items.push({ t: "label", text: l, line: prog.labelLines[l] });
     if (n.type === "cmd") cmd(n);
     else if (n.type === "choice") items.push({ t: "choice", options: n.options.map(o => ({ text: o.text, to: o.target, cond: o.cond })) });
@@ -7022,7 +7282,8 @@ function scriptItems() {
 function scriptText() {
   const out = [`『${cfg.settings.title || "無題"}』 台本`, ""];
   for (const it of scriptItems()) {
-    if (it.t === "label") out.push("", `■ ${it.text}`, "");
+    if (it.t === "file") out.push("", `━━━━ ${it.text} ━━━━`);
+    else if (it.t === "label") out.push("", `■ ${it.text}`, "");
     else if (it.t === "dir") out.push(`　　（${it.text}）`);
     else if (it.t === "flow") out.push(`　　${it.text}`);
     else if (it.t === "choice") { out.push("　　【選択肢】"); it.options.forEach(o => out.push(`　　　・${o.text}${o.to ? ` →「${o.to}」` : ""}${o.cond ? `（${o.cond}のとき）` : ""}`)); }
@@ -7034,17 +7295,20 @@ function scriptText() {
 function scriptHtml() {
   const title = esc(cfg.settings.title || "無題");
   const body = scriptItems().map(it => {
+    if (it.t === "file") return `<h1 class="file">${esc(it.text)}</h1>`;
     if (it.t === "label") return `<h2>${esc(it.text)}</h2>`;
     if (it.t === "dir") return `<p class="dir">（${esc(it.text)}）</p>`;
     if (it.t === "flow") return `<p class="flow">${esc(it.text)}</p>`;
     if (it.t === "choice") return `<div class="choice"><b>選択肢</b><ul>${it.options.map(o => `<li>${esc(o.text)}${o.to ? ` <span>→「${esc(o.to)}」</span>` : ""}${o.cond ? ` <span>（${esc(o.cond)}のとき）</span>` : ""}</li>`).join("")}</ul></div>`;
-    if (it.t === "talk") return `<p class="talk"><span class="who">${esc(it.who)}${it.face ? `<small>（${esc(it.face)}）</small>` : ""}</span><span class="say">${esc(it.text)}${it.voice ? ` <small class="v">${esc(it.voice)}</small>` : ""}</span><span class="ln">${it.line}</span></p>`;
-    return `<p class="narr"><span class="say">${esc(it.text)}</span><span class="ln">${it.line}</span></p>`;
+    if (it.t === "talk") return `<p class="talk"><span class="who">${esc(it.who)}${it.face ? `<small>（${esc(it.face)}）</small>` : ""}</span><span class="say">${esc(it.text)}${it.voice ? ` <small class="v">${esc(it.voice)}</small>` : ""}</span><span class="ln">${it.line ? scnLoc(it.line).line : ""}</span></p>`;
+    return `<p class="narr"><span class="say">${esc(it.text)}</span><span class="ln">${scnLoc(it.line).line}</span></p>`;
   }).join("\n");
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} 台本</title>
 <style>
 body { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; max-width: 46em; margin: 2em auto; padding: 0 16px; line-height: 1.9; color: #1c1c1c; background: #fff; }
 h1 { font-size: 1.5em; text-align: center; margin-bottom: 1.5em; }
+h1.file { font-size: 1.2em; text-align: left; margin: 2.5em 0 .5em; padding: .3em .6em; background: #eee; break-before: page; }
+h1.file:first-of-type { break-before: auto; }
 h2 { font-size: 1.1em; border-bottom: 1px solid #999; margin: 2em 0 .8em; padding-bottom: .2em; break-after: avoid; }
 p { margin: .2em 0; display: grid; grid-template-columns: 7em 1fr 2.5em; gap: .8em; break-inside: avoid; }
 .who { font-weight: bold; text-align: right; } .who small, small { font-weight: normal; color: #666; }
@@ -7125,10 +7389,10 @@ function detectFeatures(prog, cfg, u) {
     }
   };
   for (const n of prog.nodes) {
-    const where = `scenario.md:${n.line}`;
+    const where = lineName(n.line);
     if (n.voice) mark("voice", `[v ${n.voice}]（${where}）`);
     if (n.type === "cmd") seeCmd(n, where);
-    else if (n.type === "choice") n.options.forEach(o => { if (o.cond || hasText(o.text)) mark("flags", `条件か {変数} を含む選択肢（scenario.md:${o.line}）`); });
+    else if (n.type === "choice") n.options.forEach(o => { if (o.cond || hasText(o.text)) mark("flags", `条件か {変数} を含む選択肢（${lineName(o.line)}）`); });
     else if (n.type === "text") {
       if (n.speaker && hasText(n.speaker)) mark("flags", `{変数} を含む名前（${where}）`);
       if (n.speaker && cfg.chars[n.speaker] && cfg.chars[n.speaker].display && hasText(cfg.chars[n.speaker].display)) mark("flags", `{変数} を含む表示名（「${n.speaker}」、config.md:${cfg.chars[n.speaker].line}）`);
@@ -7306,7 +7570,9 @@ async function makeBuild({ hashNames }) {
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
-    title, scenario: edS.value, config: edC.value, manifest };
+    title, scenario: scnText(), config: edC.value, manifest };
+  // 複数のファイルに分けた作品は、エディタに読み込み直せるようにファイルごとの中身も入れる（ゲームはつなげた scenario を使う）
+  if (scnMulti()) data.files = scnOrdered().map(fi => ({ name: SCN.files[fi].name, text: SCN.files[fi].text }));
   const built = await buildPlayerHtml(data, det.on, { minify: cfg.settings.minify });
   return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo };
 }
@@ -7389,19 +7655,17 @@ function renderVoiceInfo() {
 // まだ ID のない台詞に、キャラごとに続きの番号（001, 002 …）を付ける
 function assignVoiceIds() {
   compile();
-  const lines = edS.value.split("\n"), next = {};
+  const next = {}, add = new Map();
   for (const n of prog.nodes) if (n.voice && n.speaker && /^\d+$/.test(n.voice)) next[n.speaker] = Math.max(next[n.speaker] || 0, +n.voice);
-  let count = 0;
   for (const n of prog.nodes) {
     if (n.type !== "text" || !n.speaker || n.voice) continue;
     next[n.speaker] = (next[n.speaker] || 0) + 1;
-    lines[n.line - 1] = lines[n.line - 1].replace(/\s+$/, "") + `[v ${String(next[n.speaker]).padStart(3, "0")}]`;
-    count++;
+    add.set(n.line, `[v ${String(next[n.speaker]).padStart(3, "0")}]`);
   }
-  if (!count) { notify("ボイス ID のない台詞はありません。"); return; }
-  edS.value = lines.join("\n");
-  edS.ta.dispatchEvent(new Event("input"));
-  notify(`${count}行の台詞にボイス ID を振りました。`);
+  if (!add.size) { notify("ボイス ID のない台詞はありません。"); return; }
+  // 番号はファイルをまたいで、つなげた順に続ける
+  scnEditLines([...add.keys()], (gl, line) => line.replace(/\s+$/, "") + add.get(gl));
+  notify(`${add.size}行の台詞にボイス ID を振りました。`);
 }
 // 収録台本：キャラ・ID・ファイル・台詞・行・ファイルの有無（Excel でも開ける BOM 付き CSV）
 async function exportVoiceScript() {
@@ -7411,7 +7675,7 @@ async function exportVoiceScript() {
     if (n.type !== "text" || !n.voice) continue;
     const text = n.segs.map(s => s.t === "s" ? s.s : s.t === "r" ? `${s.base}（${s.ruby}）` : "").join("").trim();
     const p = voicePath(cfg, n);
-    rows.push([n.speaker || "地の文", n.voice, p, text, n.line, resolveFile(p) ? "あり" : "なし"]);
+    rows.push([n.speaker || "地の文", n.voice, p, text, lineNum(n.line), resolveFile(p) ? "あり" : "なし"]);
   }
   if (rows.length === 1) { notify("ボイス ID のある台詞がありません。先に「ボイスIDを振る」を押してください。"); return; }
   const cell = c => /[",\r\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c);
@@ -7684,10 +7948,10 @@ function fillLabels() {
   sel.innerHTML = names.length ? names.map(n => `<option>${esc(n)}</option>`).join("") : `<option value="">（ラベルなし）</option>`;
   if (names.includes(cur)) sel.value = cur;
 }
-const lineLink = line => line ? `<button type="button" class="ln2" data-line="${line}">scenario.md:${line}</button>` : "";
+const lineLink = line => line ? `<button type="button" class="ln2" data-line="${line}">${esc(lineName(line))}</button>` : "";
 function bindLineLinks(root) {
   root.querySelectorAll("[data-line]").forEach(b => b.addEventListener("click", () => {
-    showTab("scenario"); edS.goLine(+b.dataset.line);
+    gotoLine(+b.dataset.line);
     if (rel && !rel.sameText) notify("エディタの内容は書き出し時と違うため、行がずれている可能性があります。");
   }));
 }
@@ -7841,7 +8105,7 @@ $("#dbgReplay").addEventListener("click", () => {
   let r;
   try { r = parseRecord($("#dbgReplayText").value); } catch (e) { info.textContent = e.message; info.className = "sub warn"; return; }
   const notes = [];
-  notes.push(`${r.title || "（タイトルなし）"}${r.exportedAt ? `・${fmtWhen(r.exportedAt)} 書き出し版` : "・エディタでの記録"}・選択 ${r.choices.length}回・最後の位置 ${r.pos && r.pos.line ? "scenario.md:" + r.pos.line : "不明"}`);
+  notes.push(`${r.title || "（タイトルなし）"}${r.exportedAt ? `・${fmtWhen(r.exportedAt)} 書き出し版` : "・エディタでの記録"}・選択 ${r.choices.length}回・最後の位置 ${r.pos && r.pos.line ? lineName(r.pos.line) : "不明"}`);
   let warn = false;
   if (rel && dbgTarget === relTarget) {
     if (r.exportedAt !== rel.data.exportedAt) { notes.push("読み込んだリリース版とは別の書き出しの記録です。内容が違うと途中でずれることがあります。"); warn = true; }
@@ -7860,7 +8124,7 @@ $("#dbgReport").addEventListener("click", () => {
 });
 $("#dbgClearLog").addEventListener("click", () => { dbgTarget.player.log.length = 0; renderLog(true); });
 $("#dbgCopy").addEventListener("click", () => {
-  const text = visibleLog().map(ev => { const d = describe(ev); return `${fmtTime(ev.time)}\t${d.ty}\t${d.msg}${ev.line ? `\tscenario.md:${ev.line}` : ""}`; }).join("\n");
+  const text = visibleLog().map(ev => { const d = describe(ev); return `${fmtTime(ev.time)}\t${d.ty}\t${d.msg}${ev.line ? `\t${lineName(ev.line)}` : ""}`; }).join("\n");
   const done = () => notify(`ログを ${visibleLog().length}件 コピーしました。`);
   try {
     navigator.clipboard.writeText(text).then(done, () => notify("コピーできませんでした。ログの部分を選択してコピーしてください。", "err"));
@@ -7944,7 +8208,7 @@ function relReload(after) {
     stream: p => { const name = relFileName(p); return name ? relBlobUrl(name) : null; },
     attach: ctx => {
       rel.ctx = ctx;
-      ctx.player.onLine = line => { if (rel && rel.sameText) edS.setCur(line); };
+      ctx.player.onLine = line => { if (rel && rel.sameText) scnSetCur(line); };
       setDebugTarget(relTarget);
       if (after) setTimeout(after, 0);
     },
@@ -7957,7 +8221,7 @@ function relReload(after) {
 
 function relFromCursor() {
   if (!rel || !rel.ctx) return;
-  const pg = rel.ctx.prog, line = edS.caretLine();
+  const pg = rel.ctx.prog, line = scnCaret();
   let i = pg.nodes.findIndex(n => (n.endLine || n.line) >= line);
   if (i < 0) i = pg.nodes.length;
   rel.ctx.title.hidden = true;
@@ -7976,7 +8240,7 @@ function closeRelease(silent) {
   if (!silent) play(lastStartLine, false);
 }
 
-function checkSameText() { if (rel) rel.sameText = rel.data.scenario === edS.value && rel.data.config === edC.value; }
+function checkSameText() { if (rel) rel.sameText = rel.data.scenario === scnText() && rel.data.config === edC.value; }
 function renderRelBar() {
   if (!rel) return;
   const D = rel.data;
@@ -7995,7 +8259,7 @@ function renderRelBar() {
 $("#relFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) openRelease(f); });
 $("#relClose").addEventListener("click", () => closeRelease(false));
 let relLoadArmed = false;
-$("#relLoad").addEventListener("click", e => {
+$("#relLoad").addEventListener("click", async e => {
   const b = e.currentTarget;
   if (!rel) return;
   if (!relLoadArmed) {
@@ -8005,8 +8269,10 @@ $("#relLoad").addEventListener("click", e => {
   }
   relLoadArmed = false; b.textContent = "シナリオと素材をエディタに読み込む";
   const D = rel.data;
-  edS.value = D.scenario; edC.value = D.config;
-  store.set("hagoromo.scenario", D.scenario); store.set("hagoromo.config", D.config);
+  // 複数のファイルに分けていた作品は、ファイルごとに戻す
+  scnSetFiles(Array.isArray(D.files) && D.files.length ? D.files : [{ name: "scenario.md", text: D.scenario }]); edC.value = D.config;
+  scnSave(); store.set("hagoromo.config", D.config);
+  if (typeof projReplaceFiles === "function") await projReplaceFiles();
   // 素材は書き出し時の名前ではなく、config.md に書いてある元のパスで登録し直す（今の素材とは入れ替え）
   new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
   assets.clear();
@@ -8026,11 +8292,11 @@ $("#relLoad").addEventListener("click", e => {
 
 
 // ---------- 作業フォルダ（File System Access API。Chrome / Edge） ----------
-// フォルダの scenario.md と config.md を読み書きし、それ以外のファイルを素材として使う。
+// フォルダの config.md と、シナリオ（scenario.md と scenario/ フォルダの .md）を読み書きし、それ以外のファイルを素材として使う。
 // 選んだフォルダは IndexedDB に覚えておき、次に開いたときに自動で開く。
 const fsSupported = typeof window.showDirectoryPicker === "function";
-let proj = null; // { dir, name, mtime: {scenario, config}, dirty: {scenario, config}, assetSig, urls }
-const PROJ_FILES = { scenario: "scenario.md", config: "config.md" };
+let proj = null; // { dir, name, config: {mtime, dirty}, files: Map(シナリオのファイル名 → {path, mtime, dirty}), known: Set(パス), assetSig }
+const SCN_DIR = "scenario";
 
 // ---- IndexedDB（フォルダの記憶） ----
 function idbOpen() {
@@ -8055,6 +8321,28 @@ async function kvGet(k) {
 
 // ---- ファイル操作 ----
 async function fileHandle(dir, name) { try { return await dir.getFileHandle(name); } catch { return null; } }
+async function subDir(dir, name, create) { try { return await dir.getDirectoryHandle(name, create ? { create: true } : undefined); } catch { return null; } }
+// "scenario/01.md" のようなパスを、フォルダとファイル名に分ける
+async function handleAt(path, create) {
+  const parts = path.split("/"), name = parts.pop();
+  let d = proj.dir; for (const p of parts) { d = await subDir(d, p, create); if (!d) return null; }
+  return { dir: d, name };
+}
+async function writePath(path, text) { const h = await handleAt(path, true); return writeText(h.dir, h.name, text); }
+async function removePath(path) { const h = await handleAt(path, false); if (h && h.dir.removeEntry) { try { await h.dir.removeEntry(h.name); } catch {} } }
+const scnPathFor = name => name === "scenario.md" && !SCN.files.some(f => f.name !== name) ? "scenario.md" : `${SCN_DIR}/${name}`;
+// フォルダのシナリオ：直下の scenario.md と、scenario/ フォルダの .md
+async function readScenarioFiles(dir) {
+  const out = [];
+  const root = await fileHandle(dir, "scenario.md");
+  if (root) { const f = await root.getFile(); out.push({ name: "scenario.md", path: "scenario.md", text: await f.text(), mtime: f.lastModified }); }
+  const sd = await subDir(dir, SCN_DIR);
+  if (sd) for await (const [name, h] of sd.entries()) {
+    if (h.kind !== "file" || !/\.md$/i.test(name) || name.startsWith(".") || out.some(x => x.name === name)) continue;
+    const f = await h.getFile(); out.push({ name, path: `${SCN_DIR}/${name}`, text: await f.text(), mtime: f.lastModified });
+  }
+  return out;
+}
 async function writeText(dir, name, text) {
   const h = await dir.getFileHandle(name, { create: true });
   const w = await h.createWritable(); await w.write(text); await w.close();
@@ -8106,27 +8394,31 @@ async function rescanAssets(force) {
 // ---- 開く・閉じる ----
 async function openProject(dir, { ask = true } = {}) {
   if (!(await hasPermission(dir, ask))) { showReopen(dir); return false; }
-  const loaded = {}, mtime = {};
-  for (const [k, name] of Object.entries(PROJ_FILES)) {
-    const h = await fileHandle(dir, name);
-    if (h) { const f = await h.getFile(); loaded[k] = await f.text(); mtime[k] = f.lastModified; }
-  }
-  if (loaded.scenario == null && loaded.config == null) {
+  const cfgH = await fileHandle(dir, "config.md"), cfgFile = cfgH && await cfgH.getFile();
+  const scn = await readScenarioFiles(dir);
+  proj = { dir, name: dir.name, config: { mtime: cfgFile ? cfgFile.lastModified : 0, dirty: false }, files: new Map(), known: new Set(), assetSig: null };
+  if (!scn.length && !cfgFile) {
     // 空のフォルダ：今の内容を書き出して、そのフォルダを作業フォルダにする
-    mtime.scenario = await writeText(dir, PROJ_FILES.scenario, edS.value);
-    mtime.config = await writeText(dir, PROJ_FILES.config, edC.value);
+    scnSave();
+    for (const f of SCN.files) { const path = scnPathFor(f.name); proj.files.set(f.name, { path, mtime: await writePath(path, f.text), dirty: false }); proj.known.add(path); }
+    proj.config.mtime = await writeText(dir, "config.md", edC.value);
     notify(`「${dir.name}」に今のシナリオと設定を書き出し、作業フォルダにしました。`);
   } else {
-    if (loaded.scenario != null) edS.value = loaded.scenario;
-    if (loaded.config != null) edC.value = loaded.config;
+    if (scn.length) {
+      scnSetFiles(scn.map(f => ({ name: f.name, text: f.text })));
+      for (const f of scn) { proj.files.set(f.name, { path: f.path, mtime: f.mtime, dirty: false }); proj.known.add(f.path); }
+      scnSave();
+    }
+    if (cfgFile) edC.value = await cfgFile.text();
+    if (!scn.length) for (const f of SCN.files) { const path = scnPathFor(f.name); proj.files.set(f.name, { path, mtime: 0, dirty: true }); }
     notify(`作業フォルダ「${dir.name}」を開きました。`);
   }
-  proj = { dir, name: dir.name, mtime, dirty: {}, assetSig: null };
   $("#reopenBtn").hidden = true;
   await rescanAssets(true);
   await kvSet("project", dir);
   renderProj("保存済み");
   compile(); play(1, false);
+  if ([...proj.files.values()].some(f => f.dirty)) saveProject();
   return true;
 }
 function closeProject() {
@@ -8151,9 +8443,15 @@ function renderProj(status) {
 
 // ---- 保存：編集から少し待って書き込む。Ctrl+S ですぐ保存 ----
 let saveTimer = 0, saving = null;
-function markDirty(which) {
+// which：config か scenario（name を省くと今のファイル）
+function markDirty(which, name) {
   if (!proj) return;
-  proj.dirty[which] = true;
+  if (which === "config") proj.config.dirty = true;
+  else {
+    name = name || SCN.files[SCN.cur].name;
+    if (!proj.files.has(name)) proj.files.set(name, { path: scnPathFor(name), mtime: 0, dirty: true });
+    proj.files.get(name).dirty = true;
+  }
   renderProj("未保存");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveProject, 800);
@@ -8164,10 +8462,12 @@ async function saveProject() {
   if (saving) { await saving; }
   saving = (async () => {
     try {
-      for (const k of Object.keys(PROJ_FILES)) {
-        if (!proj || !proj.dirty[k]) continue;
-        proj.dirty[k] = false;
-        proj.mtime[k] = await writeText(proj.dir, PROJ_FILES[k], (k === "config" ? edC : edS).value);
+      if (proj.config.dirty) { proj.config.dirty = false; proj.config.mtime = await writeText(proj.dir, "config.md", edC.value); }
+      scnSave();
+      for (const f of SCN.files) {
+        const e = proj && proj.files.get(f.name);
+        if (!e || !e.dirty) continue;
+        e.dirty = false; e.mtime = await writePath(e.path, f.text); proj.known.add(e.path);
       }
       const t = new Date();
       renderProj(`保存済み ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`);
@@ -8188,26 +8488,69 @@ document.addEventListener("keydown", e => {
 let conflictWarned = {};
 async function checkExternal() {
   if (!proj || saving) return;
-  for (const [k, name] of Object.entries(PROJ_FILES)) {
-    const h = await fileHandle(proj.dir, name); if (!h || !proj) continue;
-    const f = await h.getFile();
-    if (f.lastModified === proj.mtime[k]) continue;
-    if (proj.dirty[k]) {
-      if (!conflictWarned[k]) { conflictWarned[k] = true; notify(`${name} がエディタの外でも変更されています。エディタの内容を保存すると上書きされます。`, "err"); }
-      continue;
+  let changed = false;
+  // config.md
+  const ch = await fileHandle(proj.dir, "config.md");
+  if (ch && proj) {
+    const f = await ch.getFile();
+    if (f.lastModified !== proj.config.mtime) {
+      if (proj.config.dirty) { if (!conflictWarned.config) { conflictWarned.config = true; notify("config.md がエディタの外でも変更されています。エディタの内容を保存すると上書きされます。", "err"); } }
+      else {
+        conflictWarned.config = false; proj.config.mtime = f.lastModified;
+        const text = await f.text();
+        if (text !== edC.value) { const line = edC.caretLine(); edC.value = text; store.set("hagoromo.config", text); try { edC.goLine(Math.min(line, text.split("\n").length)); edC.ta.blur(); } catch {} notify("config.md の変更を取り込みました。"); changed = true; }
+      }
     }
-    conflictWarned[k] = false;
-    const ed = k === "config" ? edC : edS, text = await f.text();
-    proj.mtime[k] = f.lastModified;
-    if (text === ed.value) continue;
-    const line = ed.caretLine();
-    ed.value = text;
-    store.set("hagoromo." + k, text);
-    try { ed.goLine(Math.min(line, text.split("\n").length)); ed.ta.blur(); } catch {}
-    notify(`${name} の変更を取り込みました。`);
-    compile();
-    if (!rel && $("#autoPreview").checked) play(lastStartLine, true);
   }
+  // シナリオ：書き換えられたファイルと、新しく置かれたファイル
+  const disk = await readScenarioFiles(proj.dir);
+  if (!proj) return;
+  for (const d of disk) {
+    const e = proj.files.get(d.name), fi = SCN.files.findIndex(f => f.name === d.name);
+    if (!e || fi < 0) {
+      if (proj.known.has(d.path)) continue; // エディタで削除したファイル
+      proj.files.set(d.name, { path: d.path, mtime: d.mtime, dirty: false }); proj.known.add(d.path);
+      scnSave(); SCN.files.push({ name: d.name, text: d.text, lines: d.text.split("\n").length }); scnSave();
+      notify(`${d.path} を取り込みました。`); changed = true; continue;
+    }
+    if (d.mtime === e.mtime) continue;
+    if (e.dirty) { if (!conflictWarned[d.name]) { conflictWarned[d.name] = true; notify(`${d.path} がエディタの外でも変更されています。エディタの内容を保存すると上書きされます。`, "err"); } continue; }
+    conflictWarned[d.name] = false; e.mtime = d.mtime;
+    if (d.text === (fi === SCN.cur ? edS.value : SCN.files[fi].text)) continue;
+    if (fi === SCN.cur) {
+      const line = edS.caretLine(); edS.value = d.text; scnSave();
+      try { edS.goLine(Math.min(line, d.text.split("\n").length)); edS.ta.blur(); } catch {}
+    } else { SCN.files[fi].text = d.text; SCN.files[fi].lines = d.text.split("\n").length; scnSave(); }
+    notify(`${d.path} の変更を取り込みました。`); changed = true;
+  }
+  if (changed) { compile(); if (!rel && $("#autoPreview").checked) play(lastStartLine, true); }
+}
+// エディタでのファイルの追加・名前の変更・削除を、フォルダにも反映する
+async function projFileAdded(name) {
+  if (!proj) return;
+  // 直下の scenario.md だけだった作品に2つ目を足すときも、直下の scenario.md はそのまま使う
+  const path = `${SCN_DIR}/${name}`;
+  proj.files.set(name, { path, mtime: await writePath(path, ""), dirty: false }); proj.known.add(path);
+}
+async function projFileRenamed(oldName, newName) {
+  if (!proj) return;
+  const e = proj.files.get(oldName); proj.files.delete(oldName);
+  const path = `${SCN_DIR}/${newName}`, f = SCN.files.find(x => x.name === newName);
+  proj.files.set(newName, { path, mtime: await writePath(path, f ? f.text : ""), dirty: false }); proj.known.add(path);
+  if (e) await removePath(e.path);
+}
+async function projFileRemoved(name) {
+  if (!proj) return;
+  const e = proj.files.get(name); proj.files.delete(name);
+  if (e) await removePath(e.path);
+}
+// zip の検証から読み込んだときなど、シナリオをまるごと入れ替えたとき
+async function projReplaceFiles() {
+  if (!proj) return;
+  const keep = new Set(SCN.files.map(f => f.name));
+  for (const [name, e] of [...proj.files]) if (!keep.has(name)) { proj.files.delete(name); await removePath(e.path); }
+  for (const f of SCN.files) markDirty("scenario", f.name);
+  markDirty("config");
 }
 setInterval(() => { if (proj && document.visibilityState === "visible") checkExternal().catch(() => {}); }, 2000);
 window.addEventListener("focus", () => { if (proj) { checkExternal().catch(() => {}); rescanAssets().catch(() => {}); } });
@@ -8222,7 +8565,7 @@ $("#openFolder").addEventListener("click", async () => {
     notify("この画面ではフォルダを開けません。GitHub Pages や手元の Web サーバーで開いた Chrome / Edge で使ってください。", "err");
     return;
   }
-  if (proj && proj.dirty && (proj.dirty.scenario || proj.dirty.config)) await saveProject();
+  if (proj && (proj.config.dirty || [...proj.files.values()].some(f => f.dirty))) await saveProject();
   await openProject(dir);
 });
 $("#closeFolder").addEventListener("click", closeProject);

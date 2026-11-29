@@ -1,10 +1,10 @@
 
 // ---------- 作業フォルダ（File System Access API。Chrome / Edge） ----------
-// フォルダの scenario.md と config.md を読み書きし、それ以外のファイルを素材として使う。
+// フォルダの config.md と、シナリオ（scenario.md と scenario/ フォルダの .md）を読み書きし、それ以外のファイルを素材として使う。
 // 選んだフォルダは IndexedDB に覚えておき、次に開いたときに自動で開く。
 const fsSupported = typeof window.showDirectoryPicker === "function";
-let proj = null; // { dir, name, mtime: {scenario, config}, dirty: {scenario, config}, assetSig, urls }
-const PROJ_FILES = { scenario: "scenario.md", config: "config.md" };
+let proj = null; // { dir, name, config: {mtime, dirty}, files: Map(シナリオのファイル名 → {path, mtime, dirty}), known: Set(パス), assetSig }
+const SCN_DIR = "scenario";
 
 // ---- IndexedDB（フォルダの記憶） ----
 function idbOpen() {
@@ -29,6 +29,28 @@ async function kvGet(k) {
 
 // ---- ファイル操作 ----
 async function fileHandle(dir, name) { try { return await dir.getFileHandle(name); } catch { return null; } }
+async function subDir(dir, name, create) { try { return await dir.getDirectoryHandle(name, create ? { create: true } : undefined); } catch { return null; } }
+// "scenario/01.md" のようなパスを、フォルダとファイル名に分ける
+async function handleAt(path, create) {
+  const parts = path.split("/"), name = parts.pop();
+  let d = proj.dir; for (const p of parts) { d = await subDir(d, p, create); if (!d) return null; }
+  return { dir: d, name };
+}
+async function writePath(path, text) { const h = await handleAt(path, true); return writeText(h.dir, h.name, text); }
+async function removePath(path) { const h = await handleAt(path, false); if (h && h.dir.removeEntry) { try { await h.dir.removeEntry(h.name); } catch {} } }
+const scnPathFor = name => name === "scenario.md" && !SCN.files.some(f => f.name !== name) ? "scenario.md" : `${SCN_DIR}/${name}`;
+// フォルダのシナリオ：直下の scenario.md と、scenario/ フォルダの .md
+async function readScenarioFiles(dir) {
+  const out = [];
+  const root = await fileHandle(dir, "scenario.md");
+  if (root) { const f = await root.getFile(); out.push({ name: "scenario.md", path: "scenario.md", text: await f.text(), mtime: f.lastModified }); }
+  const sd = await subDir(dir, SCN_DIR);
+  if (sd) for await (const [name, h] of sd.entries()) {
+    if (h.kind !== "file" || !/\.md$/i.test(name) || name.startsWith(".") || out.some(x => x.name === name)) continue;
+    const f = await h.getFile(); out.push({ name, path: `${SCN_DIR}/${name}`, text: await f.text(), mtime: f.lastModified });
+  }
+  return out;
+}
 async function writeText(dir, name, text) {
   const h = await dir.getFileHandle(name, { create: true });
   const w = await h.createWritable(); await w.write(text); await w.close();
@@ -80,27 +102,31 @@ async function rescanAssets(force) {
 // ---- 開く・閉じる ----
 async function openProject(dir, { ask = true } = {}) {
   if (!(await hasPermission(dir, ask))) { showReopen(dir); return false; }
-  const loaded = {}, mtime = {};
-  for (const [k, name] of Object.entries(PROJ_FILES)) {
-    const h = await fileHandle(dir, name);
-    if (h) { const f = await h.getFile(); loaded[k] = await f.text(); mtime[k] = f.lastModified; }
-  }
-  if (loaded.scenario == null && loaded.config == null) {
+  const cfgH = await fileHandle(dir, "config.md"), cfgFile = cfgH && await cfgH.getFile();
+  const scn = await readScenarioFiles(dir);
+  proj = { dir, name: dir.name, config: { mtime: cfgFile ? cfgFile.lastModified : 0, dirty: false }, files: new Map(), known: new Set(), assetSig: null };
+  if (!scn.length && !cfgFile) {
     // 空のフォルダ：今の内容を書き出して、そのフォルダを作業フォルダにする
-    mtime.scenario = await writeText(dir, PROJ_FILES.scenario, edS.value);
-    mtime.config = await writeText(dir, PROJ_FILES.config, edC.value);
+    scnSave();
+    for (const f of SCN.files) { const path = scnPathFor(f.name); proj.files.set(f.name, { path, mtime: await writePath(path, f.text), dirty: false }); proj.known.add(path); }
+    proj.config.mtime = await writeText(dir, "config.md", edC.value);
     notify(`「${dir.name}」に今のシナリオと設定を書き出し、作業フォルダにしました。`);
   } else {
-    if (loaded.scenario != null) edS.value = loaded.scenario;
-    if (loaded.config != null) edC.value = loaded.config;
+    if (scn.length) {
+      scnSetFiles(scn.map(f => ({ name: f.name, text: f.text })));
+      for (const f of scn) { proj.files.set(f.name, { path: f.path, mtime: f.mtime, dirty: false }); proj.known.add(f.path); }
+      scnSave();
+    }
+    if (cfgFile) edC.value = await cfgFile.text();
+    if (!scn.length) for (const f of SCN.files) { const path = scnPathFor(f.name); proj.files.set(f.name, { path, mtime: 0, dirty: true }); }
     notify(`作業フォルダ「${dir.name}」を開きました。`);
   }
-  proj = { dir, name: dir.name, mtime, dirty: {}, assetSig: null };
   $("#reopenBtn").hidden = true;
   await rescanAssets(true);
   await kvSet("project", dir);
   renderProj("保存済み");
   compile(); play(1, false);
+  if ([...proj.files.values()].some(f => f.dirty)) saveProject();
   return true;
 }
 function closeProject() {
@@ -125,9 +151,15 @@ function renderProj(status) {
 
 // ---- 保存：編集から少し待って書き込む。Ctrl+S ですぐ保存 ----
 let saveTimer = 0, saving = null;
-function markDirty(which) {
+// which：config か scenario（name を省くと今のファイル）
+function markDirty(which, name) {
   if (!proj) return;
-  proj.dirty[which] = true;
+  if (which === "config") proj.config.dirty = true;
+  else {
+    name = name || SCN.files[SCN.cur].name;
+    if (!proj.files.has(name)) proj.files.set(name, { path: scnPathFor(name), mtime: 0, dirty: true });
+    proj.files.get(name).dirty = true;
+  }
   renderProj("未保存");
   clearTimeout(saveTimer);
   saveTimer = setTimeout(saveProject, 800);
@@ -138,10 +170,12 @@ async function saveProject() {
   if (saving) { await saving; }
   saving = (async () => {
     try {
-      for (const k of Object.keys(PROJ_FILES)) {
-        if (!proj || !proj.dirty[k]) continue;
-        proj.dirty[k] = false;
-        proj.mtime[k] = await writeText(proj.dir, PROJ_FILES[k], (k === "config" ? edC : edS).value);
+      if (proj.config.dirty) { proj.config.dirty = false; proj.config.mtime = await writeText(proj.dir, "config.md", edC.value); }
+      scnSave();
+      for (const f of SCN.files) {
+        const e = proj && proj.files.get(f.name);
+        if (!e || !e.dirty) continue;
+        e.dirty = false; e.mtime = await writePath(e.path, f.text); proj.known.add(e.path);
       }
       const t = new Date();
       renderProj(`保存済み ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`);
@@ -162,26 +196,69 @@ document.addEventListener("keydown", e => {
 let conflictWarned = {};
 async function checkExternal() {
   if (!proj || saving) return;
-  for (const [k, name] of Object.entries(PROJ_FILES)) {
-    const h = await fileHandle(proj.dir, name); if (!h || !proj) continue;
-    const f = await h.getFile();
-    if (f.lastModified === proj.mtime[k]) continue;
-    if (proj.dirty[k]) {
-      if (!conflictWarned[k]) { conflictWarned[k] = true; notify(`${name} がエディタの外でも変更されています。エディタの内容を保存すると上書きされます。`, "err"); }
-      continue;
+  let changed = false;
+  // config.md
+  const ch = await fileHandle(proj.dir, "config.md");
+  if (ch && proj) {
+    const f = await ch.getFile();
+    if (f.lastModified !== proj.config.mtime) {
+      if (proj.config.dirty) { if (!conflictWarned.config) { conflictWarned.config = true; notify("config.md がエディタの外でも変更されています。エディタの内容を保存すると上書きされます。", "err"); } }
+      else {
+        conflictWarned.config = false; proj.config.mtime = f.lastModified;
+        const text = await f.text();
+        if (text !== edC.value) { const line = edC.caretLine(); edC.value = text; store.set("hagoromo.config", text); try { edC.goLine(Math.min(line, text.split("\n").length)); edC.ta.blur(); } catch {} notify("config.md の変更を取り込みました。"); changed = true; }
+      }
     }
-    conflictWarned[k] = false;
-    const ed = k === "config" ? edC : edS, text = await f.text();
-    proj.mtime[k] = f.lastModified;
-    if (text === ed.value) continue;
-    const line = ed.caretLine();
-    ed.value = text;
-    store.set("hagoromo." + k, text);
-    try { ed.goLine(Math.min(line, text.split("\n").length)); ed.ta.blur(); } catch {}
-    notify(`${name} の変更を取り込みました。`);
-    compile();
-    if (!rel && $("#autoPreview").checked) play(lastStartLine, true);
   }
+  // シナリオ：書き換えられたファイルと、新しく置かれたファイル
+  const disk = await readScenarioFiles(proj.dir);
+  if (!proj) return;
+  for (const d of disk) {
+    const e = proj.files.get(d.name), fi = SCN.files.findIndex(f => f.name === d.name);
+    if (!e || fi < 0) {
+      if (proj.known.has(d.path)) continue; // エディタで削除したファイル
+      proj.files.set(d.name, { path: d.path, mtime: d.mtime, dirty: false }); proj.known.add(d.path);
+      scnSave(); SCN.files.push({ name: d.name, text: d.text, lines: d.text.split("\n").length }); scnSave();
+      notify(`${d.path} を取り込みました。`); changed = true; continue;
+    }
+    if (d.mtime === e.mtime) continue;
+    if (e.dirty) { if (!conflictWarned[d.name]) { conflictWarned[d.name] = true; notify(`${d.path} がエディタの外でも変更されています。エディタの内容を保存すると上書きされます。`, "err"); } continue; }
+    conflictWarned[d.name] = false; e.mtime = d.mtime;
+    if (d.text === (fi === SCN.cur ? edS.value : SCN.files[fi].text)) continue;
+    if (fi === SCN.cur) {
+      const line = edS.caretLine(); edS.value = d.text; scnSave();
+      try { edS.goLine(Math.min(line, d.text.split("\n").length)); edS.ta.blur(); } catch {}
+    } else { SCN.files[fi].text = d.text; SCN.files[fi].lines = d.text.split("\n").length; scnSave(); }
+    notify(`${d.path} の変更を取り込みました。`); changed = true;
+  }
+  if (changed) { compile(); if (!rel && $("#autoPreview").checked) play(lastStartLine, true); }
+}
+// エディタでのファイルの追加・名前の変更・削除を、フォルダにも反映する
+async function projFileAdded(name) {
+  if (!proj) return;
+  // 直下の scenario.md だけだった作品に2つ目を足すときも、直下の scenario.md はそのまま使う
+  const path = `${SCN_DIR}/${name}`;
+  proj.files.set(name, { path, mtime: await writePath(path, ""), dirty: false }); proj.known.add(path);
+}
+async function projFileRenamed(oldName, newName) {
+  if (!proj) return;
+  const e = proj.files.get(oldName); proj.files.delete(oldName);
+  const path = `${SCN_DIR}/${newName}`, f = SCN.files.find(x => x.name === newName);
+  proj.files.set(newName, { path, mtime: await writePath(path, f ? f.text : ""), dirty: false }); proj.known.add(path);
+  if (e) await removePath(e.path);
+}
+async function projFileRemoved(name) {
+  if (!proj) return;
+  const e = proj.files.get(name); proj.files.delete(name);
+  if (e) await removePath(e.path);
+}
+// zip の検証から読み込んだときなど、シナリオをまるごと入れ替えたとき
+async function projReplaceFiles() {
+  if (!proj) return;
+  const keep = new Set(SCN.files.map(f => f.name));
+  for (const [name, e] of [...proj.files]) if (!keep.has(name)) { proj.files.delete(name); await removePath(e.path); }
+  for (const f of SCN.files) markDirty("scenario", f.name);
+  markDirty("config");
 }
 setInterval(() => { if (proj && document.visibilityState === "visible") checkExternal().catch(() => {}); }, 2000);
 window.addEventListener("focus", () => { if (proj) { checkExternal().catch(() => {}); rescanAssets().catch(() => {}); } });
@@ -196,7 +273,7 @@ $("#openFolder").addEventListener("click", async () => {
     notify("この画面ではフォルダを開けません。GitHub Pages や手元の Web サーバーで開いた Chrome / Edge で使ってください。", "err");
     return;
   }
-  if (proj && proj.dirty && (proj.dirty.scenario || proj.dirty.config)) await saveProject();
+  if (proj && (proj.config.dirty || [...proj.files.values()].some(f => f.dirty))) await saveProject();
   await openProject(dir);
 });
 $("#closeFolder").addEventListener("click", closeProject);

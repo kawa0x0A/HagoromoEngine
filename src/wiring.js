@@ -38,18 +38,18 @@ const store = {
 };
 const edS = new Editor($("#ed-scenario"), highlightScenario);
 const edC = new Editor($("#ed-config"), highlightConfig);
-edS.value = store.get("hagoromo.scenario") ?? SAMPLE_SCENARIO;
 edC.value = store.get("hagoromo.config") ?? SAMPLE_CONFIG;
 
 const player = new Player($("#stage"), { res: editorRes, debug: true });
 let prog, cfg, activeTab = "scenario", lastStartLine = 1;
-player.onLine = line => edS.setCur(line);
+player.onLine = line => scnSetCur(line);
 player.onRestart = () => play(1, false);
 
 function compile() {
-  prog = parseScript(edS.value); cfg = parseConfig(edC.value);
+  cfg = parseConfig(edC.value); prog = parseScript(scnText()); // シナリオは # シナリオ の順にファイルをつなげて1本にする
   annotate(prog, cfg);
-  renderProblems(validate(prog, cfg));
+  renderProblems([...validate(prog, cfg), ...scnProblems()]);
+  renderFileBar();
   fillLabels();
   if (activeTab === "assets") renderAssets();
   if (activeTab === "outline") renderOutline();
@@ -63,7 +63,7 @@ function play(line, instantFirst) {
   if (line <= 1 && cfg.screens && cfg.screens["タイトル"]) player.showTitle(prog, cfg); // タイトル画面があればそこから
   else player.start(prog, cfg, line <= 1 ? 0 : indexForLine(line), { instantFirst });
 }
-function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(edS.caretLine(), true); }
+function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(scnCaret(), true); }
 
 function renderProblems(list) {
   const box = $("#problems");
@@ -74,8 +74,8 @@ function renderProblems(list) {
   const ul = box.querySelector("ul");
   list.sort((a, b) => (a.file === b.file ? a.line - b.line : a.file === "scenario" ? -1 : 1)).forEach(p => {
     const li = document.createElement("li"); li.className = "lv-" + p.level;
-    li.innerHTML = `<button type="button"><span class="dot">●</span><span class="where">${p.file}.md:${p.line}</span><span>${esc(p.msg)}</span></button>`;
-    li.querySelector("button").addEventListener("click", () => { showTab(p.file); (p.file === "config" ? edC : edS).goLine(p.line); });
+    li.innerHTML = `<button type="button"><span class="dot">●</span><span class="where">${p.file === "scenario" ? lineName(p.line) : `config.md:${p.line}`}</span><span>${esc(p.msg)}</span></button>`;
+    li.querySelector("button").addEventListener("click", () => { if (p.file === "scenario") gotoLine(p.line); else { showTab("config"); edC.goLine(p.line); } });
     ul.append(li);
   });
 }
@@ -157,7 +157,7 @@ function renderAssets() {
   renderVoiceInfo();
   renderPartsInfo();
   renderMediaInfo();
-  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
 }
 
 // ---------- 書き出し ----------
@@ -180,6 +180,7 @@ function showTab(t) {
     $("#tab-" + k).setAttribute("aria-selected", String(k === t));
     $("#ed-" + k).hidden = k !== t;
   }
+  $("#fileBar").hidden = t !== "scenario";
   if (t === "scenario" || t === "config") (t === "config" ? edC : edS).render();
   if (t === "assets" || t === "outline") { compile(); }
   if (!$("#findBar").hidden) { if (t === "scenario" || t === "config") { FIND.ed = t === "config" ? edC : edS; findRefresh(false); } else { $("#findBar").hidden = true; renderMarks(); } }
@@ -194,7 +195,7 @@ function updateStatus() {
 }
 let timer;
 function onEdit(which) {
-  store.set("hagoromo." + which, (which === "config" ? edC : edS).value);
+  if (which === "config") store.set("hagoromo.config", edC.value); else scnSave();
   updateStatus();
   clearTimeout(timer);
   timer = setTimeout(() => {
@@ -264,8 +265,8 @@ $("#resetSample").addEventListener("click", e => {
     return;
   }
   resetArmed = false; b.textContent = "サンプルに戻す";
-  edS.value = SAMPLE_SCENARIO; edC.value = SAMPLE_CONFIG;
-  store.set("hagoromo.scenario", SAMPLE_SCENARIO); store.set("hagoromo.config", SAMPLE_CONFIG);
+  scnSetFiles([{ name: "scenario.md", text: SAMPLE_SCENARIO }]); edC.value = SAMPLE_CONFIG;
+  scnSave(); store.set("hagoromo.config", SAMPLE_CONFIG);
   play(1, false);
 });
 $("#uiTextList").textContent = UI_TEXT_KEYS.join(" ／ ");

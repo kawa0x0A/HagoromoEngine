@@ -179,13 +179,20 @@ function findRegex() {
   try { return new RegExp($("#findRe").checked ? q : q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g"); }
   catch { return null; }
 }
+// 全ファイルから探すのは、シナリオで「全ファイル」をオンにしたとき。見つけた箇所は { fi（ファイル。config.md は -1）, a, b }
+const findAllFiles = () => FIND.ed === edS && scnMulti() && $("#findAll").checked;
 function findRefresh(keepPos) {
   const ed = FIND.ed; if (!ed) return;
   const re = findRegex(); FIND.q = $("#findQ").value; FIND.hits = [];
   $("#findQ").classList.toggle("bad", !!FIND.q && !re);
-  if (re) for (const m of ed.value.matchAll(re)) { if (!m[0].length) break; FIND.hits.push([m.index, m.index + m[0].length]); }
+  $("#findAllWrap").hidden = !(FIND.ed === edS && scnMulti());
+  if (ed === edS) scnSave();
+  const files = ed !== edS ? [[-1, ed.value]] : findAllFiles() ? scnOrdered().map(fi => [fi, SCN.files[fi].text]) : [[SCN.cur, ed.value]];
+  if (re) for (const [fi, text] of files) for (const m of text.matchAll(re)) { if (!m[0].length) break; FIND.hits.push({ fi, a: m.index, b: m.index + m[0].length }); }
   if (!keepPos || FIND.cur >= FIND.hits.length) {
-    const p = ed.ta.selectionStart; FIND.cur = FIND.hits.findIndex(h => h[0] >= p); if (FIND.cur < 0) FIND.cur = FIND.hits.length ? 0 : -1;
+    const here = ed === edS ? SCN.cur : -1, p = ed.ta.selectionStart, ord = files.map(f => f[0]);
+    FIND.cur = FIND.hits.findIndex(h => ord.indexOf(h.fi) > ord.indexOf(here) || (h.fi === here && h.a >= p));
+    if (FIND.cur < 0) FIND.cur = FIND.hits.length ? 0 : -1;
   }
   $("#findCount").textContent = FIND.q ? (FIND.hits.length ? `${FIND.cur + 1} / ${FIND.hits.length}` : "見つかりません") : "";
   renderMarks();
@@ -194,11 +201,12 @@ function findRefresh(keepPos) {
 function renderMarks() {
   for (const ed of [edS, edC]) {
     let lay = ed.root.querySelector(".marks");
-    const hits = FIND.ed === ed && !$("#findBar").hidden ? FIND.hits : [];
+    const here = ed === edS ? SCN.cur : -1;
+    const hits = FIND.ed === ed && !$("#findBar").hidden ? FIND.hits.map((h, i) => ({ ...h, i })).filter(h => h.fi === here) : [];
     if (!hits.length) { if (lay) lay.remove(); continue; }
     if (!lay) { lay = document.createElement("pre"); lay.className = "marks"; lay.setAttribute("aria-hidden", "true"); ed.root.prepend(lay); }
     const v = ed.value; let html = "", last = 0;
-    hits.forEach(([a, b], i) => { html += esc(v.slice(last, a)) + `<mark${i === FIND.cur ? ' class="cur"' : ""}>${esc(v.slice(a, b))}</mark>`; last = b; });
+    hits.forEach(({ a, b, i }) => { html += esc(v.slice(last, a)) + `<mark${i === FIND.cur ? ' class="cur"' : ""}>${esc(v.slice(a, b))}</mark>`; last = b; });
     html += esc(v.slice(last));
     lay.innerHTML = html.split("\n").map(l => `<span class="ln">${l || " "}</span>`).join("");
     lay.scrollTop = ed.ta.scrollTop;
@@ -206,11 +214,12 @@ function renderMarks() {
 }
 function findShow() {
   const h = FIND.hits[FIND.cur], ed = FIND.ed; if (!h || !ed) return;
-  ed.ta.setSelectionRange(h[0], h[1]);
-  const line = ed.value.slice(0, h[0]).split("\n").length, el = ed.pre.children[line - 1];
+  if (ed === edS && h.fi !== SCN.cur) scnSelect(h.fi, true); // 別のファイルの箇所なら、そのファイルに切り替える
+  ed.ta.setSelectionRange(h.a, h.b);
+  const line = ed.value.slice(0, h.a).split("\n").length, el = ed.pre.children[line - 1];
   if (el && (el.offsetTop < ed.ta.scrollTop || el.offsetTop > ed.ta.scrollTop + ed.ta.clientHeight - 60)) ed.ta.scrollTop = Math.max(0, el.offsetTop - ed.ta.clientHeight / 3);
   ed.pre.scrollTop = ed.ta.scrollTop;
-  $("#findCount").textContent = `${FIND.cur + 1} / ${FIND.hits.length}`;
+  $("#findCount").textContent = `${FIND.cur + 1} / ${FIND.hits.length}${findAllFiles() ? `（${SCN.files[h.fi].name}）` : ""}`;
   renderMarks();
 }
 function findStep(d) { if (!FIND.hits.length) return; FIND.cur = (FIND.cur + d + FIND.hits.length) % FIND.hits.length; findShow(); }
@@ -223,20 +232,24 @@ function openFind(ed, replace) {
 }
 function closeFind() { $("#findBar").hidden = true; renderMarks(); if (FIND.ed) FIND.ed.ta.focus(); }
 // 置換：$1 などのグループは正規表現のときだけ使える
+const findTo = src => $("#findRe").checked ? src.replace(new RegExp(findRegex().source), $("#findR").value) : $("#findR").value;
 function replaceOne() {
   const h = FIND.hits[FIND.cur], ed = FIND.ed; if (!h) return;
-  const re = findRegex(), src = ed.value.slice(h[0], h[1]);
-  const to = $("#findRe").checked ? src.replace(new RegExp(re.source), $("#findR").value) : $("#findR").value;
-  insertText(ed.ta, h[0], h[1], to); $("#findR").focus();
+  if (ed === edS && h.fi !== SCN.cur) { findShow(); return; } // まず箇所を見せてから
+  insertText(ed.ta, h.a, h.b, findTo(ed.value.slice(h.a, h.b))); $("#findR").focus();
   findRefresh(true); findShow();
 }
 function replaceAll() {
   const ed = FIND.ed, re = findRegex(); if (!ed || !re || !FIND.hits.length) return;
-  const n = FIND.hits.length, v = ed.value;
-  const out = $("#findRe").checked ? v.replace(re, $("#findR").value) : v.split($("#findQ").value).join($("#findR").value);
-  insertText(ed.ta, 0, v.length, out); ed.ta.setSelectionRange(0, 0); $("#findR").focus();
-  findRefresh(false); notify(`${n}か所を置き換えました。`);
+  const n = FIND.hits.length, rep = v => $("#findRe").checked ? v.replace(re, $("#findR").value) : v.split($("#findQ").value).join($("#findR").value);
+  const others = ed === edS ? [...new Set(FIND.hits.map(h => h.fi))].filter(fi => fi !== SCN.cur) : [];
+  for (const fi of others) scnWrite(fi, rep(SCN.files[fi].text)); // ほかのファイルは直接書き換える（元に戻すはこのファイルだけ）
+  const v = ed.value, out = rep(v);
+  if (out !== v) { insertText(ed.ta, 0, v.length, out); ed.ta.setSelectionRange(0, 0); }
+  $("#findR").focus();
+  findRefresh(false); notify(`${n}か所を置き換えました${others.length ? `（${others.length + (out !== v ? 1 : 0)}ファイル）` : ""}。`);
 }
+$("#findAll").addEventListener("change", () => findRefresh(false));
 $("#findQ").addEventListener("input", () => findRefresh(false));
 $("#findRe").addEventListener("change", () => findRefresh(false));
 $("#findBar").addEventListener("keydown", e => {

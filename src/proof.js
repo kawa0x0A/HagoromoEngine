@@ -64,9 +64,9 @@ function renderProof() {
   box.innerHTML = issues.map((is, i) => `<div class="proof">
     <div class="row"><b>${esc(is.title)}</b><span class="chip">${is.count}か所</span>${is.find ? `<button type="button" class="btn sm" data-fix="${i}">まとめて置換…</button>` : ""}</div>
     <p class="sub">${esc(is.note)}</p>
-    <ul class="flist">${is.lines.slice(0, 8).map(l => `<li><button type="button" class="lbl" data-line="${l.line}">${l.line}行</button> ${esc(l.text.length > 40 ? l.text.slice(0, 40) + "…" : l.text)}</li>`).join("")}${is.lines.length > 8 ? `<li class="sub">ほか ${is.lines.length - 8}行</li>` : ""}</ul>
+    <ul class="flist">${is.lines.slice(0, 8).map(l => `<li><button type="button" class="lbl" data-line="${l.line}">${esc(lineShort(l.line))}</button> ${esc(l.text.length > 40 ? l.text.slice(0, 40) + "…" : l.text)}</li>`).join("")}${is.lines.length > 8 ? `<li class="sub">ほか ${is.lines.length - 8}行</li>` : ""}</ul>
   </div>`).join("");
-  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
   box.querySelectorAll("[data-fix]").forEach(b => b.addEventListener("click", () => {
     const is = issues[+b.dataset.fix];
     showTab("scenario");
@@ -106,7 +106,9 @@ function scriptItems() {
       case "endif": items.push({ t: "flow", text: "〔ここまで〕" }); break;
     }
   };
+  let curFile = null;
   prog.nodes.forEach((n, i) => {
+    if (scnMulti()) { const f = scnLoc(n.line).name; if (f !== curFile) { curFile = f; items.push({ t: "file", text: f }); } }
     for (const l of (prog.labelsAt && prog.labelsAt[i]) || []) items.push({ t: "label", text: l, line: prog.labelLines[l] });
     if (n.type === "cmd") cmd(n);
     else if (n.type === "choice") items.push({ t: "choice", options: n.options.map(o => ({ text: o.text, to: o.target, cond: o.cond })) });
@@ -120,7 +122,8 @@ function scriptItems() {
 function scriptText() {
   const out = [`『${cfg.settings.title || "無題"}』 台本`, ""];
   for (const it of scriptItems()) {
-    if (it.t === "label") out.push("", `■ ${it.text}`, "");
+    if (it.t === "file") out.push("", `━━━━ ${it.text} ━━━━`);
+    else if (it.t === "label") out.push("", `■ ${it.text}`, "");
     else if (it.t === "dir") out.push(`　　（${it.text}）`);
     else if (it.t === "flow") out.push(`　　${it.text}`);
     else if (it.t === "choice") { out.push("　　【選択肢】"); it.options.forEach(o => out.push(`　　　・${o.text}${o.to ? ` →「${o.to}」` : ""}${o.cond ? `（${o.cond}のとき）` : ""}`)); }
@@ -132,17 +135,20 @@ function scriptText() {
 function scriptHtml() {
   const title = esc(cfg.settings.title || "無題");
   const body = scriptItems().map(it => {
+    if (it.t === "file") return `<h1 class="file">${esc(it.text)}</h1>`;
     if (it.t === "label") return `<h2>${esc(it.text)}</h2>`;
     if (it.t === "dir") return `<p class="dir">（${esc(it.text)}）</p>`;
     if (it.t === "flow") return `<p class="flow">${esc(it.text)}</p>`;
     if (it.t === "choice") return `<div class="choice"><b>選択肢</b><ul>${it.options.map(o => `<li>${esc(o.text)}${o.to ? ` <span>→「${esc(o.to)}」</span>` : ""}${o.cond ? ` <span>（${esc(o.cond)}のとき）</span>` : ""}</li>`).join("")}</ul></div>`;
-    if (it.t === "talk") return `<p class="talk"><span class="who">${esc(it.who)}${it.face ? `<small>（${esc(it.face)}）</small>` : ""}</span><span class="say">${esc(it.text)}${it.voice ? ` <small class="v">${esc(it.voice)}</small>` : ""}</span><span class="ln">${it.line}</span></p>`;
-    return `<p class="narr"><span class="say">${esc(it.text)}</span><span class="ln">${it.line}</span></p>`;
+    if (it.t === "talk") return `<p class="talk"><span class="who">${esc(it.who)}${it.face ? `<small>（${esc(it.face)}）</small>` : ""}</span><span class="say">${esc(it.text)}${it.voice ? ` <small class="v">${esc(it.voice)}</small>` : ""}</span><span class="ln">${it.line ? scnLoc(it.line).line : ""}</span></p>`;
+    return `<p class="narr"><span class="say">${esc(it.text)}</span><span class="ln">${scnLoc(it.line).line}</span></p>`;
   }).join("\n");
   return `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} 台本</title>
 <style>
 body { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; max-width: 46em; margin: 2em auto; padding: 0 16px; line-height: 1.9; color: #1c1c1c; background: #fff; }
 h1 { font-size: 1.5em; text-align: center; margin-bottom: 1.5em; }
+h1.file { font-size: 1.2em; text-align: left; margin: 2.5em 0 .5em; padding: .3em .6em; background: #eee; break-before: page; }
+h1.file:first-of-type { break-before: auto; }
 h2 { font-size: 1.1em; border-bottom: 1px solid #999; margin: 2em 0 .8em; padding-bottom: .2em; break-after: avoid; }
 p { margin: .2em 0; display: grid; grid-template-columns: 7em 1fr 2.5em; gap: .8em; break-inside: avoid; }
 .who { font-weight: bold; text-align: right; } .who small, small { font-weight: normal; color: #666; }

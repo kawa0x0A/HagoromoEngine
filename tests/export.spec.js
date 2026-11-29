@@ -332,3 +332,27 @@ test("名前入力：書き出したゲームで名前を入れ、表示名と�
   expect(await game.textContent(".name")).toBe("ミナ");
   expect(errors).toEqual([]);
 });
+
+test("複数のファイルに分けたシナリオ：つなげて書き出し、zip の検証からファイルごとに読み戻す", async ({ page, context }) => {
+  await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n一つ目のファイル。", "# 設定\n- タイトル: 分割書き出し\n# シナリオ\n- a.md\n- b.md");
+  await page.click("#scnRename"); await page.fill("#scnName", "a.md"); await page.press("#scnName", "Enter");
+  await page.click("#scnAdd"); await page.fill("#scnName", "b.md"); await page.press("#scnName", "Enter");
+  await setSources(page, "二つ目のファイル。\n@終了");
+  const out = await exportGame(page, "split");
+  const D = gameData(out.dir);
+  expect(D.scenario).toBe("# はじまり\n一つ目のファイル。\n二つ目のファイル。\n@終了");
+  expect(D.files).toEqual([{ name: "a.md", text: "# はじまり\n一つ目のファイル。" }, { name: "b.md", text: "二つ目のファイル。\n@終了" }]);
+  const game = await context.newPage();
+  await game.goto(out.url); await game.click("#startBtn");
+  await advanceUntil(game, async () => (await stageText(game)) === "二つ目のファイル。", { max: 4 });
+  // 別のシナリオにしてから、zip の検証で読み戻す
+  await page.click("#scnDel"); await page.click("#scnDel");
+  await setSources(page, "別の内容。");
+  await page.setInputFiles("#relFile", out.zipPath); await page.waitForTimeout(1200);
+  await expect(page.locator("#relSame")).not.toHaveText("エディタの内容と同じ");
+  await page.click("#relLoad"); await page.click("#relLoad");
+  await expect(page.locator("#relSame")).toHaveText("エディタの内容と同じ");
+  expect(await page.$$eval("#scnFile option", os => os.map(o => o.textContent))).toEqual(["a.md", "b.md"]);
+});

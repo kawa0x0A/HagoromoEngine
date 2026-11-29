@@ -53,6 +53,16 @@ function renderOutline() {
       <div class="${bad.length ? "warn" : ""}"><span>たどり着けないラベル</span><b>${bad.length}</b></div>
     </div>
     <p>読む時間は、1分に${READ_PER_MIN}字読むとしたときの、すべてのルートを合わせた目安です。</p>
+    ${scnMulti() ? `<h3>ファイル</h3>
+    <p>config.md の # シナリオ の順につなげています。ファイルの最後に @ジャンプ や @終了 がないときは、次のファイルの先頭に続きます。</p>
+    <div class="tw"><table class="atable"><tr><th>ファイル</th><th>文字数</th><th>台詞</th><th>最後まで来たら</th></tr>
+    ${scnMap().map((m, k, all) => {
+      const ns = prog.nodes.filter(n => n.type === "text" && n.line >= m.start && n.line < m.start + m.lines);
+      const ft = scnFallThrough().find(x => x.fi === m.fi);
+      return `<tr><td>${link(m.name, m.start)}</td><td class="n">${ns.reduce((a, n) => a + textChars(n), 0).toLocaleString()}</td><td class="n">${ns.filter(n => n.speaker).length}</td>
+        <td>${k === all.length - 1 ? '<span class="sub">終わり</span>' : ft && ft.continues ? `<span class="cont">→ 次の「${esc(ft.to)}」へ続く</span>` : '<span class="sub">ここで分かれる（ジャンプ・終了）</span>'}</td></tr>`;
+    }).join("")}
+    </table></div>` : ""}
     <h3>ラベル</h3>
     <p>冒頭からたどった順に、そのラベルから次のラベルまでの分量と行き先を並べています。名前を押すとその行に移ります。</p>
     <div class="tw"><table class="atable otable"><tr><th>ラベル</th><th>文字数</th><th>台詞</th><th>行き先</th></tr>
@@ -68,7 +78,7 @@ function renderOutline() {
     ${[...chars].sort((a, b) => b[1].chars - a[1].chars).map(([name, c]) => `<tr><td>${esc(name)}${cfg.chars[name] ? "" : '<span class="sub">config.md にいない</span>'}</td><td class="n">${c.lines}</td><td class="n">${c.chars.toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? `<td class="n">${c.voice}/${c.lines}</td>` : ""}</tr>`).join("")}
     <tr><td><span class="sub">地の文</span></td><td class="n">${narr.length}</td><td class="n">${narr.reduce((a, n) => a + textChars(n), 0).toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? "<td></td>" : ""}</tr>
     </table></div>`;
-  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+  box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
   $("#scriptTxt").addEventListener("click", () => exportScript("txt"));
   $("#scriptHtml").addEventListener("click", () => exportScript("html"));
   renderProof();

@@ -25,10 +25,18 @@
       <button class="tab" role="tab" id="tab-ref" aria-selected="false" type="button">書き方</button>
       <span class="chip" id="status">行 1</span>
     </div>
+    <div class="filebar" id="fileBar">
+      <select id="scnFile" aria-label="シナリオのファイル" title="シナリオのファイル（config.md の # シナリオ の順）"></select>
+      <button class="btn sm" id="scnAdd" type="button" title="シナリオのファイルを追加">＋ 追加</button>
+      <button class="btn sm" id="scnRename" type="button">名前を変更</button>
+      <button class="btn sm" id="scnDel" type="button">削除</button>
+      <span class="scn-form" id="scnForm" hidden><input id="scnName" type="text" aria-label="ファイル名" autocomplete="off" spellcheck="false"><button class="btn sm primary" id="scnOk" type="button">決定</button><button class="btn sm" id="scnCancel" type="button">やめる</button></span>
+    </div>
     <div class="findbar" id="findBar" role="search" hidden>
       <input id="findQ" type="search" placeholder="検索" aria-label="検索" autocomplete="off">
       <input id="findR" type="text" placeholder="置換" aria-label="置換後の文字" autocomplete="off">
       <label class="toggle sm" title="正規表現で探す（置換では $1 などが使えます）"><input type="checkbox" id="findRe"> .*</label>
+      <label class="toggle sm" id="findAllWrap" title="シナリオのすべてのファイルから探す" hidden><input type="checkbox" id="findAll"> 全ファイル</label>
       <span class="chip" id="findCount"></span>
       <button class="btn sm" id="findPrev" type="button" title="前へ（Shift+Enter）" aria-label="前へ">↑</button>
       <button class="btn sm" id="findNext" type="button" title="次へ（Enter）" aria-label="次へ">↓</button>
@@ -55,6 +63,13 @@
         <tr><td><code>｜漢字《かんじ》</code>、<code>漢字《かんじ》</code></td><td>ルビ。<code>｜</code>を省くと、直前に続く漢字に振ります</td></tr>
         <tr><td><code>[wait 500]</code> など</td><td>台詞の途中に入れる演出。<code>[揺れ]</code> <code>[flash]</code> <code>[改行]</code></td></tr>
       </table></div>
+      <h3>シナリオを複数のファイルに分ける</h3>
+      <p>長い作品は、章ごとなどにファイルを分けられます。エディタの上の「＋ 追加」でファイルを足し、一覧から切り替えます。ファイルは <code>config.md</code> の <code># シナリオ</code> に書いた順につなげて、1本のシナリオとして動きます（ファイルを足すと自動で書き足します。書いていないファイルは最後につなげます）。</p>
+      <pre><code># シナリオ
+- 01_プロローグ.md
+- 02_一章.md
+- 03_二章.md</code></pre>
+      <p>ラベルは全ファイル共通の名前で、<code>@ジャンプ</code> や選択肢でどのファイルのラベルにも飛べます（同じ名前はエラーになります）。ファイルの最後まで来たら、次のファイルの先頭に続きます。そこで分かれたいときは、最後に <code>@ジャンプ</code> か <code>@終了</code> を書きます。どこで次のファイルに続くかは「構成」タブで確かめられます。チェック欄やデバッグパネルの場所は「ファイル名:行」で表し、押すとそのファイルに移ります。検索と置換では「全ファイル」をオンにすると、すべてのファイルから探します。作業フォルダでは、直下の <code>scenario.md</code> と <code>scenario/</code> フォルダの <code>.md</code> をシナリオとして読み書きし、追加したファイルは <code>scenario/</code> に作ります。</p>
       <h3>命令（日本語・英語どちらでも）</h3>
       <div class="tw"><table>
         <tr><th>命令</th><th>例</th></tr>
@@ -192,7 +207,7 @@
       <p><b>表記のゆれ</b>：「構成」タブで、三点リーダ（「……」と 2つ続けているか、「...」「・・・」がないか）、ダッシュ（「――」）、「！」「？」のあとの全角スペース、波ダッシュ（〜 と ～）・感嘆符と疑問符・数字の全角と半角の混在を調べます。「まとめて置換…」を押すと検索と置換の欄に入るので、見つかった箇所を確かめてから置換します（Ctrl+Z で戻せます）。</p>
       <p><b>台本の書き出し</b>：「構成」タブの「台本を書き出す」で、読み合わせ用の台本を作ります。台詞と地の文を並べ、背景・登場・BGM・効果音などの演出はト書き（かっこ書き）に、選択肢と分岐は流れがわかる形にします。テキストと、印刷しやすい HTML（行番号・ボイス ID つき）を選べます。</p>
       <h3>作業フォルダ</h3>
-      <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code> と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
+      <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code>（と <code>scenario/</code> フォルダの <code>.md</code>）と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
       <p>Firefox や Safari、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込み、シナリオはブラウザの中に保存されます。</p>
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>

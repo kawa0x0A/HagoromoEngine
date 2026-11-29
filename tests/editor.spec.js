@@ -636,3 +636,119 @@ test("表記のゆれ（まとめて置換）と、読み合わせ用の台本�
   expect(html).toContain('<span class="who">あかね<small>（笑）</small></span>');
   expect(errors).toEqual([]);
 });
+
+test("シナリオを複数のファイルに分ける：追加・順番・続き・場所の表示・全ファイル検索・名前の変更と削除", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n最初の行。", "# 設定\n- タイトル: 分割");
+  const opts = () => page.$$eval("#scnFile option", os => os.map(o => o.textContent));
+  // ファイルを追加すると、config.md に # シナリオ ができる
+  await page.click("#scnAdd");
+  await expect(page.locator("#scnName")).toHaveValue("02_新しい章.md");
+  await page.fill("#scnName", "02_一章"); await page.press("#scnName", "Enter");
+  expect(await opts()).toEqual(["scenario.md", "02_一章.md"]);
+  await expect(page.locator("#tab-scenario")).toHaveText("02_一章.md");
+  expect(await page.inputValue("#src-config")).toContain("# シナリオ\n<!-- つなげる順にファイルを並べます -->\n- scenario.md\n- 02_一章.md");
+  await setSources(page, "# 一章\n一章の最初。\n# はじまり\n@終了");
+  // ラベルは全ファイル共通。場所は「ファイル名:行」で出し、押すとそのファイルに移る
+  await expect(page.locator("#problems")).toContainText("02_一章.md:3");
+  await expect(page.locator("#problems")).toContainText("ラベル「はじまり」が重複しています");
+  await page.selectOption("#scnFile", { label: "scenario.md" });
+  await expect(page.locator("#src-scenario")).toHaveValue("# はじまり\n最初の行。");
+  await page.locator("#problems button", { hasText: "02_一章.md:3" }).click();
+  await expect(page.locator("#tab-scenario")).toHaveText("02_一章.md");
+  await setSources(page, "# 一章\n一章の最初。\nあかね「次へ」\n@終了");
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  // 最初のファイルの最後から、次のファイルに続く
+  await page.click("#playTop");
+  await expect.poll(() => stageText(page)).toBe("最初の行。");
+  await advanceUntil(page, async () => (await stageText(page)) === "一章の最初。", { max: 4 });
+  expect(await page.evaluate(() => player.pos.line)).toBe(4); // つなげた1本の中の行
+  // カーソルのある行から（ほかのファイルでも）
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.focus(); t.setSelectionRange(t.value.indexOf("あかね"), t.value.indexOf("あかね")); });
+  await page.click("#playCursor");
+  await expect.poll(() => stageText(page)).toBe("「次へ」");
+  await expect(page.locator("#ed-scenario .ln.cur")).toHaveText("あかね「次へ」");
+  // 構成タブ：ファイルごとの分量と、次のファイルへ続く箇所
+  await page.click("#tab-outline");
+  await expect(page.locator("#ed-outline")).toContainText("→ 次の「02_一章.md」へ続く");
+  // 順番は config.md の # シナリオ で決まる
+  await page.click("#tab-config");
+  await page.evaluate(() => { const c = document.querySelector("#src-config"); c.value = c.value.replace("- scenario.md\n- 02_一章.md", "- 02_一章.md\n- scenario.md"); c.dispatchEvent(new Event("input")); });
+  await page.waitForTimeout(700);
+  expect(await opts()).toEqual(["02_一章.md", "scenario.md"]);
+  await page.click("#playTop");
+  await expect.poll(() => stageText(page)).toBe("一章の最初。");
+  // 全ファイルから探して置き換える
+  await page.click("#tab-scenario");
+  await page.locator("#src-scenario").focus(); await page.keyboard.press("Control+f");
+  await page.check("#findAll"); await page.fill("#findQ", "最初");
+  await expect(page.locator("#findCount")).toHaveText(/^\d \/ 2/); // 両方のファイルで見つかる
+  const tabs = new Set();
+  for (let k = 0; k < 2; k++) { await page.click("#findNext"); tabs.add(await page.textContent("#tab-scenario")); }
+  expect([...tabs].sort()).toEqual(["02_一章.md", "scenario.md"]); // 次へで、別のファイルの箇所に移る
+  await page.fill("#findR", "始め"); await page.click("#findRepAll");
+  await expect(page.locator("#findCount")).toHaveText("見つかりません");
+  await page.click("#findClose");
+  // ブラウザを読み直しても残る
+  await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached(); await page.waitForTimeout(400);
+  expect(await opts()).toEqual(["02_一章.md", "scenario.md"]);
+  await page.selectOption("#scnFile", { label: "scenario.md" });
+  await expect(page.locator("#src-scenario")).toHaveValue("# はじまり\n始めの行。");
+  // 名前の変更と削除は、config.md の # シナリオ にも反映する
+  await page.click("#scnRename"); await page.fill("#scnName", "00_序章.md"); await page.press("#scnName", "Enter");
+  await expect.poll(() => page.inputValue("#src-config")).toContain("- 02_一章.md\n- 00_序章.md");
+  await page.click("#scnDel"); await page.click("#scnDel"); // 2回押すと削除
+  expect(await opts()).toEqual(["02_一章.md"]);
+  expect(await page.inputValue("#src-config")).not.toContain("00_序章.md");
+  await expect(page.locator("#scnDel")).toBeDisabled(); // 最後の1つは消せない
+  expect(errors).toEqual([]);
+});
+
+test("シナリオを複数のファイルに分ける：作業フォルダの scenario/ フォルダ", async ({ page }) => {
+  await page.addInitScript(() => {
+    const mkFile = (name, data, t) => ({ kind: "file", name, data, t: t || Date.now() });
+    const mkDir = name => ({ kind: "dir", name, items: new Map() });
+    const wrap = node => node.kind === "dir" ? {
+      kind: "directory", name: node.name,
+      async *entries() { for (const [n, c] of node.items) yield [n, wrap(c)]; },
+      async getFileHandle(n, o) { let c = node.items.get(n); if (!c || c.kind !== "file") { if (!(o && o.create)) throw new DOMException("nf", "NotFoundError"); c = mkFile(n, ""); node.items.set(n, c); } return wrap(c); },
+      async getDirectoryHandle(n, o) { let c = node.items.get(n); if (!c || c.kind !== "dir") { if (!(o && o.create)) throw new DOMException("nf", "NotFoundError"); c = mkDir(n); node.items.set(n, c); } return wrap(c); },
+      async removeEntry(n) { node.items.delete(n); },
+      async queryPermission() { return "granted"; }, async requestPermission() { return "granted"; },
+    } : {
+      kind: "file", name: node.name,
+      async getFile() { return new File([node.data], node.name, { lastModified: node.t }); },
+      async createWritable() { let buf = ""; return { async write(x) { buf += x; }, async close() { node.data = buf; node.t = Date.now(); } }; },
+    };
+    const root = mkDir("Long"), sd = mkDir("scenario");
+    sd.items.set("01_序章.md", mkFile("01_序章.md", "# 序章\n序章です。", 1000));
+    sd.items.set("02_一章.md", mkFile("02_一章.md", "# 一章\n一章です。", 1000));
+    root.items.set("scenario", sd);
+    root.items.set("config.md", mkFile("config.md", "# 設定\n- タイトル: 長編\n# シナリオ\n- 02_一章.md\n- 01_序章.md", 1000));
+    window.__sd = sd;
+    window.showDirectoryPicker = async () => wrap(root);
+  });
+  const errors = await openEditor(page);
+  await page.click("#openFolder"); await page.waitForTimeout(800);
+  const opts = () => page.$$eval("#scnFile option", os => os.map(o => o.textContent));
+  expect(await opts()).toEqual(["02_一章.md", "01_序章.md"]); // config.md の順
+  await expect.poll(() => stageText(page)).toBe("一章です。");
+  // 編集したファイルだけを保存する
+  await page.selectOption("#scnFile", { label: "01_序章.md" });
+  await page.evaluate(() => { const s = document.querySelector("#src-scenario"); s.value += "\n書き足した。"; s.dispatchEvent(new Event("input")); });
+  await expect.poll(() => page.evaluate(() => window.__sd.items.get("01_序章.md").data)).toBe("# 序章\n序章です。\n書き足した。");
+  // 追加したファイルは scenario/ に作る
+  await page.click("#scnAdd"); await page.fill("#scnName", "03_二章.md"); await page.press("#scnName", "Enter");
+  await expect.poll(() => page.evaluate(() => [...window.__sd.items.keys()].sort())).toEqual(["01_序章.md", "02_一章.md", "03_二章.md"]);
+  // ほかのエディタで置いたファイルも取り込む
+  await page.evaluate(() => { window.__sd.items.set("04_終章.md", { kind: "file", name: "04_終章.md", data: "# 終章\nおわり。", t: Date.now() }); });
+  await expect.poll(opts, { timeout: 6000 }).toContain("04_終章.md");
+  // 削除するとフォルダからも消える
+  await page.selectOption("#scnFile", { label: "03_二章.md" });
+  await page.click("#scnDel"); await page.click("#scnDel");
+  await expect.poll(() => page.evaluate(() => window.__sd.items.has("03_二章.md"))).toBe(false);
+  await page.waitForTimeout(2500); // 取り込みの確認が走っても、消したファイルは戻らない
+  expect(await opts()).not.toContain("03_二章.md");
+  expect(errors).toEqual([]);
+});
