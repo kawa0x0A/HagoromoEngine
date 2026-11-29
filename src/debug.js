@@ -1,6 +1,6 @@
 
 // ---------- デバッグパネル（エンジンの「観察される口」につなぐだけ） ----------
-const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり", screen: "画面", video: "動画" };
+const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり", screen: "画面", video: "動画", input: "名前入力" };
 const POS_JA = { left: "左", center: "中央", right: "右" };
 let dockTab = "problems";
 // デバッグパネルが観察する相手。エディタのプレビューか、読み込んだリリース版

@@ -8,7 +8,7 @@ const CMD_HELP = [
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
   ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
   ["レイヤー", "レイヤー 名前 画像 横= 縦= 拡大= 時間="], ["レイヤー消去", "レイヤー消去 名前"], ["画面", "画面 名前（# 画面）"],
-  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"],
+  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"], ["名前入力", "名前入力 変数 既定=名前 最大=8（確認=なし で確認を省く）"],
 ];
 const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "終了", "でなければ", "ここまで", "タイマー停止", "回想終わり"]);
 const INLINE_HELP = [["待つ", "[待つ 500] 途中で止める"], ["v", "[v 001] この台詞のボイス"], ["効果音", "[効果音 名前]"], ["揺れ", "[揺れ]"], ["フラッシュ", "[フラッシュ]"], ["改行", "[改行]"]];
@@ -18,7 +18,7 @@ const uniq = a => [...new Set(a.filter(Boolean))];
 function scenarioNames() {
   const p = prog || { nodes: [], labels: {} }, c = cfg || { chars: {} };
   const speakers = uniq([...Object.keys(c.chars), ...p.nodes.filter(n => n.type === "text" && n.speaker).map(n => n.speaker)]);
-  const vars = uniq(p.nodes.filter(n => n.type === "cmd" && n.name === "set" && n.var).map(n => n.var));
+  const vars = uniq(p.nodes.filter(n => n.type === "cmd" && ((n.name === "set" && n.var) || (n.name === "nameinput" && n.args[0]))).map(n => n.var || n.args[0]));
   const layers = uniq(p.nodes.filter(n => n.type === "cmd" && n.name === "layer").map(n => n.args[0]));
   return { speakers, vars, layers, labels: Object.keys(p.labels) };
 }
@@ -63,7 +63,7 @@ function completionsFor(which, before) {
       hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
       jump: k === 0 && N.labels, video: k === 0 && Object.keys(c.videos), scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
-      set: k === 0 && N.vars, if: N.vars, elseif: N.vars,
+      set: k === 0 && N.vars, nameinput: k === 0 && N.vars, if: N.vars, elseif: N.vars,
     }[name];
     return list ? at(typed, words(uniq(list), typed, x => ({ label: x, insert: name === "chara" && k === 0 ? x + " " : x, again: name === "chara" && k === 0 }))) : null;
   }

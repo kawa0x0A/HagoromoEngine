@@ -559,3 +559,50 @@ test("BGM のループ位置・動画（飛ばす／飛ばせない）・音声�
   await expect(row("clip.webm")).toContainText("1.5秒");
   expect(errors).toEqual([]);
 });
+
+test("名前入力：入力・使えない文字と文字数・確認・表示名・記録に残さない・次回の初期値", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "@名前入力 主人公 既定=ユウ 最大=5\n{主人公}、よろしく。\n主人公「僕は{主人公}だ」\n- {主人公}でいく → 次\n# 次\nおしまい。",
+    "# キャラクター\n## 主人公\n- 表示名: {主人公}\n- 色: #88aaff");
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop");
+  const box = page.locator("#stage .namein"), input = box.locator(".ni-input");
+  await expect(input).toHaveValue("ユウ");
+  expect(await page.evaluate(() => player.state)).toBe("input");
+  await page.click("#stage .msg", { force: true, position: { x: 5, y: 5 } }); // 外を押しても進まない
+  await input.focus(); await page.keyboard.press("a"); // キー操作（A でオート）は入力欄の中では効かない
+  expect(await page.evaluate(() => player.autoPlay)).toBe(false);
+  // シナリオの記号は入らず、上限の5文字まで
+  await input.fill("  [アキ」ラ太郎長い名前 ");
+  await expect(input).toHaveValue("アキラ太郎");
+  await expect(box.locator(".ni-note")).toHaveText("5 / 5");
+  await page.keyboard.press("Enter");
+  await expect(box.locator(".ni-title")).toHaveText("「アキラ太郎」でよろしいですか？");
+  await box.locator(".ni-reset").click(); // いいえ → 入力に戻る
+  await expect(input).toBeVisible(); await expect(input).toHaveValue("アキラ太郎");
+  await box.locator(".ni-ok").click(); await box.locator(".ni-ok").click(); // 決定 → はい
+  await expect(box).toHaveCount(0);
+  await expect.poll(() => stageText(page)).toBe("アキラ太郎、よろしく。");
+  await advanceUntil(page, async () => (await stageText(page)).includes("僕は"), { max: 4 });
+  expect(await page.textContent("#stage .name")).toBe("アキラ太郎"); // 表示名
+  await advanceUntil(page, async () => (await page.locator("#stage .choices button").count()) > 0, { max: 4 });
+  expect(await page.textContent("#stage .choices button")).toBe("アキラ太郎でいく");
+  // 不具合報告の記録には、入力した名前を残さない
+  const rep = await page.evaluate(() => player.report());
+  expect(rep.vars["主人公"]).toBe("ユウ");
+  expect(JSON.stringify(rep)).not.toContain("アキラ");
+  // 次に遊ぶときは前回の名前が初期値。空欄で決めると既定の名前
+  await page.click("#playTop");
+  await expect(input).toHaveValue("アキラ太郎");
+  await input.fill(""); await box.locator(".ni-ok").click();
+  await expect(box.locator(".ni-title")).toHaveText("「ユウ」でよろしいですか？");
+  await box.locator(".ni-ok").click();
+  await expect.poll(() => stageText(page)).toBe("ユウ、よろしく。");
+  // 途中から再生するときは尋ねない
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.focus(); t.setSelectionRange(t.value.indexOf("主人公「"), t.value.indexOf("主人公「")); });
+  await page.click("#playCursor");
+  await expect.poll(() => stageText(page)).toContain("僕はユウだ");
+  await expect(box).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

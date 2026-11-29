@@ -21,6 +21,7 @@ defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("voice", ["v", "ボイス"]);
 defCmd("video", ["動画", "ムービー", "movie"]);
+defCmd("nameinput", ["名前入力", "name-input", "input-name"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
@@ -31,7 +32,7 @@ defCmd("elseif", ["elif", "でなければもし"]);
 defCmd("else", ["でなければ"]);
 defCmd("endif", ["ここまで"]);
 
-const KEY = { skip: "skip", "スキップ": "skip", fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
+const KEY = { skip: "skip", "スキップ": "skip", "既定": "def", default: "def", "最大": "max", max: "max", "確認": "confirm", confirm: "confirm", fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
   time: "time", "時間": "time", color: "color", "色": "color", power: "power", "強さ": "power",
   x: "x", "横": "x", y: "y", "縦": "y", scale: "scale", "拡大": "scale", rotate: "rotate", "回転": "rotate",
   opacity: "opacity", "透明度": "opacity", blend: "blend", "合成": "blend", z: "z", "重なり": "z",
@@ -99,7 +100,7 @@ const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name"
   "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font" };
 const UI_IMAGE_KEYS = ["msg", "name", "choice", "choiceOn", "wait"];
 // エンジン側の文言。キーは日本語の既定の文言そのもの。config.md の # 文言 で差し替えられる
-const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み中…", "メニュー", "タイトルに戻る", "閉じる", "コピー",
+const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻す", "「{name}」でよろしいですか？", "はい", "いいえ", "はじめる", "最初から", "おわり", "読み込み中…", "メニュー", "タイトルに戻る", "閉じる", "コピー",
   "オフライン用に全部ダウンロード（{size}）", "ダウンロード済み", "ダウンロード中… {done} / {total}", "通信が切れても最後まで遊べます。",
   "ダウンロードできませんでした。通信を確認して、もう一度押してください。",
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
@@ -113,7 +114,7 @@ function tr(cfg, key, args) {
   return s;
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
-  "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+  "表示名": "display", display: "display", "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
 // BGM のループ位置と、時刻（秒・分:秒）
 const RE_LOOP = /\s*(?:ループ|loop)\s*[=＝]\s*([\d.:：]+)(?:\s*[-~〜～]\s*([\d.:：]+))?/i;
 function parseTime(t) {
@@ -444,6 +445,7 @@ function parseConfig(src) {
         const xy = parseXY(v);
         if (xy) c.facePos = { ...xy, line }; else cfg.problems.push({ file: "config", line, level: "warn", msg: "顔の位置は「横=412 縦=180」の形で書いてください" });
       }
+      else if (sub !== "faces" && pk === "display") c.display = v;
       else if (sub !== "faces" && pk === "color") c.color = v;
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;

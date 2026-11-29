@@ -131,7 +131,7 @@ test("最小構成とコード圧縮：使わない機能が外れ、最後ま�
   const mini = await exportGame(page, "min-z");
   const plainHtml = fs.readFileSync(path.join(plain.dir, "index.html"), "utf8"), miniHtml = fs.readFileSync(path.join(mini.dir, "index.html"), "utf8");
   // 外した機能の中身が入っていない（呼び出し先は「何もしない同名の関数」として残る）
-  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source", "set-panel", "showLayered", "LoopBgm", "videoPrep"]) expect(plainHtml).not.toContain(w);
+  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source", "set-panel", "showLayered", "LoopBgm", "videoPrep", "ni-panel"]) expect(plainHtml).not.toContain(w);
   expect(miniHtml.length).toBeLessThan(plainHtml.length * 0.8);
   for (const out of [plain, mini]) {
     const game = await context.newPage();
@@ -314,5 +314,21 @@ test("動画と BGM のループ：書き出したゲームで流れ、動画は
   await expect(game.locator(".movie video")).toBeVisible();
   await game.waitForTimeout(300); await game.click(".movie");
   await expect.poll(() => stageText(game)).toBe("おしまい。");
+  expect(errors).toEqual([]);
+});
+
+test("名前入力：書き出したゲームで名前を入れ、表示名と文中に出る", async ({ page, context }) => {
+  await openEditor(page);
+  await setSources(page, "@名前入力 主人公 既定=ユウ 確認=なし\n主人公「{主人公}です」\nおしまい。", "# キャラクター\n## 主人公\n- 表示名: {主人公}");
+  const out = await exportGame(page, "name");
+  expect(gameData(out.dir).features).toEqual(expect.arrayContaining(["nameinput", "flags"]));
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  await game.locator(".ni-input").fill("ミナ");
+  await game.keyboard.press("Enter"); // 確認=なし ならすぐ決まる
+  await expect.poll(() => stageText(game)).toBe("「ミナです」");
+  expect(await game.textContent(".name")).toBe("ミナ");
   expect(errors).toEqual([]);
 });

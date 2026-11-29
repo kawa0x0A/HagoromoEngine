@@ -20,6 +20,7 @@ const FEATURES = {
   voice: "ボイス",
   parts: "立ち絵の重ね合わせ（体＋顔・服装）",
   video: "動画",
+  nameinput: "名前入力",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -33,6 +34,7 @@ function detectFeatures(prog, cfg, u) {
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
+    if (c.name === "nameinput") { mark("nameinput", `@${c.head}（${where}）`); mark("flags", `@${c.head}（${where}。入力した名前を変数に入れる）`); }
     if (c.name === "screen") {
       mark("screens", `@${c.head}（${where}）`);
       for (const a of screenAssets(cfg, c.args[0])) if (!resolveFile(a.path) && a.kind === "img") mark("placeholders", `画面「${c.args[0]}」の画像「${a.path}」がない`);
@@ -62,6 +64,7 @@ function detectFeatures(prog, cfg, u) {
     else if (n.type === "choice") n.options.forEach(o => { if (o.cond || hasText(o.text)) mark("flags", `条件か {変数} を含む選択肢（scenario.md:${o.line}）`); });
     else if (n.type === "text") {
       if (n.speaker && hasText(n.speaker)) mark("flags", `{変数} を含む名前（${where}）`);
+      if (n.speaker && cfg.chars[n.speaker] && cfg.chars[n.speaker].display && hasText(cfg.chars[n.speaker].display)) mark("flags", `{変数} を含む表示名（「${n.speaker}」、config.md:${cfg.chars[n.speaker].line}）`);
       n.segs.forEach(s => { if (s.t === "c") seeCmd(s.c, where); else if (hasText(s.s)) mark("flags", `{変数} を含む文章（${where}）`); });
       const ch = n.speaker && cfg.chars[n.speaker];
       if (hasBody(ch)) mark("parts", `「${n.speaker}」の体と顔（${where}）`);

@@ -30,6 +30,10 @@ function validate(prog, cfg) {
       }
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "video": if (!a0) P.push({ file, line: c.line, level: "error", msg: "動画の名前がありません" }); else if (!cfg.videos[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `動画「${a0}」が config.md の # 動画 にありません` }); break;
+      case "nameinput":
+        if (!a0) P.push({ file, line: c.line, level: "error", msg: "名前を入れる変数がありません（例：@名前入力 主人公 既定=ユウ）" });
+        else if (c.opts.max != null && !(num(c.opts.max, 0) >= 1)) P.push({ file, line: c.line, level: "warn", msg: "最大は 1 以上の数で書いてください" });
+        break;
       case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
       case "scene": if (!cfg.scenes[a0]) P.push({ file, line: c.line, level: "error", msg: `場面「${a0 || ""}」が config.md にありません` }); break;
@@ -109,12 +113,13 @@ function validate(prog, cfg) {
   for (const n of prog.nodes) {
     if (n.type === "cmd") {
       if (n.name === "set" && !n.bad) { setVars.add(n.var); readExpr(n.expr, n.line); }
+      if (n.name === "nameinput" && n.args[0]) setVars.add(toHalf(n.args[0]));
       if ((n.name === "if" || n.name === "elseif") && !n.bad) {
         readExpr(n.expr, n.line);
         if (n.target) label(n.target, n.line);
       }
     } else if (n.type === "choice") n.options.forEach(o => { readText(o.text, o.line); if (o.cond) readExpr(o.cond, o.line); });
-    else if (n.type === "text") { if (n.speaker) readText(n.speaker, n.line); n.segs.forEach(sg => { if (sg.t === "s") readText(sg.s, n.line); }); }
+    else if (n.type === "text") { if (n.speaker) readText((cfg.chars[n.speaker] && cfg.chars[n.speaker].display) || n.speaker, n.line); n.segs.forEach(sg => { if (sg.t === "s") readText(sg.s, n.line); }); }
   }
   const warned = new Set();
   for (const r of reads) {

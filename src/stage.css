@@ -16,7 +16,9 @@
 .chara { position: absolute; bottom: 0; height: 90%; transform: translateX(-50%); transition: left .35s ease, filter .2s; }
 .stage.portrait .chara { height: 68%; bottom: 24%; }
 .chara img { height: 100%; width: auto; display: block; pointer-events: none; }
+/*#if parts*/
 .chara img.face { position: absolute; height: auto; }
+/*#end*/
 .chara.pos-left { left: 24%; } .chara.pos-center { left: 50%; } .chara.pos-right { left: 76%; }
 .stage.portrait .chara.pos-left { left: 28%; } .stage.portrait .chara.pos-right { left: 72%; }
 .chara.dim { filter: brightness(.7) saturate(.85); }
@@ -188,6 +190,20 @@
 .gal-counter { position: absolute; right: 2%; bottom: 3%; font-size: calc(var(--fs) * .6); color: #fff; background: rgba(0,0,0,.55); border-radius: 99px; padding: .1em .8em; }
 .gal-counter:empty { display: none; }
 /*#end*/
+/*#if video*/
 /* 動画：画面全体に重ね、余白は黒 */
 .movie { position: absolute; inset: 0; z-index: 40; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .movie video { width: 100%; height: 100%; object-fit: contain; display: block; }
+/*#end*/
+/*#if nameinput*/
+/* 名前入力：メッセージ枠の上に出す */
+.namein { position: absolute; inset: 0; z-index: 35; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }
+.ni-panel { width: min(420px, 86%); padding: 20px 22px; border-radius: 12px; background: rgba(16, 20, 30, .94); color: #f3f5fa; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); display: grid; gap: 12px; }
+.ni-title { margin: 0; font-size: 17px; text-align: center; }
+.ni-input { font: inherit; font-size: 20px; padding: 10px 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .08); color: inherit; text-align: center; }
+.ni-input:focus { outline: 2px solid var(--accent-game, #7ea2ff); }
+.ni-note { margin: -4px 0 0; font-size: 12.5px; opacity: .75; text-align: center; }
+.ni-btns { display: flex; gap: 10px; justify-content: center; }
+.ni-btns button { font: inherit; padding: 8px 20px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .1); color: inherit; cursor: pointer; }
+.ni-btns .ni-ok { background: #f3f5fa; color: #141824; }
+/*#end*/

@@ -533,9 +533,25 @@ class Player {
       start: this.trace ? this.trace.start : 0,
       choices: this.trace ? this.trace.choices.slice() : [],
       pos: { index: p.index ?? null, line: p.line ?? null, label: p.index == null ? null : this.labelAt(p.index) },
-      state: this.state, vars: { ...this.vars },
-      log: this.log.slice(-80).map(ev => { const o = { ...ev }; delete o.time; return o; }),
+      state: this.state, vars: this.maskNames({ ...this.vars }),
+      log: this.log.slice(-80).map(ev => { const o = { ...ev }; delete o.time; return this.maskNames(o, true); }),
     };
+  }
+  // 入力された名前は記録に残さない（変数は既定の名前に戻し、文中の名前は {変数} に置き換える）。再現でも既定の名前で進む
+  maskNames(o, isEvent) {
+    /*#if nameinput*/
+    const nv = this.nameVars || {};
+    for (const [k, def] of Object.entries(nv)) {
+      const v = this.vars[k];
+      if (!isEvent) { if (k in o) o[k] = def; continue; }
+      if (o.type === "var" && o.name === k) { o.to = def; delete o.from; }
+      if (v && v !== def) for (const f of ["text", "options"]) {
+        if (typeof o[f] === "string") o[f] = o[f].split(v).join(`{${k}}`);
+        else if (Array.isArray(o[f])) o[f] = o[f].map(x => typeof x === "string" ? x.split(v).join(`{${k}}`) : x);
+      }
+    }
+    /*#end*/
+    return o;
   }
   replay(rec, prog = this.prog, cfg = this.cfg) {
     this.start(prog, cfg, rec.start || 0, { replay: rec });
@@ -557,7 +573,7 @@ class Player {
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
     if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
-    if (this.state === "screen" || this.settingsOpen) return;
+    if (this.state === "screen" || this.state === "input" || this.settingsOpen) return;
     /*#if comfort*/
     if (this.suppressClick) { this.suppressClick = false; return; }
     if (!this.blEl.hidden) return this.closeBacklog();
@@ -935,6 +951,7 @@ class Player {
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
       case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
       case "video": if (!inst) await this.playVideo(a[0], o); break;
+      case "nameinput": await this.nameInput(c, inst); break;
       case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
       case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
       case "flash": if (!inst && this.ts) await this.flash(o.color ?? a[0] ?? "#fff", this.T(parseMs(o.time ?? a[1], 300))); break;
@@ -1582,7 +1599,7 @@ class Player {
     const ch = n.speaker ? this.cfg.chars[n.speaker] : null;
     if (n.speaker) {
       if (ch) await this.showChara(n.speaker, n.face, null, instant ? 0 : this.T(200));
-      this.nameEl.textContent = interp(n.speaker, this.vars); this.nameEl.hidden = false;
+      this.nameEl.textContent = interp((ch && ch.display) || n.speaker, this.vars); this.nameEl.hidden = false; // 表示名（{主人公} など）があればそちら
       this.nameEl.style.setProperty("--nc", (ch && ch.color) || "#c9d1e0");
     } else this.nameEl.hidden = true;
     this.setSpeaking(ch ? n.speaker : null);
@@ -1763,5 +1780,66 @@ class Player {
   stopVideo() {}
   /*#else*/
   prepareVideos() {} async playVideo() {} stopVideo() {}
+  /*#end*/
+  /*#if nameinput*/
+  // ---- 名前入力：端末のキーボードで入力し、確認してから変数に入れる ----
+  async nameInput(c, inst) {
+    const key = toHalf(c.args[0] || ""), o = c.opts;
+    if (!key || (inst && isGlobalVar(key))) return;
+    const def = String(o.def ?? ""), max = Math.max(1, Math.round(num(o.max, 8)));
+    (this.nameVars = this.nameVars || {})[key] = def;
+    const store = "hagoromo.name." + (this.cfg.settings.title || "") + "|" + key;
+    let v = def;
+    // 途中からの再生・記録の再現・自動送りでは尋ねずに既定の名前で進む
+    if (!inst && !this.rp && !this.auto) {
+      /*#if comfort*/this.setSkip(false); this.setAutoPlay(false);/*#end*/
+      v = await this.askName(lsGet(store) ?? def, def, max, parseBool(o.confirm, true) !== false);
+      if (v !== def) lsSet(store, v);
+    }
+    const from = hasVar(this.vars, key) ? this.vars[key] : undefined;
+    this.vars[key] = v;
+    /*#if flags*/
+    if (isGlobalVar(key) && !inst) this.saveGlobals();
+    /*#end*/
+    this.emit("var", { line: c.line, name: key, from, to: v }, inst);
+  }
+  askName(initial, def, max, confirm) {
+    const T = (k, a) => tr(this.cfg, k, a), gen = this.tok, prev = this.state;
+    const chars = t => typeof Intl !== "undefined" && Intl.Segmenter ? [...new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(t)].map(x => x.segment) : Array.from(t);
+    // シナリオの記号として扱われる文字と改行・制御文字は入れない。前後の空白は取る
+    const clean = t => chars(String(t).replace(/[「」『』\[\]{}［］｛｝<>\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim()).slice(0, max).join("");
+    const box = document.createElement("div"); box.className = "namein"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", T("名前を入力してください"));
+    box.innerHTML = `<div class="ni-panel"><p class="ni-title"></p><input class="ni-input" type="text" autocomplete="off" enterkeyhint="done" spellcheck="false"><p class="ni-note"></p><div class="ni-btns"><button type="button" class="ni-ok"></button><button type="button" class="ni-reset"></button></div></div>`;
+    const q = x => box.querySelector(x), input = q(".ni-input"), title = q(".ni-title"), note = q(".ni-note"), ok = q(".ni-ok"), sub = q(".ni-reset");
+    input.setAttribute("aria-label", T("名前を入力してください"));
+    for (const ev of ["click", "pointerdown", "keydown", "keyup", "wheel", "touchstart", "touchend"]) box.addEventListener(ev, e => e.stopPropagation(), { passive: ev !== "wheel" && ev !== "keydown" });
+    this.el.append(box); this.setState("input");
+    this.emit("nameinput", { line: this.pos && this.pos.line, max });
+    return new Promise(done => {
+      let asking = null;
+      const count = () => { note.textContent = `${chars(input.value).length} / ${max}`; };
+      const edit = () => {
+        asking = null; title.textContent = T("名前を入力してください"); input.hidden = false; ok.textContent = T("決定"); sub.textContent = T("元に戻す");
+        count(); input.focus(); input.select();
+      };
+      const finish = v => { box.remove(); if (gen === this.tok) this.setState(prev === "input" ? "running" : prev); done(v); };
+      // 上限を超えたら、使えない文字を除いたうえで上限までにする（変換中は待つ）
+      const fit = () => { if (chars(input.value).length > max) input.value = clean(input.value); count(); };
+      input.addEventListener("input", e => { if (!e.isComposing) fit(); else count(); });
+      input.addEventListener("compositionend", fit);
+      input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); ok.click(); } });
+      ok.addEventListener("click", () => {
+        if (asking != null) return finish(asking);
+        const v = clean(input.value) || def;
+        if (!confirm) return finish(v);
+        asking = v; input.hidden = true; note.textContent = "";
+        title.textContent = T("「{name}」でよろしいですか？", { name: v }); ok.textContent = T("はい"); sub.textContent = T("いいえ"); ok.focus();
+      });
+      sub.addEventListener("click", () => { if (asking != null) edit(); else { input.value = def; count(); input.focus(); } });
+      input.value = initial; edit();
+    });
+  }
+  /*#else*/
+  async nameInput() {}
   /*#end*/
 }
