@@ -40,6 +40,8 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     permissions:
+      contents: read
+      actions: read   # アップロードしたサイトのファイルを、公開の手順が探すのに使う
       pages: write
       id-token: write
     concurrency:
