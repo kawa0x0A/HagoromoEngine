@@ -450,6 +450,22 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .timerbar { position: absolute; left: 0; top: 0; height: max(4px, .7cqh); width: 100%; z-index: 8; background: #f4c9a8; transform-origin: left; animation: timer-shrink linear forwards; pointer-events: none; }
 @keyframes timer-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
+
+/* 設定画面と、画面定義のスライダー */
+.settings { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(6,8,16,.6); cursor: default; }
+.set-panel { width: min(86%, 30em); max-height: 90%; overflow: auto; box-sizing: border-box; display: grid; gap: calc(var(--fs) * .55);
+  padding: calc(var(--fs) * 1) calc(var(--fs) * 1.3); border-radius: 1.4cqmin; background: rgba(18,22,38,.95); border: 1px solid rgba(255,255,255,.16);
+  font-size: calc(var(--fs) * .75); color: #f4f1ea; }
+.set-panel h2 { margin: 0 0 calc(var(--fs) * .2); font-size: 1.3em; font-weight: 700; letter-spacing: .1em; }
+.set-row { display: grid; grid-template-columns: 7em minmax(0, 1fr); align-items: center; gap: .2em 1em; }
+.set-name { white-space: nowrap; }
+.set-row input[type=range] { width: 100%; accent-color: #f4c9a8; height: 1.6em; margin: 0; cursor: pointer; }
+.set-ends { grid-column: 2; display: flex; justify-content: space-between; font-size: .75em; color: #aab3c7; margin-top: -.3em; }
+.set-sample { margin: 0; min-height: 1.8em; padding: .3em .7em; border-radius: .4em; background: rgba(255,255,255,.06); font-size: 1.05em; }
+.set-close { justify-self: center; font: inherit; color: #141826; background: #f4f1ea; border: 0; border-radius: 99px; padding: .45em 2em; font-weight: 700; cursor: pointer; }
+.set-close:focus-visible { outline: 2px solid #9db4ff; outline-offset: 3px; }
+.scr-slider { font-size: calc(var(--fs) * .75); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+
 </style>
 <script type="text/plain" id="hagoromo-stage-css-src">
 /* ---------- game stage: its own fixed look, shared with the exported player ---------- */
@@ -608,6 +624,22 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .timerbar { position: absolute; left: 0; top: 0; height: max(4px, .7cqh); width: 100%; z-index: 8; background: #f4c9a8; transform-origin: left; animation: timer-shrink linear forwards; pointer-events: none; }
 @keyframes timer-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 /*#end*/
+/*#if settings*/
+/* 設定画面と、画面定義のスライダー */
+.settings { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(6,8,16,.6); cursor: default; }
+.set-panel { width: min(86%, 30em); max-height: 90%; overflow: auto; box-sizing: border-box; display: grid; gap: calc(var(--fs) * .55);
+  padding: calc(var(--fs) * 1) calc(var(--fs) * 1.3); border-radius: 1.4cqmin; background: rgba(18,22,38,.95); border: 1px solid rgba(255,255,255,.16);
+  font-size: calc(var(--fs) * .75); color: #f4f1ea; }
+.set-panel h2 { margin: 0 0 calc(var(--fs) * .2); font-size: 1.3em; font-weight: 700; letter-spacing: .1em; }
+.set-row { display: grid; grid-template-columns: 7em minmax(0, 1fr); align-items: center; gap: .2em 1em; }
+.set-name { white-space: nowrap; }
+.set-row input[type=range] { width: 100%; accent-color: #f4c9a8; height: 1.6em; margin: 0; cursor: pointer; }
+.set-ends { grid-column: 2; display: flex; justify-content: space-between; font-size: .75em; color: #aab3c7; margin-top: -.3em; }
+.set-sample { margin: 0; min-height: 1.8em; padding: .3em .7em; border-radius: .4em; background: rgba(255,255,255,.06); font-size: 1.05em; }
+.set-close { justify-self: center; font: inherit; color: #141826; background: #f4f1ea; border: 0; border-radius: 99px; padding: .45em 2em; font-weight: 700; cursor: pointer; }
+.set-close:focus-visible { outline: 2px solid #9db4ff; outline-offset: 3px; }
+.scr-slider { font-size: calc(var(--fs) * .75); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+/*#end*/
 </script>
 
 <header class="bar">
@@ -699,6 +731,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         <tr><td><code>BGM</code></td><td><code>- BGM: タイトル曲</code></td></tr>
       </table></div>
       <p>横・縦は画面に対する中心の位置（%）、幅・高さは画面に対する大きさ（%）。動作は、ラベル名（そこへ移動）、<code>戻る</code>（画面を閉じて次の行へ）、<code>画面 名前</code>（別の画面へ）、<code>開始</code>（最初から始める）、<code>タイトル</code>。末尾に <code>もし 条件</code> を付けると、条件を満たすときだけ出します（例：<code>→ おまけ もし 共通.クリア</code>）。画面での選択も不具合報告の記録と再現の対象です。</p>
+      <h3>設定画面</h3>
+      <p>BGM と効果音の音量、文字の速さ、オートの速さを、遊ぶ人が変えられます。設定はブラウザに残ります。メッセージ枠の右上の「設定」、書き出したゲームの ≡ メニューと標準のタイトル画面から開けます。自分で作った画面では、ボタンの動作に <code>→ 設定</code> と書くと開き、閉じると元の画面に戻ります。<code>- スライダー: BGM 横=50 縦=40 幅=40</code> のように、画面に直接スライダーを置くこともできます（BGM・効果音・文字の速さ・オートの速さ）。<code># 設定</code> の <code>- 設定画面: なし</code> で書き出しから外せます。</p>
       <h3>タイマー</h3>
       <p><code>@タイマー 10秒 → 黙る</code> で時間を計り始め、時間切れになると、文章・選択肢・画面のどれを待っていてもラベル「黙る」へ移ります。選択肢や画面で何かを選ぶか、<code>@タイマー停止</code> で止まります。画面の上に残り時間のバーが出ます（<code>表示=なし</code> で消せます）。時間切れも不具合報告の記録と再現の対象です。</p>
       <h3>回想とフローチャート</h3>
@@ -887,13 +921,16 @@ const SECTION = { "キャラクター": "chars", "キャラ": "chars", character
   ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider" };
+// 設定の項目（設定画面とスライダーで使う）
+const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽": "bgm", "効果音": "se", "効果音音量": "se", se: "se",
+  "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
   "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited" };
 // 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
 function parseScreenItem(kindRaw, rest, line) {
   const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
-  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート）`, line };
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー）`, line };
   const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
   let body = rest, act = null;
   const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
@@ -907,6 +944,7 @@ function parseScreenItem(kindRaw, rest, line) {
     else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
     else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
     else if (/^(回想|recall)$/i.test(a[0])) it.action = { type: "recall", label: a.slice(1).join(" ") };
+    else if (/^(設定|settings|config)$/i.test(a[0])) it.action = { type: "settings" };
     else if (act) it.action = { type: "jump", label: act };
   } else {
     // 動作のない部品にも「もし」を付けられる
@@ -921,7 +959,11 @@ function parseScreenItem(kindRaw, rest, line) {
   }
   it.text = words.join(" ");
   if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
-  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル）を書いてください";
+  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定）を書いてください";
+  if (kind === "slider") {
+    it.setting = SETTING_KEYS[it.text] || SETTING_KEYS[it.text.toLowerCase()];
+    if (!it.setting) it.error = "スライダーには BGM・効果音・文字の速さ・オートの速さ のどれかを書いてください";
+  }
   return it;
 }
 // # UI の項目
@@ -935,7 +977,8 @@ const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み
   "ダウンロードできませんでした。通信を確認して、もう一度押してください。",
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
-  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？"];
+  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
+  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -943,7 +986,7 @@ function tr(cfg, key, args) {
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default" };
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
-  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort" };
+  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -1197,7 +1240,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -1262,7 +1305,7 @@ function parseConfig(src) {
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
-      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort") {
+      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
         if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
         else cfg.settings[sk] = b;
@@ -1637,7 +1680,7 @@ class Player {
       <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
       <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
       <div class="loading" hidden>読み込み中…</div>
-      <div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button></div>
+      <div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button><button type="button" data-qm="settings"></button></div>
       <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>`;
     const q = s => el.querySelector(s);
     this.layers = new Map();
@@ -1654,7 +1697,8 @@ class Player {
     this.qmEl.addEventListener("click", e => {
       e.stopPropagation();
       const a = e.target.closest("[data-qm]"); if (!a) return;
-      ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true) })[a.dataset.qm]();
+      ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true),
+        settings: () => this.openSettings() })[a.dataset.qm]();
     });
     this.blEl.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".bl-close")) this.closeBacklog(); });
     // PC：ホイール上で履歴、Ctrl を押している間は未読も飛ばす、A/S/H/L キー
@@ -1781,7 +1825,7 @@ class Player {
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
     if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
-    if (this.state === "screen") return;
+    if (this.state === "screen" || this.settingsOpen) return;
     
     if (this.suppressClick) { this.suppressClick = false; return; }
     if (!this.blEl.hidden) return this.closeBacklog();
@@ -1809,7 +1853,7 @@ class Player {
     const r = this.clickResolve;
     if (!r || !this.autoPlay) return;
     // 文字数に応じて待つ（1文字 70ms ＋ 1.2秒）
-    setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, 1200 + (this.lastLen || 0) * 70);
+    setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, (1200 + (this.lastLen || 0) * 70) * this.autoFactor());
   }
   setAutoPlay(on) {
     this.autoPlay = !!on; if (on) this.skipMode = false;
@@ -1921,6 +1965,7 @@ class Player {
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
+    this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -1947,10 +1992,12 @@ class Player {
     }
     if (!prog.assets) annotate(prog, cfg);
     this.loadingEl.textContent = tr(cfg, "読み込み中…");
-    this.loadPersist();
+    this.loadPersist(); this.loadSettings();
     
     this.history = []; this.skipMode = false; this.hideUi(false); this.blEl.hidden = true; this.updateQm();
-    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"]]) this.qmEl.querySelector(`[data-qm="${k}"]`).textContent = tr(cfg, label);
+    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"]]) {
+      const b = this.qmEl.querySelector(`[data-qm="${k}"]`); if (b) b.textContent = tr(cfg, label);
+    }
     this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
     
     const first = prog.nodes[index];
@@ -2242,6 +2289,80 @@ class Player {
   
 
   
+  // ---- 設定：BGM・効果音の音量、文字の速さ、オートの速さ。ブラウザに残す ----
+  settingsKey() { return "hagoromo.settings." + (this.cfg.settings.title || "") + "|"; }
+  loadSettings() {
+    let v = {};
+    try { v = JSON.parse(lsGet(this.settingsKey()) || "{}") || {}; } catch (e) {}
+    this.prefs = { bgm: 1, se: 1, text: 0.5, auto: 0.5, ...v };
+  }
+  setSetting(k, v) {
+    this.prefs[k] = Math.max(0, Math.min(1, v));
+    lsSet(this.settingsKey(), JSON.stringify(this.prefs));
+    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm;
+    this.emit("setting", { key: k, value: this.prefs[k] }, true);
+  }
+  volume(k) { return this.prefs ? this.prefs[k] : 1; }
+  // 文字の速さ：0.5 で config.md の文字速度どおり、右端（1）で一瞬、左端（0）で約3倍の遅さ
+  textFactor() { const v = this.prefs ? this.prefs.text : 0.5; return v >= 0.99 ? 0 : Math.pow(2, (0.5 - v) * 3); }
+  autoFactor() { const v = this.prefs ? this.prefs.auto : 0.5; return Math.pow(2, (0.5 - v) * 3); }
+  // 設定の1項目のスライダー（設定画面と、画面定義の「スライダー」で使う）
+  settingSlider(k) {
+    const labels = { bgm: "BGM", se: "効果音", text: "文字の速さ", auto: "オートの速さ" };
+    const row = document.createElement("label"); row.className = "set-row";
+    const name = document.createElement("span"); name.className = "set-name"; name.textContent = tr(this.cfg, labels[k]);
+    const input = document.createElement("input"); input.type = "range"; input.min = 0; input.max = 100; input.step = 1;
+    input.value = Math.round(this.volume(k) * 100); input.setAttribute("aria-label", name.textContent);
+    input.addEventListener("input", () => { this.setSetting(k, input.value / 100); if (k === "text" && this.onTextSetting) this.onTextSetting(); });
+    ["click", "pointerdown", "keydown"].forEach(t => input.addEventListener(t, e => e.stopPropagation()));
+    row.append(name, input);
+    if (k === "text" || k === "auto") {
+      const ends = document.createElement("span"); ends.className = "set-ends";
+      ends.innerHTML = `<span>${esc(tr(this.cfg, "遅い"))}</span><span>${esc(tr(this.cfg, "速い"))}</span>`;
+      row.append(ends);
+    }
+    return row;
+  }
+  // 設定画面。閉じたら解決する
+  openSettings() {
+    if (this.settingsOpen) return this.settingsOpen;
+    if (!this.prefs) this.loadSettings();
+    const box = document.createElement("div"); box.className = "settings";
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-label", tr(this.cfg, "設定"));
+    const panel = document.createElement("div"); panel.className = "set-panel";
+    const h = document.createElement("h2"); h.textContent = tr(this.cfg, "設定");
+    panel.append(h);
+    for (const k of ["bgm", "se", "text", "auto"]) panel.append(this.settingSlider(k));
+    // 文字の速さの見本
+    const sample = document.createElement("p"); sample.className = "set-sample";
+    const full = tr(this.cfg, "文字はこの速さで表示されます。");
+    let timer = 0;
+    const play = () => {
+      clearTimeout(timer); sample.textContent = "";
+      const chars = Array.from(full), d = this.cfg.settings.speed * this.textFactor();
+      if (!d) { sample.textContent = full; return; }
+      let k = 0; const step = () => { sample.textContent += chars[k++]; if (k < chars.length) timer = setTimeout(step, d); else timer = setTimeout(play, 900); };
+      step();
+    };
+    this.onTextSetting = play; play();
+    panel.append(sample);
+    const close = document.createElement("button"); close.type = "button"; close.className = "set-close"; close.textContent = tr(this.cfg, "閉じる");
+    panel.append(close);
+    box.append(panel);
+    box.addEventListener("click", e => e.stopPropagation());
+    this.el.append(box);
+    close.focus({ preventScroll: true });
+    this.emit("settings", { phase: "open" }, true);
+    this.settingsOpen = new Promise(res => {
+      const done = () => { clearTimeout(timer); this.onTextSetting = null; box.remove(); this.settingsOpen = null; this.emit("settings", { phase: "close" }, true); res(); };
+      close.addEventListener("click", e => { e.stopPropagation(); done(); });
+      box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); done(); } });
+    });
+    return this.settingsOpen;
+  }
+  
+
+  
   // ---- タイマー：@タイマー 10秒 → ラベル。切れたら、待っているもの（文章・選択肢・画面）を打ち切ってラベルへ ----
   startTimer(c, inst) {
     this.stopTimer();
@@ -2314,6 +2435,7 @@ class Player {
         el = document.createElement("div"); el.className = "scr-bg";
         el.style.backgroundImage = `url("${(await this.url(screenImageFile(this.cfg, it.text))) || phBg(it.text)}")`;
       } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
+      else if (it.kind === "slider") { el = this.settingSlider(it.setting); el.classList.add("scr-slider"); if (!it.opts.w) el.style.width = "40%"; place(el, it); }
       else if (it.kind === "flow") { el = this.buildFlow(it, picked); place(el, it); }
       else if (it.kind === "text") {
         el = document.createElement("div"); el.className = "scr-text"; el.textContent = interp(it.text, this.vars);
@@ -2359,6 +2481,7 @@ class Player {
         name = act.name; continue;
       }
       if (act.type === "back" && stack.length) { name = stack.pop(); continue; }
+      if (act.type === "settings") { await this.openSettings(); continue; } // 閉じたら同じ画面に戻る
       return act.type === "recall" ? { ...act, screen: name } : act;
     }
     return { type: "back" };
@@ -2426,7 +2549,7 @@ class Player {
     
     this.loadGlobals();
     
-    this.loadPersist(); this.trace = { start: 0, choices: [] }; this.pos = null;
+    this.loadPersist(); this.loadSettings(); this.trace = { start: 0, choices: [] }; this.pos = null;
     this.emit("start", { line: null, label: "（タイトル画面）" });
     this.prefetchFrom(0);
     try {
@@ -2552,7 +2675,7 @@ class Player {
     const skipping = this.skipMode || this.forceSkip;
     
     this.typing = true; this.skip = !!instant || skipping; this.setState("typing");
-    const speed = this.T(this.cfg.settings.speed);
+    const speed = this.T(this.cfg.settings.speed) * this.textFactor();
     for (const s of n.segs) {
       if (s.t === "s" || s.t === "r") {
         const tn = document.createTextNode("");
@@ -2639,9 +2762,10 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : Math.min(1, vol); this.bgm = au;
+    const base = Math.min(1, vol) * this.volume("bgm");
+    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
     au.play().catch(() => { this.pendingBgm = au; });
-    if (fade) this.ramp(au, Math.min(1, vol), fade);
+    if (fade) this.ramp(au, base, fade);
   }
   stopBgm(fade) {
     const au = this.bgm; this.bgm = null; this.bgmName = null;
@@ -2652,7 +2776,7 @@ class Player {
   async playSe(name, vol) {
     const url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
-    const au = new Audio(url); au.volume = Math.min(1, vol); au.play().catch(() => {});
+    const au = new Audio(url); au.volume = Math.min(1, vol) * this.volume("se"); au.play().catch(() => {});
   }
   
 }
@@ -2706,13 +2830,16 @@ const SECTION = { "キャラクター": "chars", "キャラ": "chars", character
   ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider" };
+// 設定の項目（設定画面とスライダーで使う）
+const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽": "bgm", "効果音": "se", "効果音音量": "se", se: "se",
+  "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
   "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited" };
 // 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
 function parseScreenItem(kindRaw, rest, line) {
   const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
-  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート）`, line };
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー）`, line };
   const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
   let body = rest, act = null;
   const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
@@ -2726,6 +2853,7 @@ function parseScreenItem(kindRaw, rest, line) {
     else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
     else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
     else if (/^(回想|recall)$/i.test(a[0])) it.action = { type: "recall", label: a.slice(1).join(" ") };
+    else if (/^(設定|settings|config)$/i.test(a[0])) it.action = { type: "settings" };
     else if (act) it.action = { type: "jump", label: act };
   } else {
     // 動作のない部品にも「もし」を付けられる
@@ -2740,7 +2868,11 @@ function parseScreenItem(kindRaw, rest, line) {
   }
   it.text = words.join(" ");
   if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
-  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル）を書いてください";
+  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定）を書いてください";
+  if (kind === "slider") {
+    it.setting = SETTING_KEYS[it.text] || SETTING_KEYS[it.text.toLowerCase()];
+    if (!it.setting) it.error = "スライダーには BGM・効果音・文字の速さ・オートの速さ のどれかを書いてください";
+  }
   return it;
 }
 // # UI の項目
@@ -2754,7 +2886,8 @@ const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み
   "ダウンロードできませんでした。通信を確認して、もう一度押してください。",
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
-  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？"];
+  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
+  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -2762,7 +2895,7 @@ function tr(cfg, key, args) {
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default" };
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
-  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort" };
+  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -3021,7 +3154,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -3086,7 +3219,7 @@ function parseConfig(src) {
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
-      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort") {
+      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
         if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
         else cfg.settings[sk] = b;
@@ -3467,7 +3600,7 @@ class Player {
       <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
       <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
       <div class="loading" hidden>読み込み中…</div>
-      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button></div>
+      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*/</div>
       <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>/*#end*/`;
     const q = s => el.querySelector(s);
     this.layers = new Map();
@@ -3484,7 +3617,8 @@ class Player {
     this.qmEl.addEventListener("click", e => {
       e.stopPropagation();
       const a = e.target.closest("[data-qm]"); if (!a) return;
-      ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true) })[a.dataset.qm]();
+      ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true),
+        settings: () => this.openSettings() })[a.dataset.qm]();
     });
     this.blEl.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".bl-close")) this.closeBacklog(); });
     // PC：ホイール上で履歴、Ctrl を押している間は未読も飛ばす、A/S/H/L キー
@@ -3611,7 +3745,7 @@ class Player {
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
     if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
-    if (this.state === "screen") return;
+    if (this.state === "screen" || this.settingsOpen) return;
     /*#if comfort*/
     if (this.suppressClick) { this.suppressClick = false; return; }
     if (!this.blEl.hidden) return this.closeBacklog();
@@ -3639,7 +3773,7 @@ class Player {
     const r = this.clickResolve;
     if (!r || !this.autoPlay) return;
     // 文字数に応じて待つ（1文字 70ms ＋ 1.2秒）
-    setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, 1200 + (this.lastLen || 0) * 70);
+    setTimeout(() => { if (this.autoPlay && this.clickResolve === r && this.blEl.hidden && !this.el.classList.contains("ui-hidden")) { this.clickResolve = null; r(); } }, (1200 + (this.lastLen || 0) * 70) * this.autoFactor());
   }
   setAutoPlay(on) {
     this.autoPlay = !!on; if (on) this.skipMode = false;
@@ -3753,6 +3887,7 @@ class Player {
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
+    this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -3779,10 +3914,12 @@ class Player {
     }
     if (!prog.assets) annotate(prog, cfg);
     this.loadingEl.textContent = tr(cfg, "読み込み中…");
-    this.loadPersist();
+    this.loadPersist(); this.loadSettings();
     /*#if comfort*/
     this.history = []; this.skipMode = false; this.hideUi(false); this.blEl.hidden = true; this.updateQm();
-    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"]]) this.qmEl.querySelector(`[data-qm="${k}"]`).textContent = tr(cfg, label);
+    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"]]) {
+      const b = this.qmEl.querySelector(`[data-qm="${k}"]`); if (b) b.textContent = tr(cfg, label);
+    }
     this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
     /*#end*/
     const first = prog.nodes[index];
@@ -4075,6 +4212,84 @@ class Player {
   async fade() {} async shake() {} async flash() {}
   /*#end*/
 
+  /*#if settings*/
+  // ---- 設定：BGM・効果音の音量、文字の速さ、オートの速さ。ブラウザに残す ----
+  settingsKey() { return "hagoromo.settings." + (this.cfg.settings.title || "") + "|"; }
+  loadSettings() {
+    let v = {};
+    try { v = JSON.parse(lsGet(this.settingsKey()) || "{}") || {}; } catch (e) {}
+    this.prefs = { bgm: 1, se: 1, text: 0.5, auto: 0.5, ...v };
+  }
+  setSetting(k, v) {
+    this.prefs[k] = Math.max(0, Math.min(1, v));
+    lsSet(this.settingsKey(), JSON.stringify(this.prefs));
+    if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm;
+    this.emit("setting", { key: k, value: this.prefs[k] }, true);
+  }
+  volume(k) { return this.prefs ? this.prefs[k] : 1; }
+  // 文字の速さ：0.5 で config.md の文字速度どおり、右端（1）で一瞬、左端（0）で約3倍の遅さ
+  textFactor() { const v = this.prefs ? this.prefs.text : 0.5; return v >= 0.99 ? 0 : Math.pow(2, (0.5 - v) * 3); }
+  autoFactor() { const v = this.prefs ? this.prefs.auto : 0.5; return Math.pow(2, (0.5 - v) * 3); }
+  // 設定の1項目のスライダー（設定画面と、画面定義の「スライダー」で使う）
+  settingSlider(k) {
+    const labels = { bgm: "BGM", se: "効果音", text: "文字の速さ", auto: "オートの速さ" };
+    const row = document.createElement("label"); row.className = "set-row";
+    const name = document.createElement("span"); name.className = "set-name"; name.textContent = tr(this.cfg, labels[k]);
+    const input = document.createElement("input"); input.type = "range"; input.min = 0; input.max = 100; input.step = 1;
+    input.value = Math.round(this.volume(k) * 100); input.setAttribute("aria-label", name.textContent);
+    input.addEventListener("input", () => { this.setSetting(k, input.value / 100); if (k === "text" && this.onTextSetting) this.onTextSetting(); });
+    ["click", "pointerdown", "keydown"].forEach(t => input.addEventListener(t, e => e.stopPropagation()));
+    row.append(name, input);
+    if (k === "text" || k === "auto") {
+      const ends = document.createElement("span"); ends.className = "set-ends";
+      ends.innerHTML = `<span>${esc(tr(this.cfg, "遅い"))}</span><span>${esc(tr(this.cfg, "速い"))}</span>`;
+      row.append(ends);
+    }
+    return row;
+  }
+  // 設定画面。閉じたら解決する
+  openSettings() {
+    if (this.settingsOpen) return this.settingsOpen;
+    if (!this.prefs) this.loadSettings();
+    const box = document.createElement("div"); box.className = "settings";
+    box.setAttribute("role", "dialog"); box.setAttribute("aria-label", tr(this.cfg, "設定"));
+    const panel = document.createElement("div"); panel.className = "set-panel";
+    const h = document.createElement("h2"); h.textContent = tr(this.cfg, "設定");
+    panel.append(h);
+    for (const k of ["bgm", "se", "text", "auto"]) panel.append(this.settingSlider(k));
+    // 文字の速さの見本
+    const sample = document.createElement("p"); sample.className = "set-sample";
+    const full = tr(this.cfg, "文字はこの速さで表示されます。");
+    let timer = 0;
+    const play = () => {
+      clearTimeout(timer); sample.textContent = "";
+      const chars = Array.from(full), d = this.cfg.settings.speed * this.textFactor();
+      if (!d) { sample.textContent = full; return; }
+      let k = 0; const step = () => { sample.textContent += chars[k++]; if (k < chars.length) timer = setTimeout(step, d); else timer = setTimeout(play, 900); };
+      step();
+    };
+    this.onTextSetting = play; play();
+    panel.append(sample);
+    const close = document.createElement("button"); close.type = "button"; close.className = "set-close"; close.textContent = tr(this.cfg, "閉じる");
+    panel.append(close);
+    box.append(panel);
+    box.addEventListener("click", e => e.stopPropagation());
+    this.el.append(box);
+    close.focus({ preventScroll: true });
+    this.emit("settings", { phase: "open" }, true);
+    this.settingsOpen = new Promise(res => {
+      const done = () => { clearTimeout(timer); this.onTextSetting = null; box.remove(); this.settingsOpen = null; this.emit("settings", { phase: "close" }, true); res(); };
+      close.addEventListener("click", e => { e.stopPropagation(); done(); });
+      box.addEventListener("keydown", e => { if (e.key === "Escape") { e.stopPropagation(); done(); } });
+    });
+    return this.settingsOpen;
+  }
+  /*#else*/
+  loadSettings() { this.prefs = null; }
+  volume() { return 1; } textFactor() { return 1; } autoFactor() { return 1; }
+  openSettings() { return Promise.resolve(); }
+  /*#end*/
+
   /*#if timer*/
   // ---- タイマー：@タイマー 10秒 → ラベル。切れたら、待っているもの（文章・選択肢・画面）を打ち切ってラベルへ ----
   startTimer(c, inst) {
@@ -4150,6 +4365,7 @@ class Player {
         el = document.createElement("div"); el.className = "scr-bg";
         el.style.backgroundImage = `url("${(await this.url(screenImageFile(this.cfg, it.text))) || phBg(it.text)}")`;
       } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
+      else if (it.kind === "slider") { el = this.settingSlider(it.setting); el.classList.add("scr-slider"); if (!it.opts.w) el.style.width = "40%"; place(el, it); }
       else if (it.kind === "flow") { el = this.buildFlow(it, picked); place(el, it); }
       else if (it.kind === "text") {
         el = document.createElement("div"); el.className = "scr-text"; el.textContent = interp(it.text, this.vars);
@@ -4195,6 +4411,7 @@ class Player {
         name = act.name; continue;
       }
       if (act.type === "back" && stack.length) { name = stack.pop(); continue; }
+      if (act.type === "settings") { await this.openSettings(); continue; } // 閉じたら同じ画面に戻る
       return act.type === "recall" ? { ...act, screen: name } : act;
     }
     return { type: "back" };
@@ -4262,7 +4479,7 @@ class Player {
     /*#if flags*/
     this.loadGlobals();
     /*#end*/
-    this.loadPersist(); this.trace = { start: 0, choices: [] }; this.pos = null;
+    this.loadPersist(); this.loadSettings(); this.trace = { start: 0, choices: [] }; this.pos = null;
     this.emit("start", { line: null, label: "（タイトル画面）" });
     this.prefetchFrom(0);
     try {
@@ -4396,7 +4613,7 @@ class Player {
     const skipping = false;
     /*#end*/
     this.typing = true; this.skip = !!instant || skipping; this.setState("typing");
-    const speed = this.T(this.cfg.settings.speed);
+    const speed = this.T(this.cfg.settings.speed) * this.textFactor();
     for (const s of n.segs) {
       if (s.t === "s" || s.t === "r") {
         const tn = document.createTextNode("");
@@ -4483,9 +4700,10 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : Math.min(1, vol); this.bgm = au;
+    const base = Math.min(1, vol) * this.volume("bgm");
+    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
     au.play().catch(() => { this.pendingBgm = au; });
-    if (fade) this.ramp(au, Math.min(1, vol), fade);
+    if (fade) this.ramp(au, base, fade);
   }
   stopBgm(fade) {
     const au = this.bgm; this.bgm = null; this.bgmName = null;
@@ -4496,7 +4714,7 @@ class Player {
   async playSe(name, vol) {
     const url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
-    const au = new Audio(url); au.volume = Math.min(1, vol); au.play().catch(() => {});
+    const au = new Audio(url); au.volume = Math.min(1, vol) * this.volume("se"); au.play().catch(() => {});
   }
   /*#else*/
   playBgm() {} stopBgm() {} async playSe() {}
@@ -4613,6 +4831,17 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
   document.getElementById("gmTitle").addEventListener("click", function (e) { e.stopPropagation(); toTitle(); });
   document.getElementById("gmClose").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; stage.focus(); });
   menuBtn.addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
+
+  /*#if settings*/
+  // 設定画面：メニューと標準のタイトル画面から開く
+  player.cfg = player.cfg || cfg;
+  document.getElementById("gmSettings").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; player.openSettings(); });
+  var setBtn = document.getElementById("settingsBtn");
+  if (setBtn) setBtn.addEventListener("click", function () {
+    title.hidden = true;
+    player.openSettings().then(function () { title.hidden = false; startBtn.focus(); });
+  });
+  /*#end*/
 
   /*#if report*/
   // ---- 不具合報告用の記録：選んだ選択肢と直前の動作。ページが落ちても残るようにブラウザにも保存する ----
@@ -5231,6 +5460,7 @@ const FEATURES = {
   layers: "レイヤー演出",
   screens: "画面定義（タイトル・マップなど）",
   timer: "タイマー",
+  settings: "設定画面（音量・文字の速さ）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -5276,6 +5506,10 @@ function detectFeatures(prog, cfg, u) {
     }
   }
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
+  if (cfg.settings.settingsScreen) mark("settings", "config.md の「設定画面」（初期値: あり）");
+  for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
+    if (it.kind === "slider" || (it.action && it.action.type === "settings")) mark("settings", `画面「${nm}」の${it.kind === "slider" ? "スライダー" : "設定ボタン"}`);
+  }
   // フローチャートと回想は、ラベルの通過記録（変数の仕組み）を使う
   for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
     if (it.kind === "flow" || (it.action && it.action.type === "recall")) {
@@ -5382,7 +5616,7 @@ async function buildPlayerHtml(d, on, { minify = false } = {}) {
   let boot = stripFeatures($("#hagoromo-boot").textContent, on);
   if (minify) { engine = await minifyJs(engine); boot = await minifyJs(boot); css = minifyCss(css); }
   const data = JSON.stringify({ ...d, features: [...on] }).replace(/</g, "\\u003c");
-  const report = on.has("report");
+  const report = on.has("report"), settings = on.has("settings");
   const T = k => esc(tr(cfg, k));
   const html = `<!doctype html>
 <html lang="${esc(cfg.settings.lang || "ja")}"><head><meta charset="utf-8">
@@ -5390,9 +5624,9 @@ async function buildPlayerHtml(d, on, { minify = false } = {}) {
 <title>${esc(d.title)}</title>
 <style>${css}</style></head><body>
 <div id="game"><div class="stage" id="stage" tabindex="0" aria-label="${T("ゲーム画面。クリックかEnterで進みます")}"></div></div>
-<div class="title" id="title"><h1 id="gameTitle"></h1><button class="main" id="startBtn" type="button">${T("はじめる")}</button><button id="offlineBtn" type="button" hidden></button><p class="note" id="offlineNote"></p>${report ? `<button class="link" id="reportBtn" type="button">${T("不具合報告用の記録")}</button>` : ""}</div>
+<div class="title" id="title"><h1 id="gameTitle"></h1><button class="main" id="startBtn" type="button">${T("はじめる")}</button><button id="offlineBtn" type="button" hidden></button><p class="note" id="offlineNote"></p>${settings ? `<button id="settingsBtn" type="button">${T("設定")}</button>` : ""}${report ? `<button class="link" id="reportBtn" type="button">${T("不具合報告用の記録")}</button>` : ""}</div>
 <button class="gmenu-btn" id="gmenuBtn" type="button" aria-label="${T("メニュー")}" hidden>≡</button>
-<div class="gmenu" id="gmenu" hidden><button id="gmTitle" type="button">${T("タイトルに戻る")}</button>${report ? `<button id="gmReport" type="button">${T("不具合報告用の記録")}</button>` : ""}<button id="gmClose" type="button">${T("閉じる")}</button></div>
+<div class="gmenu" id="gmenu" hidden><button id="gmTitle" type="button">${T("タイトルに戻る")}</button>${settings ? `<button id="gmSettings" type="button">${T("設定")}</button>` : ""}${report ? `<button id="gmReport" type="button">${T("不具合報告用の記録")}</button>` : ""}<button id="gmClose" type="button">${T("閉じる")}</button></div>
 ${report ? `<div class="sheet" id="sheet" hidden><div class="sheet-box"><h2>${T("不具合報告用の記録")}</h2><p>${T("下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。")}</p><textarea id="sheetText" readonly aria-label="記録"></textarea><div class="sheet-row"><button id="sheetCopy" type="button">${T("コピー")}</button><button id="sheetClose" type="button">${T("閉じる")}</button></div><p class="note" id="sheetNote"></p></div></div>` : ""}
 \x3Cscript>${engine}<\/script>
 \x3Cscript>window.HAGOROMO_DATA = ${data};<\/script>

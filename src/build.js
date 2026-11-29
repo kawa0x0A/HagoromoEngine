@@ -15,6 +15,7 @@ const FEATURES = {
   layers: "レイヤー演出",
   screens: "画面定義（タイトル・マップなど）",
   timer: "タイマー",
+  settings: "設定画面（音量・文字の速さ）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -60,6 +61,10 @@ function detectFeatures(prog, cfg, u) {
     }
   }
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
+  if (cfg.settings.settingsScreen) mark("settings", "config.md の「設定画面」（初期値: あり）");
+  for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
+    if (it.kind === "slider" || (it.action && it.action.type === "settings")) mark("settings", `画面「${nm}」の${it.kind === "slider" ? "スライダー" : "設定ボタン"}`);
+  }
   // フローチャートと回想は、ラベルの通過記録（変数の仕組み）を使う
   for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
     if (it.kind === "flow" || (it.action && it.action.type === "recall")) {
@@ -166,7 +171,7 @@ async function buildPlayerHtml(d, on, { minify = false } = {}) {
   let boot = stripFeatures($("#hagoromo-boot").textContent, on);
   if (minify) { engine = await minifyJs(engine); boot = await minifyJs(boot); css = minifyCss(css); }
   const data = JSON.stringify({ ...d, features: [...on] }).replace(/</g, "\\u003c");
-  const report = on.has("report");
+  const report = on.has("report"), settings = on.has("settings");
   const T = k => esc(tr(cfg, k));
   const html = `<!doctype html>
 <html lang="${esc(cfg.settings.lang || "ja")}"><head><meta charset="utf-8">
@@ -174,9 +179,9 @@ async function buildPlayerHtml(d, on, { minify = false } = {}) {
 <title>${esc(d.title)}</title>
 <style>${css}</style></head><body>
 <div id="game"><div class="stage" id="stage" tabindex="0" aria-label="${T("ゲーム画面。クリックかEnterで進みます")}"></div></div>
-<div class="title" id="title"><h1 id="gameTitle"></h1><button class="main" id="startBtn" type="button">${T("はじめる")}</button><button id="offlineBtn" type="button" hidden></button><p class="note" id="offlineNote"></p>${report ? `<button class="link" id="reportBtn" type="button">${T("不具合報告用の記録")}</button>` : ""}</div>
+<div class="title" id="title"><h1 id="gameTitle"></h1><button class="main" id="startBtn" type="button">${T("はじめる")}</button><button id="offlineBtn" type="button" hidden></button><p class="note" id="offlineNote"></p>${settings ? `<button id="settingsBtn" type="button">${T("設定")}</button>` : ""}${report ? `<button class="link" id="reportBtn" type="button">${T("不具合報告用の記録")}</button>` : ""}</div>
 <button class="gmenu-btn" id="gmenuBtn" type="button" aria-label="${T("メニュー")}" hidden>≡</button>
-<div class="gmenu" id="gmenu" hidden><button id="gmTitle" type="button">${T("タイトルに戻る")}</button>${report ? `<button id="gmReport" type="button">${T("不具合報告用の記録")}</button>` : ""}<button id="gmClose" type="button">${T("閉じる")}</button></div>
+<div class="gmenu" id="gmenu" hidden><button id="gmTitle" type="button">${T("タイトルに戻る")}</button>${settings ? `<button id="gmSettings" type="button">${T("設定")}</button>` : ""}${report ? `<button id="gmReport" type="button">${T("不具合報告用の記録")}</button>` : ""}<button id="gmClose" type="button">${T("閉じる")}</button></div>
 ${report ? `<div class="sheet" id="sheet" hidden><div class="sheet-box"><h2>${T("不具合報告用の記録")}</h2><p>${T("下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。")}</p><textarea id="sheetText" readonly aria-label="記録"></textarea><div class="sheet-row"><button id="sheetCopy" type="button">${T("コピー")}</button><button id="sheetClose" type="button">${T("閉じる")}</button></div><p class="note" id="sheetNote"></p></div></div>` : ""}
 <script>${engine}<\/script>
 <script>window.HAGOROMO_DATA = ${data};<\/script>

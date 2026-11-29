@@ -270,3 +270,42 @@ test("タイマー・回想・フローチャート", async ({ page, context }) 
   expect(errors).toEqual([]);
 });
 
+test("設定画面：開いている間は進まず、文字の速さと音量が反映されてブラウザに残る", async ({ page }) => {
+  const errors = await openEditor(page);
+  await setSources(page, "最初の行です。\n二行目の、少し長めの文章です。ここまで一瞬で出るはず。", "# 設定\n- タイトル: 設定テスト\n- 文字速度: 120");
+  await page.click("#playTop"); await page.waitForTimeout(300);
+  await page.click('#stage .qm [data-qm="settings"]');
+  const panel = page.locator("#stage .settings");
+  await expect(panel).toBeVisible();
+  await page.locator('#stage .settings input[aria-label="文字の速さ"]').fill("100");
+  await page.locator('#stage .settings input[aria-label="BGM"]').fill("30");
+  await expect(page.locator("#stage .set-sample")).toHaveText("文字はこの速さで表示されます。");
+  await page.click("#stage .msg", { force: true }); // 設定画面の外をクリックしても進まない
+  expect(await stageText(page)).not.toContain("二行目");
+  await page.click("#stage .set-close"); await expect(panel).toHaveCount(0);
+  await advanceUntil(page, async () => (await stageText(page)).startsWith("二行目"), { max: 3 });
+  expect(await stageText(page)).toBe("二行目の、少し長めの文章です。ここまで一瞬で出るはず。"); // 文字の速さ最大で一瞬
+  // 読み直しても残る
+  await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached(); await page.waitForTimeout(500);
+  await page.click('#stage .qm [data-qm="settings"]');
+  expect(await page.inputValue('#stage .settings input[aria-label="BGM"]')).toBe("30");
+  expect(await page.inputValue('#stage .settings input[aria-label="文字の速さ"]')).toBe("100");
+  expect(errors).toEqual([]);
+});
+
+test("設定画面：画面定義のスライダーと「設定」ボタン", async ({ page }) => {
+  const errors = await openEditor(page);
+  await setSources(page, "本編。", `# 画面
+## タイトル
+- ボタン: はじめる 横=50 縦=40 → 開始
+- ボタン: 設定 横=50 縦=55 → 設定
+- スライダー: 効果音 横=50 縦=75 幅=50`);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  await expect(page.locator('#stage .screen .scr-slider input[aria-label="効果音"]')).toHaveCount(1);
+  await pressScreen(page, "設定");
+  await expect(page.locator("#stage .settings")).toBeVisible();
+  await page.click("#stage .set-close");
+  expect(await screenButtons(page)).toEqual(["はじめる", "設定"]); // 閉じると同じ画面に戻る
+  expect(errors).toEqual([]);
+});

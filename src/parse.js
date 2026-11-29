@@ -43,13 +43,16 @@ const SECTION = { "キャラクター": "chars", "キャラ": "chars", character
   ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider" };
+// 設定の項目（設定画面とスライダーで使う）
+const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽": "bgm", "効果音": "se", "効果音音量": "se", se: "se",
+  "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
   "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited" };
 // 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
 function parseScreenItem(kindRaw, rest, line) {
   const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
-  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート）`, line };
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー）`, line };
   const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
   let body = rest, act = null;
   const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
@@ -63,6 +66,7 @@ function parseScreenItem(kindRaw, rest, line) {
     else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
     else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
     else if (/^(回想|recall)$/i.test(a[0])) it.action = { type: "recall", label: a.slice(1).join(" ") };
+    else if (/^(設定|settings|config)$/i.test(a[0])) it.action = { type: "settings" };
     else if (act) it.action = { type: "jump", label: act };
   } else {
     // 動作のない部品にも「もし」を付けられる
@@ -77,7 +81,11 @@ function parseScreenItem(kindRaw, rest, line) {
   }
   it.text = words.join(" ");
   if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
-  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル）を書いてください";
+  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定）を書いてください";
+  if (kind === "slider") {
+    it.setting = SETTING_KEYS[it.text] || SETTING_KEYS[it.text.toLowerCase()];
+    if (!it.setting) it.error = "スライダーには BGM・効果音・文字の速さ・オートの速さ のどれかを書いてください";
+  }
   return it;
 }
 // # UI の項目
@@ -91,7 +99,8 @@ const UI_TEXT_KEYS = ["はじめる", "最初から", "おわり", "読み込み
   "ダウンロードできませんでした。通信を確認して、もう一度押してください。",
   "不具合報告用の記録", "下の内容をコピーして作者に送ってください。選んだ選択肢と、直前の動作の記録、ブラウザの種類が入っています。",
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
-  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？"];
+  "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
+  "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -99,7 +108,7 @@ function tr(cfg, key, args) {
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default" };
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
-  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort" };
+  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -358,7 +367,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -423,7 +432,7 @@ function parseConfig(src) {
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
-      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort") {
+      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
         if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
         else cfg.settings[sk] = b;

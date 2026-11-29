@@ -30,6 +30,10 @@ test("サンプルの書き出し：zip の中身、先読み、選択、オフ�
   await game.goto(out.url); await game.waitForTimeout(800);
   expect(requested.length).toBeGreaterThanOrEqual(3); // タイトル画面の間に先読みが始まる
   await expect(game.locator("#offlineBtn")).toBeVisible();
+  await expect(game.locator("#settingsBtn")).toBeVisible();
+  await game.click("#settingsBtn");
+  await expect(game.locator("#stage .settings")).toBeVisible(); await expect(game.locator("#title")).toBeHidden();
+  await game.click("#stage .set-close"); await expect(game.locator("#title")).toBeVisible();
   await game.click("#startBtn");
   await advanceUntil(game, async () => (await game.locator(".choices button").count()) > 0);
   await game.locator(".choices button").first().click();
@@ -111,6 +115,7 @@ test("最小構成とコード圧縮：使わない機能が外れ、最後ま�
 - 不具合報告: なし
 - オフライン保存: なし
 - 遊びやすさ機能: なし
+- 設定画面: なし
 # キャラクター
 ## あかね
 ### 表情
@@ -126,7 +131,7 @@ test("最小構成とコード圧縮：使わない機能が外れ、最後ま�
   const mini = await exportGame(page, "min-z");
   const plainHtml = fs.readFileSync(path.join(plain.dir, "index.html"), "utf8"), miniHtml = fs.readFileSync(path.join(mini.dir, "index.html"), "utf8");
   // 外した機能の中身が入っていない（呼び出し先は「何もしない同名の関数」として残る）
-  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source"]) expect(plainHtml).not.toContain(w);
+  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source", "set-panel"]) expect(plainHtml).not.toContain(w);
   expect(miniHtml.length).toBeLessThan(plainHtml.length * 0.8);
   for (const out of [plain, mini]) {
     const game = await context.newPage();
@@ -134,6 +139,7 @@ test("最小構成とコード圧縮：使わない機能が外れ、最後ま�
     await game.goto(out.url);
     await expect(game.locator("#offlineBtn")).toBeHidden();
     await expect(game.locator("#reportBtn")).toHaveCount(0);
+    await expect(game.locator("#settingsBtn")).toHaveCount(0);
     await game.click("#startBtn");
     await advanceUntil(game, async () => (await game.locator(".choices button").count()) > 0);
     await game.locator(".choices button").nth(1).click();

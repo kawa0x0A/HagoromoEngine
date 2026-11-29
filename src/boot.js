@@ -56,6 +56,17 @@
   document.getElementById("gmClose").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; stage.focus(); });
   menuBtn.addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = !menu.hidden; });
 
+  /*#if settings*/
+  // 設定画面：メニューと標準のタイトル画面から開く
+  player.cfg = player.cfg || cfg;
+  document.getElementById("gmSettings").addEventListener("click", function (e) { e.stopPropagation(); menu.hidden = true; player.openSettings(); });
+  var setBtn = document.getElementById("settingsBtn");
+  if (setBtn) setBtn.addEventListener("click", function () {
+    title.hidden = true;
+    player.openSettings().then(function () { title.hidden = false; startBtn.focus(); });
+  });
+  /*#end*/
+
   /*#if report*/
   // ---- 不具合報告用の記録：選んだ選択肢と直前の動作。ページが落ちても残るようにブラウザにも保存する ----
   var meta = { title: D.title, exportedAt: D.exportedAt, lang: cfg.settings.lang || "ja" };
