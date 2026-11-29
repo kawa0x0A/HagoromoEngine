@@ -102,7 +102,7 @@ function analyzeUsage() {
   Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add); Object.values(cfg.cg).forEach(add);
   Object.keys(cfg.screens).forEach(n => screenAssets(cfg, n).forEach(a => add(a.path)));
   uiAssets(cfg).forEach(a => add(a.path));
-  Object.values(cfg.chars).forEach(c => Object.values(c.faces).forEach(add));
+  Object.values(cfg.chars).forEach(c => { Object.values(c.faces).forEach(add); Object.values(c.bodies).forEach(add); });
   const unusedDeclared = [...declared].filter(p => !used.has(p));
   const usedFiles = new Set([...used.keys()].map(resolveFile).filter(Boolean));
   const loadedFiles = new Set([...assets.values()].map(a => a.file));
@@ -133,6 +133,8 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>立ち絵の重ね合わせ</h3>
+    <div id="partsInfo"></div>
     <h3>ボイス</h3>
     <div id="voiceInfo"></div>
     <h3>ラベルごとの素材</h3>
@@ -150,6 +152,7 @@ function renderAssets() {
   `;
   renderBuildInfo();
   renderVoiceInfo();
+  renderPartsInfo();
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
 }
 

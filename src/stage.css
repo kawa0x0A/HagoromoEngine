@@ -16,6 +16,7 @@
 .chara { position: absolute; bottom: 0; height: 90%; transform: translateX(-50%); transition: left .35s ease, filter .2s; }
 .stage.portrait .chara { height: 68%; bottom: 24%; }
 .chara img { height: 100%; width: auto; display: block; pointer-events: none; }
+.chara img.face { position: absolute; height: auto; }
 .chara.pos-left { left: 24%; } .chara.pos-center { left: 50%; } .chara.pos-right { left: 76%; }
 .stage.portrait .chara.pos-left { left: 28%; } .stage.portrait .chara.pos-right { left: 72%; }
 .chara.dim { filter: brightness(.7) saturate(.85); }

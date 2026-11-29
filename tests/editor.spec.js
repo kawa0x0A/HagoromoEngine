@@ -1,6 +1,6 @@
 // エディタ上での動作（プレビュー・チェック・デバッグパネル・各機能）
 const { test, expect } = require("@playwright/test");
-const { openEditor, setSources, wav, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
+const { openEditor, setSources, wav, png, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
 const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
@@ -465,5 +465,50 @@ test("書く人の補助：入力補完・コメント・検索と置換・構�
   await expect(box).toContainText("あかね");
   await box.locator(".otable .lbl", { hasText: "孤立" }).first().click();
   await expect(page.locator("#ed-scenario")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test("立ち絵の重ね合わせ：体＋顔、顔だけの切り替え、服装の引き継ぎ、ドラッグで位置合わせ", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["uniform.png", png(200, 400, () => [60, 80, 160, 255])], ["casual.png", png(200, 400, () => [160, 120, 60, 255])],
+    ["face_n.png", png(40, 40, () => [250, 220, 200, 255])], ["face_s.png", png(40, 40, () => [255, 180, 180, 255])]]);
+  await setSources(page, "@キャラ あかね\nあかね「制服、通常」\nあかね(笑)「制服、笑」\n@キャラ あかね 私服\nあかね「私服」\n@退場 あかね\n@キャラ あかね\nあかね「まだ私服」",
+    "# キャラクター\n## あかね\n- 顔の位置: 横=80 縦=40\n### 服装\n- 制服: uniform.png\n- 私服: casual.png 横=60 縦=50\n### 表情\n- 通常: face_n.png\n- 笑: face_s.png");
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  const look = () => page.evaluate(() => {
+    const el = document.querySelector("#stage .chara"); if (!el) return null;
+    const b = el.querySelector("img.body"), f = [...el.querySelectorAll("img.face")];
+    // 画像は真ん中の色で見分ける
+    const name = img => { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(img, img.naturalWidth / 2, img.naturalHeight / 2, 1, 1, 0, 0, 1, 1);
+      return { "60,80,160": "uniform.png", "160,120,60": "casual.png", "250,220,200": "face_n.png", "255,180,180": "face_s.png" }[[...g.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(",")]; };
+    return { body: name(b), faces: f.map(name), pos: f.length ? [f.at(-1).style.left, f.at(-1).style.top, f.at(-1).style.width] : null };
+  });
+  await page.click("#playTop");
+  await expect.poll(look).toEqual({ body: "uniform.png", faces: ["face_n.png"], pos: ["40%", "10%", "20%"] });
+  await advanceUntil(page, async () => (await stageText(page)).includes("制服、笑"), { max: 4 });
+  await expect.poll(look).toEqual({ body: "uniform.png", faces: ["face_s.png"], pos: ["40%", "10%", "20%"] }); // 顔だけ替わり、古い顔は消える
+  await advanceUntil(page, async () => (await stageText(page)).includes("私服"), { max: 4 });
+  await expect.poll(look).toEqual({ body: "casual.png", faces: ["face_s.png"], pos: ["30%", "12.5%", "20%"] }); // 服装ごとの位置。表情は前のまま
+  await advanceUntil(page, async () => (await stageText(page)).includes("まだ私服"), { max: 4 });
+  await expect.poll(look).toEqual({ body: "casual.png", faces: ["face_n.png"], pos: ["30%", "12.5%", "20%"] }); // 退場しても服装はそのまま
+  expect(await page.evaluate(() => player.snapshot().charas)).toEqual([{ name: "あかね", face: "通常", pos: "center", costume: "私服" }]);
+
+  // 素材タブ：見本の顔をドラッグすると config.md の位置が変わる（表示 360px ＝ 実際 400px）
+  await page.click("#tab-assets");
+  const view = page.locator('#partsInfo .parts[data-char="あかね"]');
+  await expect(view.locator(".parts-xy")).toHaveText("横 80・縦 40");
+  await expect(view).toContainText("表情ごとに1枚絵にすると");
+  const drag = async (dx, dy) => {
+    await view.locator("img.face").scrollIntoViewIfNeeded(); const b = await view.locator("img.face").boundingBox();
+    await page.mouse.move(b.x + 5, b.y + 5); await page.mouse.down();
+    await page.mouse.move(b.x + 5 + dx / 2, b.y + 5 + dy / 2); await page.mouse.move(b.x + 5 + dx, b.y + 5 + dy); await page.mouse.up();
+  };
+  await drag(18, -9);
+  await expect.poll(() => page.inputValue("#src-config")).toContain("- 顔の位置: 横=100 縦=30");
+  await view.locator('select[data-k="costume"]').selectOption("私服");
+  await expect(view.locator(".parts-xy")).toHaveText("横 60・縦 50");
+  await view.locator("img.face").focus(); await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("ArrowDown");
+  await expect.poll(() => page.inputValue("#src-config")).toContain("- 私服: casual.png 横=70 縦=51");
   expect(errors).toEqual([]);
 });

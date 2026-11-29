@@ -111,7 +111,15 @@ function tr(cfg, key, args) {
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
   return s;
 }
-const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default" };
+const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
+  "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+// 「横=412 縦=180」「412, 180」を {x, y} に読む（読めなければ null）
+function parseXY(v) {
+  const kx = v.match(/(?:横|x)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i), ky = v.match(/(?:縦|y)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i);
+  if (kx && ky) return { x: +kx[1], y: +ky[1] };
+  const m = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，、\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  return m ? { x: +m[1], y: +m[2] } : null;
+}
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
   "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
@@ -390,13 +398,13 @@ function parseConfig(src) {
     }
     if ((m = s.match(/^##\s+(.+)$/))) {
       cur = m[1].trim(); sub = null;
-      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line };
+      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {} };
       if (sec === "scenes") cfg.scenes[cur] = [];
       if (sec === "screens") cfg.screens[cur] = { items: [], line };
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
     }
-    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : m[1].trim(); return; }
+    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
     if (sec === "scenes") {
@@ -416,7 +424,18 @@ function parseConfig(src) {
     const k = kv[1].trim(), v = kv[2].trim();
     if (sec === "chars" && cur) {
       const c = cfg.chars[cur], pk = CHARKEY[k.toLowerCase()];
-      if (sub !== "faces" && pk === "color") c.color = v;
+      if (sub === "costumes") {
+        // - 制服: chara/akane_uniform.webp（横=… 縦=… で、この服装だけ顔の位置を変えられる）
+        const path = v.split(/\s+/)[0], xy = parseXY(v.slice(path.length));
+        if (!(k in c.bodies)) c.costumes.push(k);
+        c.bodies[k] = path; c.bodyLines[k] = line; if (xy) c.bodyPos[k] = xy;
+      }
+      else if (sub !== "faces" && pk === "body") { if (!("" in c.bodies)) c.costumes.unshift(""); c.bodies[""] = v; c.bodyLines[""] = line; }
+      else if (sub !== "faces" && pk === "facepos") {
+        const xy = parseXY(v);
+        if (xy) c.facePos = { ...xy, line }; else cfg.problems.push({ file: "config", line, level: "warn", msg: "顔の位置は「横=412 縦=180」の形で書いてください" });
+      }
+      else if (sub !== "faces" && pk === "color") c.color = v;
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }

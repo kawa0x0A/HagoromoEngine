@@ -18,6 +18,7 @@ const FEATURES = {
   settings: "設定画面（音量・文字の速さ）",
   gallery: "CG ギャラリー",
   voice: "ボイス",
+  parts: "立ち絵の重ね合わせ（体＋顔・服装）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -43,9 +44,9 @@ function detectFeatures(prog, cfg, u) {
     if (c.name === "bg" && !(bgFileOf(cfg, c.args[0]) && resolveFile(bgFileOf(cfg, c.args[0]))))
       mark("placeholders", `背景「${c.args[0] || ""}」の画像がない（${where}）`);
     if (c.name === "chara") {
-      const ch = cfg.chars[c.args[0]];
-      let face = null; for (const x of c.args.slice(1)) if (!POS[x] && !face) face = x;
-      if (!ch || !resolveFile(ch.faces[face || ch.def || ch.order[0]])) mark("placeholders", `立ち絵「${c.args[0] || ""}」の画像がない（${where}）`);
+      const ch = cfg.chars[c.args[0]], r = charaArgs(ch, c.args.slice(1));
+      if (hasBody(ch)) mark("parts", `「${c.args[0]}」の体と顔（${where}）`);
+      if (!ch || !resolveFile(charaFiles(ch, r.face, r.costume ?? c.costumeGuess)[0])) mark("placeholders", `立ち絵「${c.args[0] || ""}」の画像がない（${where}）`);
     }
     if (c.name === "scene") for (const it of cfg.scenes[c.args[0]] || []) {
       const cc = parseCommand(it.text, it.line);
@@ -61,7 +62,8 @@ function detectFeatures(prog, cfg, u) {
       if (n.speaker && hasText(n.speaker)) mark("flags", `{変数} を含む名前（${where}）`);
       n.segs.forEach(s => { if (s.t === "c") seeCmd(s.c, where); else if (hasText(s.s)) mark("flags", `{変数} を含む文章（${where}）`); });
       const ch = n.speaker && cfg.chars[n.speaker];
-      if (ch && !resolveFile(ch.faces[n.face || ch.def || ch.order[0]])) mark("placeholders", `「${n.speaker}」の立ち絵の画像がない（${where}）`);
+      if (hasBody(ch)) mark("parts", `「${n.speaker}」の体と顔（${where}）`);
+      if (ch && !resolveFile(charaFiles(ch, n.face, n.costumeGuess)[0])) mark("placeholders", `「${n.speaker}」の立ち絵の画像がない（${where}）`);
     }
   }
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);

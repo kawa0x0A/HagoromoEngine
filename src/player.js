@@ -19,6 +19,25 @@ function voicePath(cfg, n) {
 }
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
+// 立ち絵：体（服装）があるキャラは、体の上に顔だけの画像を重ねる。ないキャラは表情ごとの1枚絵
+const hasBody = ch => !!(ch && ch.costumes && ch.costumes.length);
+// @キャラ の引数を、位置・服装・表情に分ける
+function charaArgs(ch, args) {
+  const r = { face: null, costume: null, pos: null };
+  for (const x of args) {
+    if (POS[x]) r.pos = POS[x];
+    else if (hasBody(ch) && r.costume == null && Object.prototype.hasOwnProperty.call(ch.bodies, x) && x) r.costume = x;
+    else if (!r.face) r.face = x;
+  }
+  return r;
+}
+const costumeOf = (ch, costume) => costume != null && Object.prototype.hasOwnProperty.call(ch.bodies, costume) ? costume : ch.costumes[0];
+// 表示に使うファイル（体、顔の順）
+function charaFiles(ch, face, costume) {
+  if (!ch) return [];
+  const f = ch.faces[face || ch.def || ch.order[0]];
+  return hasBody(ch) ? [ch.bodies[costumeOf(ch, costume)], f] : [f];
+}
 function cmdAssets(c, cfg, out) {
   const a0 = c.args[0];
   const fileOf = (table, name) => table[name] ?? (looksFile(name) ? name : null);
@@ -27,9 +46,8 @@ function cmdAssets(c, cfg, out) {
     case "bg": push(bgFileOf(cfg, a0), "img"); break;
     case "chara": {
       const ch = cfg.chars[a0]; if (!ch) break;
-      let face = null;
-      for (const x of c.args.slice(1)) if (!POS[x] && !face) face = x;
-      push(ch.faces[face || ch.def || ch.order[0]], "img"); break;
+      const r = charaArgs(ch, c.args.slice(1));
+      charaFiles(ch, r.face, r.costume ?? c.costumeGuess).forEach(p => push(p, "img")); break;
     }
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
@@ -48,13 +66,22 @@ function nodeAssets(n, cfg) {
   if (n.type === "cmd") cmdAssets(n, cfg, out);
   else if (n.type === "text") {
     const ch = n.speaker && cfg.chars[n.speaker];
-    if (ch) { const p = normPath(ch.faces[n.face || ch.def || ch.order[0]]); if (p) out.push({ path: p, kind: "img" }); }
+    if (ch) charaFiles(ch, n.face, n.costumeGuess).forEach(f => { const p = normPath(f); if (p) out.push({ path: p, kind: "img" }); });
     const vp = voicePath(cfg, n); if (vp) out.push({ path: vp, kind: "voice" });
     n.segs.forEach(s => { if (s.t === "c") cmdAssets(s.c, cfg, out); });
   }
   return out;
 }
 function annotate(prog, cfg) {
+  // 服装は前の @キャラ から引き継ぐので、上から順に読んだときの服装を素材の見積もりに使う
+  const wear = {};
+  for (const n of prog.nodes) {
+    if (n.type === "cmd" && n.name === "chara" && hasBody(cfg.chars[n.args[0]])) {
+      const r = charaArgs(cfg.chars[n.args[0]], n.args.slice(1));
+      if (r.costume != null) wear[n.args[0]] = r.costume;
+      n.costumeGuess = wear[n.args[0]];
+    } else if (n.type === "text" && n.speaker && hasBody(cfg.chars[n.speaker])) n.costumeGuess = wear[n.speaker];
+  }
   prog.assets = prog.nodes.map(n => nodeAssets(n, cfg));
   // ラベルの位置（通過の記録に使う）と、画面・タイマーの行き先（先読みと経路の解析に使う）
   prog.labelsAt = {};
@@ -335,7 +362,7 @@ const CANCEL = Symbol("cancel");
 const LOG_MAX = 500;
 class Player {
   constructor(el, { res, debug = false } = {}) {
-    this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.bgm = null;
+    this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.costumes = {}; this.bgm = null;
     this.listeners = new Set(); this.log = []; this.ts = 1; this.auto = false;
     this.state = "idle"; this.pos = null; this.bgName = null;
     this.vars = Object.create(null); this.trace = null; this.rp = null;
@@ -427,7 +454,7 @@ class Player {
       index: idx,
       label: idx == null ? null : this.labelAt(idx),
       bg: this.bgName,
-      charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos })),
+      charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos, costume: c.costume || null })),
       bgm: this.bgmName,
       layers: [...this.layers.keys()],
       timeScale: this.ts, auto: this.auto,
@@ -640,7 +667,7 @@ class Player {
 
   reset() {
     this.stopBgm(0);
-    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.bgName = null;
+    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null;
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
@@ -852,9 +879,8 @@ class Player {
     switch (c.name) {
       case "bg": await this.setBg(a[0] || "", F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 500)); break;
       case "chara": {
-        let face = null, pos = POS[o.pos] || null;
-        for (const x of a.slice(1)) { if (POS[x]) pos = POS[x]; else if (!face) face = x; }
-        await this.showChara(a[0], face, pos, F(o.fade, 250)); break;
+        const r = charaArgs(this.cfg.chars[a[0]], a.slice(1));
+        await this.showChara(a[0], r.face, POS[o.pos] || r.pos, F(o.fade, 250), r.costume); break;
       }
       case "hide": case "clear": {
         const fade = F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 250);
@@ -926,28 +952,75 @@ class Player {
     const used = new Set([...this.charas.values()].map(c => c.pos));
     return ["center", "left", "right"].find(p => !used.has(p)) || "center";
   }
-  async showChara(name, face, pos, fade) {
+  async showChara(name, face, pos, fade, costume) {
     if (!name) return;
     const def = this.cfg.chars[name];
     let c = this.charas.get(name);
     face = face || (c && c.face) || (def && (def.def || def.order[0])) || "";
     pos = pos || (c && c.pos) || (def && def.pos) || this.freePos();
     const gen = this.tok;
+    /*#if parts*/
+    if (hasBody(def)) return this.showLayered(name, def, face, pos, fade, costume, gen);
+    /*#end*/
     const url = (c && c.face === face) ? null : ((await this.url(def && def.faces[face])) || phChara(name, face, def && def.color));
     if (gen !== this.tok) return;
-    c = this.charas.get(name);
-    const isNew = !c;
-    if (isNew) {
-      const el = document.createElement("div"); el.className = "chara";
-      const img = document.createElement("img"); img.alt = ""; el.append(img);
-      c = { el, img }; this.charas.set(name, c); this.charaLayer.append(el);
-      el.style.opacity = fade ? 0 : 1;
-    }
-    c.el.classList.remove("pos-left", "pos-center", "pos-right"); c.el.classList.add("pos-" + pos);
+    c = this.charaEl(name, fade);
+    this.placeChara(c, pos);
     if (url) c.img.src = url;
-    c.face = face; c.pos = pos;
+    c.face = face;
+    await this.charaIn(c, fade);
+  }
+  // 立ち絵の要素（なければ作る）
+  charaEl(name, fade) {
+    let c = this.charas.get(name);
+    if (c) return c;
+    const el = document.createElement("div"); el.className = "chara";
+    const img = document.createElement("img"); img.alt = ""; img.className = "body"; el.append(img);
+    c = { el, img, isNew: true }; this.charas.set(name, c); this.charaLayer.append(el);
+    el.style.opacity = fade ? 0 : 1;
+    return c;
+  }
+  placeChara(c, pos) { c.el.classList.remove("pos-left", "pos-center", "pos-right"); c.el.classList.add("pos-" + pos); c.pos = pos; }
+  async charaIn(c, fade) {
+    const isNew = c.isNew; c.isNew = false;
     if (isNew && fade) { c.el.getBoundingClientRect(); c.el.style.transition = `opacity ${fade}ms ease, left .35s ease, filter .2s`; c.el.style.opacity = 1; await sleep(fade); }
   }
+  /*#if parts*/
+  // 体の上に顔を重ねる。表情を変えるときは顔だけを重ねて切り替え、服装を変えるときは体ごと替える
+  async showLayered(name, def, face, pos, fade, costume, gen) {
+    let c = this.charas.get(name);
+    costume = costumeOf(def, costume ?? this.costumes[name]);
+    this.costumes[name] = costume;
+    const newBody = !c || c.costume !== costume, newFace = newBody || c.face !== face;
+    const [bodyUrl, faceUrl] = await Promise.all([newBody ? this.url(def.bodies[costume]) : null, newFace ? this.url(def.faces[face]) : null]);
+    if (gen !== this.tok) return;
+    const face2 = newFace && faceUrl ? Object.assign(new Image(), { alt: "", className: "face", src: faceUrl }) : null;
+    c = this.charaEl(name, fade);
+    if (newBody) {
+      c.img.src = bodyUrl || phChara(name, face, def.color); c.ph = !bodyUrl;
+      if (c.faceImg) { c.faceImg.remove(); c.faceImg = null; }
+    }
+    if (newFace && c.ph) c.img.src = phChara(name, face, def.color); // 体の画像がないときは、表情の名前を書いた仮の画像
+    if (face2 && !c.ph) {
+      await Promise.all([c.img.decode(), face2.decode()].map(p => p.catch(() => {})));
+      if (gen !== this.tok) return;
+      const W = c.img.naturalWidth || 1, H = c.img.naturalHeight || 1, xy = def.bodyPos[costume] || def.facePos;
+      const same = !xy || (face2.naturalWidth === W && face2.naturalHeight === H);
+      Object.assign(face2.style, same ? { left: "0", top: "0", width: "100%" }
+        : { left: (xy.x / W * 100) + "%", top: (xy.y / H * 100) + "%", width: (face2.naturalWidth / W * 100) + "%" });
+      const old = c.faceImg, ms = old && fade !== 0 ? this.T(160) : 0;
+      c.el.append(face2); c.faceImg = face2;
+      if (old && ms) {
+        face2.style.opacity = 0; face2.getBoundingClientRect();
+        face2.style.transition = `opacity ${ms}ms ease`; face2.style.opacity = 1;
+        setTimeout(() => old.remove(), ms + 30);
+      } else if (old) old.remove();
+    } else if (newFace && !face2 && c.faceImg) { c.faceImg.remove(); c.faceImg = null; }
+    c.face = face; c.costume = costume;
+    this.placeChara(c, pos);
+    await this.charaIn(c, fade);
+  }
+  /*#end*/
   async hideChara(name, fade) {
     const c = this.charas.get(name); if (!c) return;
     this.charas.delete(name);

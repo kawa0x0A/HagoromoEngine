@@ -1,7 +1,7 @@
 // 書き出したゲームの動作（先読み・オフライン・再試行・不具合報告と再現・最小構成・UI とフォント・画面とタイマー）
 const { test, expect } = require("@playwright/test");
 const fs = require("fs"), path = require("path");
-const { openEditor, setSources, wav, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
+const { openEditor, setSources, wav, png, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
 const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
@@ -131,7 +131,7 @@ test("最小構成とコード圧縮：使わない機能が外れ、最後ま�
   const mini = await exportGame(page, "min-z");
   const plainHtml = fs.readFileSync(path.join(plain.dir, "index.html"), "utf8"), miniHtml = fs.readFileSync(path.join(mini.dir, "index.html"), "utf8");
   // 外した機能の中身が入っていない（呼び出し先は「何もしない同名の関数」として残る）
-  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source", "set-panel"]) expect(plainHtml).not.toContain(w);
+  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source", "set-panel", "showLayered"]) expect(plainHtml).not.toContain(w);
   expect(miniHtml.length).toBeLessThan(plainHtml.length * 0.8);
   for (const out of [plain, mini]) {
     const game = await context.newPage();
@@ -269,5 +269,24 @@ test("ボイス：書き出したゲームで流れ、オフライン用のダ�
   await game.click("#startBtn");
   await expect(game.locator('.qm [data-qm="voice"]')).toBeVisible();
   expect(requested.some(p => p.endsWith(voiceUrl))).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test("立ち絵の重ね合わせ：使う服装と顔だけを書き出し、ゲームでも顔を重ねる", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["uniform.png", png(200, 400, () => [60, 80, 160, 255])], ["casual.png", png(200, 400, () => [160, 120, 60, 255])],
+    ["face_n.png", png(40, 40, () => [250, 220, 200, 255])], ["face_s.png", png(40, 40, () => [255, 180, 180, 255])], ["face_x.png", png(40, 40, () => [0, 0, 0, 255])]]);
+  await setSources(page, "あかね「おはよう」\nあかね(笑)「ふふ」\nおしまい。",
+    "# キャラクター\n## あかね\n- 顔の位置: 横=80 縦=40\n### 服装\n- 制服: uniform.png\n- 私服: casual.png\n### 表情\n- 通常: face_n.png\n- 笑: face_s.png\n- 怒: face_x.png");
+  const out = await exportGame(page, "parts");
+  const D = gameData(out.dir);
+  expect(D.features).toContain("parts");
+  expect(Object.keys(D.manifest).sort()).toEqual(["face_n.png", "face_s.png", "uniform.png"]); // 着ない服装・使わない表情は入らない
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  await expect(game.locator(".chara img.face")).toHaveCount(1);
+  expect(await game.locator(".chara img.face").evaluate(f => [f.style.left, f.style.top, f.style.width])).toEqual(["40%", "10%", "20%"]);
   expect(errors).toEqual([]);
 });

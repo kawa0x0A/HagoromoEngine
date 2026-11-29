@@ -147,6 +147,15 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .ac-item.on { background: var(--accent-soft); color: var(--accent); }
 .otable tr.unreach td { color: var(--warn); }
+.parts { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.parts .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.parts select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.parts-view { background: repeating-conic-gradient(var(--bg) 0 25%, var(--surface) 0 50%) 0 0 / 16px 16px; border-radius: 6px; display: flex; justify-content: center; overflow: hidden; }
+.parts-box { position: relative; height: 360px; }
+.parts-box img.body { height: 100%; width: auto; display: block; user-select: none; }
+.parts-box img.face { position: absolute; height: auto; cursor: move; outline: 1px dashed var(--accent); outline-offset: 0; touch-action: none; user-select: none; }
+.parts-box img.face.fixed { cursor: default; outline: 0; }
+.parts-box img.face:focus-visible { outline: 2px solid var(--accent); }
 .otable .lbl { margin-right: 4px; }
 
 .ref { overflow: auto; padding: 18px 20px 40px; line-height: 1.75; }

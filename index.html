@@ -147,6 +147,15 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .ac-item.on { background: var(--accent-soft); color: var(--accent); }
 .otable tr.unreach td { color: var(--warn); }
+.parts { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+.parts .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
+.parts select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
+.parts-view { background: repeating-conic-gradient(var(--bg) 0 25%, var(--surface) 0 50%) 0 0 / 16px 16px; border-radius: 6px; display: flex; justify-content: center; overflow: hidden; }
+.parts-box { position: relative; height: 360px; }
+.parts-box img.body { height: 100%; width: auto; display: block; user-select: none; }
+.parts-box img.face { position: absolute; height: auto; cursor: move; outline: 1px dashed var(--accent); outline-offset: 0; touch-action: none; user-select: none; }
+.parts-box img.face.fixed { cursor: default; outline: 0; }
+.parts-box img.face:focus-visible { outline: 2px solid var(--accent); }
 .otable .lbl { margin-right: 4px; }
 
 .ref { overflow: auto; padding: 18px 20px 40px; line-height: 1.75; }
@@ -325,6 +334,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .chara { position: absolute; bottom: 0; height: 90%; transform: translateX(-50%); transition: left .35s ease, filter .2s; }
 .stage.portrait .chara { height: 68%; bottom: 24%; }
 .chara img { height: 100%; width: auto; display: block; pointer-events: none; }
+.chara img.face { position: absolute; height: auto; }
 .chara.pos-left { left: 24%; } .chara.pos-center { left: 50%; } .chara.pos-right { left: 76%; }
 .stage.portrait .chara.pos-left { left: 28%; } .stage.portrait .chara.pos-right { left: 72%; }
 .chara.dim { filter: brightness(.7) saturate(.85); }
@@ -515,6 +525,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .chara { position: absolute; bottom: 0; height: 90%; transform: translateX(-50%); transition: left .35s ease, filter .2s; }
 .stage.portrait .chara { height: 68%; bottom: 24%; }
 .chara img { height: 100%; width: auto; display: block; pointer-events: none; }
+.chara img.face { position: absolute; height: auto; }
 .chara.pos-left { left: 24%; } .chara.pos-center { left: 50%; } .chara.pos-right { left: 76%; }
 .stage.portrait .chara.pos-left { left: 28%; } .stage.portrait .chara.pos-right { left: 72%; }
 .chara.dim { filter: brightness(.7) saturate(.85); }
@@ -764,6 +775,23 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       <h3>設定（config.md）</h3>
       <p><code># キャラクター</code> <code># 背景</code> <code># BGM</code> <code># 効果音</code> <code># 場面</code> <code># 設定</code> の見出しごとに、<code>- 名前: ファイル</code> の形で登録します。シナリオには登録名だけを書けばよく、ファイル名は出てきません。</p>
       <p><code># 設定</code> には <code>タイトル</code>、<code>文字速度</code>（1文字あたりのミリ秒）、<code>先読み</code>（選択肢を何段先まで先読みするか。初期値は1）を書けます。</p>
+      <h3>立ち絵の重ね合わせ（体＋顔・服装）</h3>
+      <p>表情ごとに立ち絵をまるごと用意する代わりに、体の画像に顔だけの画像を重ねられます。差分が多いほど書き出しが軽くなり、表情を変えるときは顔だけが切り替わります。キャラに <code>体</code> を書くと、<code>### 表情</code> の画像を顔として重ねます。</p>
+      <pre><code>## あかね
+- 体: chara/akane_body.webp
+- 顔の位置: 横=412 縦=180
+### 表情
+- 通常: chara/akane_face_normal.webp
+- 笑: chara/akane_face_smile.webp</code></pre>
+      <p>顔の画像は、顔の部分だけを切り抜いたもの（<code>顔の位置</code> に、体の画像の左上から顔の画像の左上までのピクセル数を書く）か、体と同じ大きさで顔以外が透明なもの（位置は不要）のどちらでも使えます。位置は「素材」タブの見本で顔をドラッグして合わせられます。</p>
+      <p>服装の差分は <code>### 服装</code> に並べます（最初のものが初めの服装）。服装ごとに顔の位置が違うときは、<code>- 私服: chara/akane_casual.webp 横=410 縦=176</code> のように後ろに書きます。シナリオでは <code>@キャラ あかね 私服 笑</code> で着替え、服装は次に着替えるまで（退場しても）そのままです。台詞の <code>あかね(笑)「…」</code> は表情だけを変えます。</p>
+      <pre><code>## あかね
+- 顔の位置: 横=412 縦=180
+### 服装
+- 制服: chara/akane_uniform.webp
+- 私服: chara/akane_casual.webp
+### 表情
+- 通常: chara/akane_face_normal.webp</code></pre>
       <h3>レイヤー演出</h3>
       <p>画像を自由に置いて、位置・大きさ・回転・透明度・合成方法を変えられます。<code>時間=</code> を付けるとその時間をかけて変化します。</p>
       <div class="tw"><table>
@@ -1065,7 +1093,15 @@ function tr(cfg, key, args) {
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
   return s;
 }
-const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default" };
+const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
+  "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+// 「横=412 縦=180」「412, 180」を {x, y} に読む（読めなければ null）
+function parseXY(v) {
+  const kx = v.match(/(?:横|x)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i), ky = v.match(/(?:縦|y)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i);
+  if (kx && ky) return { x: +kx[1], y: +ky[1] };
+  const m = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，、\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  return m ? { x: +m[1], y: +m[2] } : null;
+}
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
   "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
@@ -1339,13 +1375,13 @@ function parseConfig(src) {
     }
     if ((m = s.match(/^##\s+(.+)$/))) {
       cur = m[1].trim(); sub = null;
-      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line };
+      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {} };
       if (sec === "scenes") cfg.scenes[cur] = [];
       if (sec === "screens") cfg.screens[cur] = { items: [], line };
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
     }
-    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : m[1].trim(); return; }
+    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
     if (sec === "scenes") {
@@ -1365,7 +1401,18 @@ function parseConfig(src) {
     const k = kv[1].trim(), v = kv[2].trim();
     if (sec === "chars" && cur) {
       const c = cfg.chars[cur], pk = CHARKEY[k.toLowerCase()];
-      if (sub !== "faces" && pk === "color") c.color = v;
+      if (sub === "costumes") {
+        // - 制服: chara/akane_uniform.webp（横=… 縦=… で、この服装だけ顔の位置を変えられる）
+        const path = v.split(/\s+/)[0], xy = parseXY(v.slice(path.length));
+        if (!(k in c.bodies)) c.costumes.push(k);
+        c.bodies[k] = path; c.bodyLines[k] = line; if (xy) c.bodyPos[k] = xy;
+      }
+      else if (sub !== "faces" && pk === "body") { if (!("" in c.bodies)) c.costumes.unshift(""); c.bodies[""] = v; c.bodyLines[""] = line; }
+      else if (sub !== "faces" && pk === "facepos") {
+        const xy = parseXY(v);
+        if (xy) c.facePos = { ...xy, line }; else cfg.problems.push({ file: "config", line, level: "warn", msg: "顔の位置は「横=412 縦=180」の形で書いてください" });
+      }
+      else if (sub !== "faces" && pk === "color") c.color = v;
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
@@ -1470,6 +1517,25 @@ function voicePath(cfg, n) {
 }
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
+// 立ち絵：体（服装）があるキャラは、体の上に顔だけの画像を重ねる。ないキャラは表情ごとの1枚絵
+const hasBody = ch => !!(ch && ch.costumes && ch.costumes.length);
+// @キャラ の引数を、位置・服装・表情に分ける
+function charaArgs(ch, args) {
+  const r = { face: null, costume: null, pos: null };
+  for (const x of args) {
+    if (POS[x]) r.pos = POS[x];
+    else if (hasBody(ch) && r.costume == null && Object.prototype.hasOwnProperty.call(ch.bodies, x) && x) r.costume = x;
+    else if (!r.face) r.face = x;
+  }
+  return r;
+}
+const costumeOf = (ch, costume) => costume != null && Object.prototype.hasOwnProperty.call(ch.bodies, costume) ? costume : ch.costumes[0];
+// 表示に使うファイル（体、顔の順）
+function charaFiles(ch, face, costume) {
+  if (!ch) return [];
+  const f = ch.faces[face || ch.def || ch.order[0]];
+  return hasBody(ch) ? [ch.bodies[costumeOf(ch, costume)], f] : [f];
+}
 function cmdAssets(c, cfg, out) {
   const a0 = c.args[0];
   const fileOf = (table, name) => table[name] ?? (looksFile(name) ? name : null);
@@ -1478,9 +1544,8 @@ function cmdAssets(c, cfg, out) {
     case "bg": push(bgFileOf(cfg, a0), "img"); break;
     case "chara": {
       const ch = cfg.chars[a0]; if (!ch) break;
-      let face = null;
-      for (const x of c.args.slice(1)) if (!POS[x] && !face) face = x;
-      push(ch.faces[face || ch.def || ch.order[0]], "img"); break;
+      const r = charaArgs(ch, c.args.slice(1));
+      charaFiles(ch, r.face, r.costume ?? c.costumeGuess).forEach(p => push(p, "img")); break;
     }
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
@@ -1499,13 +1564,22 @@ function nodeAssets(n, cfg) {
   if (n.type === "cmd") cmdAssets(n, cfg, out);
   else if (n.type === "text") {
     const ch = n.speaker && cfg.chars[n.speaker];
-    if (ch) { const p = normPath(ch.faces[n.face || ch.def || ch.order[0]]); if (p) out.push({ path: p, kind: "img" }); }
+    if (ch) charaFiles(ch, n.face, n.costumeGuess).forEach(f => { const p = normPath(f); if (p) out.push({ path: p, kind: "img" }); });
     const vp = voicePath(cfg, n); if (vp) out.push({ path: vp, kind: "voice" });
     n.segs.forEach(s => { if (s.t === "c") cmdAssets(s.c, cfg, out); });
   }
   return out;
 }
 function annotate(prog, cfg) {
+  // 服装は前の @キャラ から引き継ぐので、上から順に読んだときの服装を素材の見積もりに使う
+  const wear = {};
+  for (const n of prog.nodes) {
+    if (n.type === "cmd" && n.name === "chara" && hasBody(cfg.chars[n.args[0]])) {
+      const r = charaArgs(cfg.chars[n.args[0]], n.args.slice(1));
+      if (r.costume != null) wear[n.args[0]] = r.costume;
+      n.costumeGuess = wear[n.args[0]];
+    } else if (n.type === "text" && n.speaker && hasBody(cfg.chars[n.speaker])) n.costumeGuess = wear[n.speaker];
+  }
   prog.assets = prog.nodes.map(n => nodeAssets(n, cfg));
   // ラベルの位置（通過の記録に使う）と、画面・タイマーの行き先（先読みと経路の解析に使う）
   prog.labelsAt = {};
@@ -1784,7 +1858,7 @@ const CANCEL = Symbol("cancel");
 const LOG_MAX = 500;
 class Player {
   constructor(el, { res, debug = false } = {}) {
-    this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.bgm = null;
+    this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.costumes = {}; this.bgm = null;
     this.listeners = new Set(); this.log = []; this.ts = 1; this.auto = false;
     this.state = "idle"; this.pos = null; this.bgName = null;
     this.vars = Object.create(null); this.trace = null; this.rp = null;
@@ -1876,7 +1950,7 @@ class Player {
       index: idx,
       label: idx == null ? null : this.labelAt(idx),
       bg: this.bgName,
-      charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos })),
+      charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos, costume: c.costume || null })),
       bgm: this.bgmName,
       layers: [...this.layers.keys()],
       timeScale: this.ts, auto: this.auto,
@@ -2087,7 +2161,7 @@ class Player {
 
   reset() {
     this.stopBgm(0);
-    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.bgName = null;
+    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null;
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
@@ -2297,9 +2371,8 @@ class Player {
     switch (c.name) {
       case "bg": await this.setBg(a[0] || "", F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 500)); break;
       case "chara": {
-        let face = null, pos = POS[o.pos] || null;
-        for (const x of a.slice(1)) { if (POS[x]) pos = POS[x]; else if (!face) face = x; }
-        await this.showChara(a[0], face, pos, F(o.fade, 250)); break;
+        const r = charaArgs(this.cfg.chars[a[0]], a.slice(1));
+        await this.showChara(a[0], r.face, POS[o.pos] || r.pos, F(o.fade, 250), r.costume); break;
       }
       case "hide": case "clear": {
         const fade = F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 250);
@@ -2371,28 +2444,75 @@ class Player {
     const used = new Set([...this.charas.values()].map(c => c.pos));
     return ["center", "left", "right"].find(p => !used.has(p)) || "center";
   }
-  async showChara(name, face, pos, fade) {
+  async showChara(name, face, pos, fade, costume) {
     if (!name) return;
     const def = this.cfg.chars[name];
     let c = this.charas.get(name);
     face = face || (c && c.face) || (def && (def.def || def.order[0])) || "";
     pos = pos || (c && c.pos) || (def && def.pos) || this.freePos();
     const gen = this.tok;
+    
+    if (hasBody(def)) return this.showLayered(name, def, face, pos, fade, costume, gen);
+    
     const url = (c && c.face === face) ? null : ((await this.url(def && def.faces[face])) || phChara(name, face, def && def.color));
     if (gen !== this.tok) return;
-    c = this.charas.get(name);
-    const isNew = !c;
-    if (isNew) {
-      const el = document.createElement("div"); el.className = "chara";
-      const img = document.createElement("img"); img.alt = ""; el.append(img);
-      c = { el, img }; this.charas.set(name, c); this.charaLayer.append(el);
-      el.style.opacity = fade ? 0 : 1;
-    }
-    c.el.classList.remove("pos-left", "pos-center", "pos-right"); c.el.classList.add("pos-" + pos);
+    c = this.charaEl(name, fade);
+    this.placeChara(c, pos);
     if (url) c.img.src = url;
-    c.face = face; c.pos = pos;
+    c.face = face;
+    await this.charaIn(c, fade);
+  }
+  // 立ち絵の要素（なければ作る）
+  charaEl(name, fade) {
+    let c = this.charas.get(name);
+    if (c) return c;
+    const el = document.createElement("div"); el.className = "chara";
+    const img = document.createElement("img"); img.alt = ""; img.className = "body"; el.append(img);
+    c = { el, img, isNew: true }; this.charas.set(name, c); this.charaLayer.append(el);
+    el.style.opacity = fade ? 0 : 1;
+    return c;
+  }
+  placeChara(c, pos) { c.el.classList.remove("pos-left", "pos-center", "pos-right"); c.el.classList.add("pos-" + pos); c.pos = pos; }
+  async charaIn(c, fade) {
+    const isNew = c.isNew; c.isNew = false;
     if (isNew && fade) { c.el.getBoundingClientRect(); c.el.style.transition = `opacity ${fade}ms ease, left .35s ease, filter .2s`; c.el.style.opacity = 1; await sleep(fade); }
   }
+  
+  // 体の上に顔を重ねる。表情を変えるときは顔だけを重ねて切り替え、服装を変えるときは体ごと替える
+  async showLayered(name, def, face, pos, fade, costume, gen) {
+    let c = this.charas.get(name);
+    costume = costumeOf(def, costume ?? this.costumes[name]);
+    this.costumes[name] = costume;
+    const newBody = !c || c.costume !== costume, newFace = newBody || c.face !== face;
+    const [bodyUrl, faceUrl] = await Promise.all([newBody ? this.url(def.bodies[costume]) : null, newFace ? this.url(def.faces[face]) : null]);
+    if (gen !== this.tok) return;
+    const face2 = newFace && faceUrl ? Object.assign(new Image(), { alt: "", className: "face", src: faceUrl }) : null;
+    c = this.charaEl(name, fade);
+    if (newBody) {
+      c.img.src = bodyUrl || phChara(name, face, def.color); c.ph = !bodyUrl;
+      if (c.faceImg) { c.faceImg.remove(); c.faceImg = null; }
+    }
+    if (newFace && c.ph) c.img.src = phChara(name, face, def.color); // 体の画像がないときは、表情の名前を書いた仮の画像
+    if (face2 && !c.ph) {
+      await Promise.all([c.img.decode(), face2.decode()].map(p => p.catch(() => {})));
+      if (gen !== this.tok) return;
+      const W = c.img.naturalWidth || 1, H = c.img.naturalHeight || 1, xy = def.bodyPos[costume] || def.facePos;
+      const same = !xy || (face2.naturalWidth === W && face2.naturalHeight === H);
+      Object.assign(face2.style, same ? { left: "0", top: "0", width: "100%" }
+        : { left: (xy.x / W * 100) + "%", top: (xy.y / H * 100) + "%", width: (face2.naturalWidth / W * 100) + "%" });
+      const old = c.faceImg, ms = old && fade !== 0 ? this.T(160) : 0;
+      c.el.append(face2); c.faceImg = face2;
+      if (old && ms) {
+        face2.style.opacity = 0; face2.getBoundingClientRect();
+        face2.style.transition = `opacity ${ms}ms ease`; face2.style.opacity = 1;
+        setTimeout(() => old.remove(), ms + 30);
+      } else if (old) old.remove();
+    } else if (newFace && !face2 && c.faceImg) { c.faceImg.remove(); c.faceImg = null; }
+    c.face = face; c.costume = costume;
+    this.placeChara(c, pos);
+    await this.charaIn(c, fade);
+  }
+  
   async hideChara(name, fade) {
     const c = this.charas.get(name); if (!c) return;
     this.charas.delete(name);
@@ -3134,7 +3254,15 @@ function tr(cfg, key, args) {
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
   return s;
 }
-const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default" };
+const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
+  "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+// 「横=412 縦=180」「412, 180」を {x, y} に読む（読めなければ null）
+function parseXY(v) {
+  const kx = v.match(/(?:横|x)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i), ky = v.match(/(?:縦|y)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i);
+  if (kx && ky) return { x: +kx[1], y: +ky[1] };
+  const m = v.match(/^\s*(-?\d+(?:\.\d+)?)\s*[,，、\s]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  return m ? { x: +m[1], y: +m[2] } : null;
+}
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
   "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
@@ -3413,13 +3541,13 @@ function parseConfig(src) {
     }
     if ((m = s.match(/^##\s+(.+)$/))) {
       cur = m[1].trim(); sub = null;
-      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line };
+      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {} };
       if (sec === "scenes") cfg.scenes[cur] = [];
       if (sec === "screens") cfg.screens[cur] = { items: [], line };
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
     }
-    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : m[1].trim(); return; }
+    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
     if (sec === "scenes") {
@@ -3439,7 +3567,18 @@ function parseConfig(src) {
     const k = kv[1].trim(), v = kv[2].trim();
     if (sec === "chars" && cur) {
       const c = cfg.chars[cur], pk = CHARKEY[k.toLowerCase()];
-      if (sub !== "faces" && pk === "color") c.color = v;
+      if (sub === "costumes") {
+        // - 制服: chara/akane_uniform.webp（横=… 縦=… で、この服装だけ顔の位置を変えられる）
+        const path = v.split(/\s+/)[0], xy = parseXY(v.slice(path.length));
+        if (!(k in c.bodies)) c.costumes.push(k);
+        c.bodies[k] = path; c.bodyLines[k] = line; if (xy) c.bodyPos[k] = xy;
+      }
+      else if (sub !== "faces" && pk === "body") { if (!("" in c.bodies)) c.costumes.unshift(""); c.bodies[""] = v; c.bodyLines[""] = line; }
+      else if (sub !== "faces" && pk === "facepos") {
+        const xy = parseXY(v);
+        if (xy) c.facePos = { ...xy, line }; else cfg.problems.push({ file: "config", line, level: "warn", msg: "顔の位置は「横=412 縦=180」の形で書いてください" });
+      }
+      else if (sub !== "faces" && pk === "color") c.color = v;
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
@@ -3548,6 +3687,25 @@ function voicePath(cfg, n) {
 }
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
+// 立ち絵：体（服装）があるキャラは、体の上に顔だけの画像を重ねる。ないキャラは表情ごとの1枚絵
+const hasBody = ch => !!(ch && ch.costumes && ch.costumes.length);
+// @キャラ の引数を、位置・服装・表情に分ける
+function charaArgs(ch, args) {
+  const r = { face: null, costume: null, pos: null };
+  for (const x of args) {
+    if (POS[x]) r.pos = POS[x];
+    else if (hasBody(ch) && r.costume == null && Object.prototype.hasOwnProperty.call(ch.bodies, x) && x) r.costume = x;
+    else if (!r.face) r.face = x;
+  }
+  return r;
+}
+const costumeOf = (ch, costume) => costume != null && Object.prototype.hasOwnProperty.call(ch.bodies, costume) ? costume : ch.costumes[0];
+// 表示に使うファイル（体、顔の順）
+function charaFiles(ch, face, costume) {
+  if (!ch) return [];
+  const f = ch.faces[face || ch.def || ch.order[0]];
+  return hasBody(ch) ? [ch.bodies[costumeOf(ch, costume)], f] : [f];
+}
 function cmdAssets(c, cfg, out) {
   const a0 = c.args[0];
   const fileOf = (table, name) => table[name] ?? (looksFile(name) ? name : null);
@@ -3556,9 +3714,8 @@ function cmdAssets(c, cfg, out) {
     case "bg": push(bgFileOf(cfg, a0), "img"); break;
     case "chara": {
       const ch = cfg.chars[a0]; if (!ch) break;
-      let face = null;
-      for (const x of c.args.slice(1)) if (!POS[x] && !face) face = x;
-      push(ch.faces[face || ch.def || ch.order[0]], "img"); break;
+      const r = charaArgs(ch, c.args.slice(1));
+      charaFiles(ch, r.face, r.costume ?? c.costumeGuess).forEach(p => push(p, "img")); break;
     }
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
@@ -3577,13 +3734,22 @@ function nodeAssets(n, cfg) {
   if (n.type === "cmd") cmdAssets(n, cfg, out);
   else if (n.type === "text") {
     const ch = n.speaker && cfg.chars[n.speaker];
-    if (ch) { const p = normPath(ch.faces[n.face || ch.def || ch.order[0]]); if (p) out.push({ path: p, kind: "img" }); }
+    if (ch) charaFiles(ch, n.face, n.costumeGuess).forEach(f => { const p = normPath(f); if (p) out.push({ path: p, kind: "img" }); });
     const vp = voicePath(cfg, n); if (vp) out.push({ path: vp, kind: "voice" });
     n.segs.forEach(s => { if (s.t === "c") cmdAssets(s.c, cfg, out); });
   }
   return out;
 }
 function annotate(prog, cfg) {
+  // 服装は前の @キャラ から引き継ぐので、上から順に読んだときの服装を素材の見積もりに使う
+  const wear = {};
+  for (const n of prog.nodes) {
+    if (n.type === "cmd" && n.name === "chara" && hasBody(cfg.chars[n.args[0]])) {
+      const r = charaArgs(cfg.chars[n.args[0]], n.args.slice(1));
+      if (r.costume != null) wear[n.args[0]] = r.costume;
+      n.costumeGuess = wear[n.args[0]];
+    } else if (n.type === "text" && n.speaker && hasBody(cfg.chars[n.speaker])) n.costumeGuess = wear[n.speaker];
+  }
   prog.assets = prog.nodes.map(n => nodeAssets(n, cfg));
   // ラベルの位置（通過の記録に使う）と、画面・タイマーの行き先（先読みと経路の解析に使う）
   prog.labelsAt = {};
@@ -3864,7 +4030,7 @@ const CANCEL = Symbol("cancel");
 const LOG_MAX = 500;
 class Player {
   constructor(el, { res, debug = false } = {}) {
-    this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.bgm = null;
+    this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.costumes = {}; this.bgm = null;
     this.listeners = new Set(); this.log = []; this.ts = 1; this.auto = false;
     this.state = "idle"; this.pos = null; this.bgName = null;
     this.vars = Object.create(null); this.trace = null; this.rp = null;
@@ -3956,7 +4122,7 @@ class Player {
       index: idx,
       label: idx == null ? null : this.labelAt(idx),
       bg: this.bgName,
-      charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos })),
+      charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos, costume: c.costume || null })),
       bgm: this.bgmName,
       layers: [...this.layers.keys()],
       timeScale: this.ts, auto: this.auto,
@@ -4169,7 +4335,7 @@ class Player {
 
   reset() {
     this.stopBgm(0);
-    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.bgName = null;
+    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null;
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
@@ -4381,9 +4547,8 @@ class Player {
     switch (c.name) {
       case "bg": await this.setBg(a[0] || "", F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 500)); break;
       case "chara": {
-        let face = null, pos = POS[o.pos] || null;
-        for (const x of a.slice(1)) { if (POS[x]) pos = POS[x]; else if (!face) face = x; }
-        await this.showChara(a[0], face, pos, F(o.fade, 250)); break;
+        const r = charaArgs(this.cfg.chars[a[0]], a.slice(1));
+        await this.showChara(a[0], r.face, POS[o.pos] || r.pos, F(o.fade, 250), r.costume); break;
       }
       case "hide": case "clear": {
         const fade = F(o.fade ?? (isNum(a[1]) ? a[1] : undefined), 250);
@@ -4455,28 +4620,75 @@ class Player {
     const used = new Set([...this.charas.values()].map(c => c.pos));
     return ["center", "left", "right"].find(p => !used.has(p)) || "center";
   }
-  async showChara(name, face, pos, fade) {
+  async showChara(name, face, pos, fade, costume) {
     if (!name) return;
     const def = this.cfg.chars[name];
     let c = this.charas.get(name);
     face = face || (c && c.face) || (def && (def.def || def.order[0])) || "";
     pos = pos || (c && c.pos) || (def && def.pos) || this.freePos();
     const gen = this.tok;
+    /*#if parts*/
+    if (hasBody(def)) return this.showLayered(name, def, face, pos, fade, costume, gen);
+    /*#end*/
     const url = (c && c.face === face) ? null : ((await this.url(def && def.faces[face])) || phChara(name, face, def && def.color));
     if (gen !== this.tok) return;
-    c = this.charas.get(name);
-    const isNew = !c;
-    if (isNew) {
-      const el = document.createElement("div"); el.className = "chara";
-      const img = document.createElement("img"); img.alt = ""; el.append(img);
-      c = { el, img }; this.charas.set(name, c); this.charaLayer.append(el);
-      el.style.opacity = fade ? 0 : 1;
-    }
-    c.el.classList.remove("pos-left", "pos-center", "pos-right"); c.el.classList.add("pos-" + pos);
+    c = this.charaEl(name, fade);
+    this.placeChara(c, pos);
     if (url) c.img.src = url;
-    c.face = face; c.pos = pos;
+    c.face = face;
+    await this.charaIn(c, fade);
+  }
+  // 立ち絵の要素（なければ作る）
+  charaEl(name, fade) {
+    let c = this.charas.get(name);
+    if (c) return c;
+    const el = document.createElement("div"); el.className = "chara";
+    const img = document.createElement("img"); img.alt = ""; img.className = "body"; el.append(img);
+    c = { el, img, isNew: true }; this.charas.set(name, c); this.charaLayer.append(el);
+    el.style.opacity = fade ? 0 : 1;
+    return c;
+  }
+  placeChara(c, pos) { c.el.classList.remove("pos-left", "pos-center", "pos-right"); c.el.classList.add("pos-" + pos); c.pos = pos; }
+  async charaIn(c, fade) {
+    const isNew = c.isNew; c.isNew = false;
     if (isNew && fade) { c.el.getBoundingClientRect(); c.el.style.transition = `opacity ${fade}ms ease, left .35s ease, filter .2s`; c.el.style.opacity = 1; await sleep(fade); }
   }
+  /*#if parts*/
+  // 体の上に顔を重ねる。表情を変えるときは顔だけを重ねて切り替え、服装を変えるときは体ごと替える
+  async showLayered(name, def, face, pos, fade, costume, gen) {
+    let c = this.charas.get(name);
+    costume = costumeOf(def, costume ?? this.costumes[name]);
+    this.costumes[name] = costume;
+    const newBody = !c || c.costume !== costume, newFace = newBody || c.face !== face;
+    const [bodyUrl, faceUrl] = await Promise.all([newBody ? this.url(def.bodies[costume]) : null, newFace ? this.url(def.faces[face]) : null]);
+    if (gen !== this.tok) return;
+    const face2 = newFace && faceUrl ? Object.assign(new Image(), { alt: "", className: "face", src: faceUrl }) : null;
+    c = this.charaEl(name, fade);
+    if (newBody) {
+      c.img.src = bodyUrl || phChara(name, face, def.color); c.ph = !bodyUrl;
+      if (c.faceImg) { c.faceImg.remove(); c.faceImg = null; }
+    }
+    if (newFace && c.ph) c.img.src = phChara(name, face, def.color); // 体の画像がないときは、表情の名前を書いた仮の画像
+    if (face2 && !c.ph) {
+      await Promise.all([c.img.decode(), face2.decode()].map(p => p.catch(() => {})));
+      if (gen !== this.tok) return;
+      const W = c.img.naturalWidth || 1, H = c.img.naturalHeight || 1, xy = def.bodyPos[costume] || def.facePos;
+      const same = !xy || (face2.naturalWidth === W && face2.naturalHeight === H);
+      Object.assign(face2.style, same ? { left: "0", top: "0", width: "100%" }
+        : { left: (xy.x / W * 100) + "%", top: (xy.y / H * 100) + "%", width: (face2.naturalWidth / W * 100) + "%" });
+      const old = c.faceImg, ms = old && fade !== 0 ? this.T(160) : 0;
+      c.el.append(face2); c.faceImg = face2;
+      if (old && ms) {
+        face2.style.opacity = 0; face2.getBoundingClientRect();
+        face2.style.transition = `opacity ${ms}ms ease`; face2.style.opacity = 1;
+        setTimeout(() => old.remove(), ms + 30);
+      } else if (old) old.remove();
+    } else if (newFace && !face2 && c.faceImg) { c.faceImg.remove(); c.faceImg = null; }
+    c.face = face; c.costume = costume;
+    this.placeChara(c, pos);
+    await this.charaIn(c, fade);
+  }
+  /*#end*/
   async hideChara(name, fade) {
     const c = this.charas.get(name); if (!c) return;
     this.charas.delete(name);
@@ -5320,7 +5532,10 @@ function validate(prog, cfg) {
       case "chara": {
         const ch = cfg.chars[a0];
         if (!ch) P.push({ file, line: c.line, level: "warn", msg: `キャラ「${a0 || ""}」が config.md にありません` });
-        else c.args.slice(1).forEach(x => { if (!POS[x] && !(x in ch.faces)) P.push({ file, line: c.line, level: "warn", msg: `${a0}の表情「${x}」がありません` }); });
+        else {
+          const r = charaArgs(ch, c.args.slice(1));
+          c.args.slice(1).forEach(x => { if (!POS[x] && x !== r.costume && !(x in ch.faces)) P.push({ file, line: c.line, level: "warn", msg: hasBody(ch) ? `${a0}の表情・服装「${x}」がありません` : `${a0}の表情「${x}」がありません` }); });
+        }
         break;
       }
       case "bgm": if (a0 && !STOP.has(a0) && !cfg.bgm[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `BGM「${a0}」が config.md にありません` }); break;
@@ -5348,6 +5563,11 @@ function validate(prog, cfg) {
       else if (n.face && !(n.face in cfg.chars[n.speaker].faces)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `${n.speaker}の表情「${n.face}」がありません` });
       n.segs.forEach(s => { if (s.t === "c") checkCmd(s.c, "scenario"); });
     }
+  }
+  // 立ち絵の重ね合わせ：服装と表情の名前が重なると、@キャラ でどちらの意味か決められない
+  for (const [name, ch] of Object.entries(cfg.chars)) {
+    for (const k of ch.costumes) if (k && k in ch.faces) P.push({ file: "config", line: ch.bodyLines[k], level: "warn", msg: `${name}の服装「${k}」が表情の名前と同じです（@キャラ では服装として扱います）` });
+    if (!hasBody(ch) && ch.facePos) P.push({ file: "config", line: ch.facePos.line, level: "warn", msg: `${name}には「体」がないため、顔の位置は使われません` });
   }
   // 原稿：かっこの対応、たどり着けないラベル
   const PAIRS = [["「", "」"], ["『", "』"], ["（", "）"]];
@@ -5715,7 +5935,7 @@ function analyzeUsage() {
   Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add); Object.values(cfg.cg).forEach(add);
   Object.keys(cfg.screens).forEach(n => screenAssets(cfg, n).forEach(a => add(a.path)));
   uiAssets(cfg).forEach(a => add(a.path));
-  Object.values(cfg.chars).forEach(c => Object.values(c.faces).forEach(add));
+  Object.values(cfg.chars).forEach(c => { Object.values(c.faces).forEach(add); Object.values(c.bodies).forEach(add); });
   const unusedDeclared = [...declared].filter(p => !used.has(p));
   const usedFiles = new Set([...used.keys()].map(resolveFile).filter(Boolean));
   const loadedFiles = new Set([...assets.values()].map(a => a.file));
@@ -5746,6 +5966,8 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>立ち絵の重ね合わせ</h3>
+    <div id="partsInfo"></div>
     <h3>ボイス</h3>
     <div id="voiceInfo"></div>
     <h3>ラベルごとの素材</h3>
@@ -5763,6 +5985,7 @@ function renderAssets() {
   `;
   renderBuildInfo();
   renderVoiceInfo();
+  renderPartsInfo();
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
 }
 
@@ -5880,7 +6103,7 @@ $("#uiTextList").textContent = UI_TEXT_KEYS.join(" ／ ");
 // ---------- 書く人の補助：入力補完・検索と置換・コメントの切り替え ----------
 // 命令の一覧（補完の候補と、その説明）。名前は CMD に登録した日本語名
 const CMD_HELP = [
-  ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
+  ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 服装 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
   ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前"], ["待つ", "待つ ミリ秒"],
   ["揺れ", "画面を揺らす"], ["フラッシュ", "画面を光らせる"], ["暗転", "暗くする"], ["明転", "明るくする"],
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
@@ -5937,7 +6160,7 @@ function completionsFor(which, before) {
     const cs = Object.keys(c.chars);
     const list = {
       bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
-      chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, "左", "中央", "右"] : ["左", "中央", "右"],
+      chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, ...c.chars[toks[0]].costumes.filter(Boolean), "左", "中央", "右"] : ["左", "中央", "右"],
       hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
       jump: k === 0 && N.labels, scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
@@ -6222,6 +6445,7 @@ const FEATURES = {
   settings: "設定画面（音量・文字の速さ）",
   gallery: "CG ギャラリー",
   voice: "ボイス",
+  parts: "立ち絵の重ね合わせ（体＋顔・服装）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -6247,9 +6471,9 @@ function detectFeatures(prog, cfg, u) {
     if (c.name === "bg" && !(bgFileOf(cfg, c.args[0]) && resolveFile(bgFileOf(cfg, c.args[0]))))
       mark("placeholders", `背景「${c.args[0] || ""}」の画像がない（${where}）`);
     if (c.name === "chara") {
-      const ch = cfg.chars[c.args[0]];
-      let face = null; for (const x of c.args.slice(1)) if (!POS[x] && !face) face = x;
-      if (!ch || !resolveFile(ch.faces[face || ch.def || ch.order[0]])) mark("placeholders", `立ち絵「${c.args[0] || ""}」の画像がない（${where}）`);
+      const ch = cfg.chars[c.args[0]], r = charaArgs(ch, c.args.slice(1));
+      if (hasBody(ch)) mark("parts", `「${c.args[0]}」の体と顔（${where}）`);
+      if (!ch || !resolveFile(charaFiles(ch, r.face, r.costume ?? c.costumeGuess)[0])) mark("placeholders", `立ち絵「${c.args[0] || ""}」の画像がない（${where}）`);
     }
     if (c.name === "scene") for (const it of cfg.scenes[c.args[0]] || []) {
       const cc = parseCommand(it.text, it.line);
@@ -6265,7 +6489,8 @@ function detectFeatures(prog, cfg, u) {
       if (n.speaker && hasText(n.speaker)) mark("flags", `{変数} を含む名前（${where}）`);
       n.segs.forEach(s => { if (s.t === "c") seeCmd(s.c, where); else if (hasText(s.s)) mark("flags", `{変数} を含む文章（${where}）`); });
       const ch = n.speaker && cfg.chars[n.speaker];
-      if (ch && !resolveFile(ch.faces[n.face || ch.def || ch.order[0]])) mark("placeholders", `「${n.speaker}」の立ち絵の画像がない（${where}）`);
+      if (hasBody(ch)) mark("parts", `「${n.speaker}」の体と顔（${where}）`);
+      if (ch && !resolveFile(charaFiles(ch, n.face, n.costumeGuess)[0])) mark("placeholders", `「${n.speaker}」の立ち絵の画像がない（${where}）`);
     }
   }
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
@@ -6555,6 +6780,98 @@ async function exportVoiceScript() {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
     else notify(`書き出せませんでした（${(e && (e.code || e.message)) || "不明なエラー"}）`, "err");
   }
+}
+
+
+// ---------- 立ち絵の重ね合わせ：体と顔を重ねた見本と、ドラッグでの顔の位置合わせ（エディタ） ----------
+const PARTS_SEL = {}; // キャラごとに選んでいる服装・表情
+function partsXY(ch, costume) { return ch.bodyPos[costume] || ch.facePos || null; }
+function renderPartsInfo() {
+  const box = $("#partsInfo"); if (!box) return;
+  const list = Object.entries(cfg.chars).filter(([, ch]) => hasBody(ch));
+  if (!list.length) { box.innerHTML = `<p class="sub">config.md のキャラに <code>- 体: ファイル</code>（または <code>### 服装</code>）を書くと、体の上に顔だけの画像を重ねて表示します。</p>`; return; }
+  const kb = n => n >= 1048576 ? mb(n) : Math.max(1, Math.round(n / 1024)) + "KB";
+  box.innerHTML = list.map(([name, ch]) => {
+    const sel = PARTS_SEL[name] = PARTS_SEL[name] || {};
+    if (!ch.costumes.includes(sel.costume)) sel.costume = ch.costumes[0];
+    if (!(sel.face in ch.faces)) sel.face = ch.def in ch.faces ? ch.def : ch.order[0];
+    const size = p => { const f = resolveFile(p); return f ? f.size : 0; };
+    const bodies = ch.costumes.map(k => size(ch.bodies[k])), faces = ch.order.map(k => size(ch.faces[k]));
+    const sum = a => a.reduce((x, y) => x + y, 0);
+    const flat = sum(bodies) * Math.max(1, ch.order.length); // 服装×表情の数だけ体ごと描いた場合の目安
+    const opt = (arr, cur, label = x => x) => arr.map(x => `<option value="${esc(x)}"${x === cur ? " selected" : ""}>${esc(label(x))}</option>`).join("");
+    return `<div class="parts" data-char="${esc(name)}">
+      <div class="row">
+        <b>${esc(name)}</b>
+        ${ch.costumes.length > 1 || ch.costumes[0] ? `<label>服装 <select data-k="costume">${opt(ch.costumes, sel.costume, x => x || "（体）")}</select></label>` : ""}
+        ${ch.order.length ? `<label>表情 <select data-k="face">${opt(ch.order, sel.face)}</select></label>` : ""}
+        <span class="sub parts-xy"></span>
+      </div>
+      <div class="parts-view"><div class="parts-box"><img class="body" alt="" draggable="false"><img class="face" alt="${esc(name)}の顔" draggable="false" tabindex="0"></div></div>
+      ${sum(bodies) && ch.order.length > 1 ? `<p class="sub">体 ${ch.costumes.length}枚 ${kb(sum(bodies))}・顔 ${ch.order.length}枚 ${kb(sum(faces))}（表情ごとに1枚絵にすると約 ${kb(flat)}）</p>` : ""}
+    </div>`;
+  }).join("") + `<p class="sub">顔をドラッグすると、config.md の「顔の位置」を書き換えます（矢印キーで 1px、Shift を押しながらで 10px）。顔の画像が体と同じ大きさなら、位置は使わずにそのまま重ねます。</p>`;
+  box.querySelectorAll(".parts").forEach(el => setupPartsView(el, el.dataset.char));
+}
+function setupPartsView(el, name) {
+  const ch = cfg.chars[name], sel = PARTS_SEL[name];
+  const body = el.querySelector("img.body"), face = el.querySelector("img.face"), info = el.querySelector(".parts-xy");
+  let xy = partsXY(ch, sel.costume), same = false;
+  const place = () => {
+    const W = body.naturalWidth || 1, H = body.naturalHeight || 1;
+    same = !face.naturalWidth || (face.naturalWidth === W && face.naturalHeight === H);
+    const p = xy || { x: 0, y: 0 };
+    Object.assign(face.style, same || !xy ? { left: "0", top: "0", width: same ? "100%" : (face.naturalWidth / W * 100) + "%" }
+      : { left: (p.x / W * 100) + "%", top: (p.y / H * 100) + "%", width: (face.naturalWidth / W * 100) + "%" });
+    face.classList.toggle("fixed", same);
+    const bodyUrl = resolveAsset(ch.bodies[sel.costume]), faceUrl = resolveAsset(ch.faces[sel.face]);
+    info.textContent = !bodyUrl ? "体の画像が読み込まれていません" : !faceUrl ? "顔の画像が読み込まれていません"
+      : same ? "体と同じ大きさ（そのまま重ねる）" : xy ? `横 ${Math.round(p.x)}・縦 ${Math.round(p.y)}` : "顔の位置が未設定";
+  };
+  const bodyUrl = resolveAsset(ch.bodies[sel.costume]), faceUrl = resolveAsset(ch.faces[sel.face]);
+  body.src = bodyUrl || phChara(name, sel.face, ch.color);
+  if (faceUrl && bodyUrl) face.src = faceUrl; else face.hidden = true;
+  Promise.all([body.decode(), faceUrl ? face.decode() : null].map(p => p && p.catch(() => {}))).then(place);
+  el.querySelectorAll("select").forEach(s => s.addEventListener("change", () => { sel[s.dataset.k] = s.value; renderPartsInfo(); }));
+  // ドラッグ：画面上の移動量を、体の画像の実際のピクセルに直す
+  let drag = null;
+  face.addEventListener("pointerdown", e => {
+    if (same) return;
+    e.preventDefault(); face.setPointerCapture(e.pointerId);
+    drag = { sx: e.clientX, sy: e.clientY, x0: (xy || { x: 0 }).x, y0: (xy || { y: 0 }).y, k: body.naturalWidth / body.getBoundingClientRect().width };
+  });
+  face.addEventListener("pointermove", e => {
+    if (!drag) return;
+    xy = { x: Math.round(drag.x0 + (e.clientX - drag.sx) * drag.k), y: Math.round(drag.y0 + (e.clientY - drag.sy) * drag.k) };
+    place();
+  });
+  const end = () => { if (!drag) return; drag = null; writeFacePos(name, sel.costume, xy); };
+  face.addEventListener("pointerup", end); face.addEventListener("pointercancel", end);
+  let t = null;
+  face.addEventListener("keydown", e => {
+    const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!d || same) return;
+    e.preventDefault();
+    const k = e.shiftKey ? 10 : 1, p = xy || { x: 0, y: 0 };
+    xy = { x: p.x + d[0] * k, y: p.y + d[1] * k }; place();
+    clearTimeout(t); t = setTimeout(() => writeFacePos(name, sel.costume, xy, true), 400);
+  });
+}
+// config.md に書き込む：服装ごとの位置があればその行、なければ「顔の位置」の行（なければキャラの見出しの直後に足す）
+function writeFacePos(name, costume, xy, keepFocus) {
+  if (!xy) return;
+  const ch = cfg.chars[name], lines = edC.value.split("\n"), text = `横=${xy.x} 縦=${xy.y}`;
+  if (ch.bodyPos[costume]) {
+    const i = ch.bodyLines[costume] - 1;
+    lines[i] = lines[i].replace(/\s*(?:横|x)\s*[=＝]\s*-?[\d.]+/i, "").replace(/\s*(?:縦|y)\s*[=＝]\s*-?[\d.]+/i, "").replace(/\s+$/, "") + " " + text;
+  } else if (ch.facePos) {
+    const i = ch.facePos.line - 1;
+    lines[i] = lines[i].replace(/^(\s*[-*+]\s+[^:：]+[:：]\s*).*$/, `$1${text}`);
+  } else lines.splice(ch.line, 0, `- 顔の位置: ${text}`);
+  edC.value = lines.join("\n");
+  edC.ta.dispatchEvent(new Event("input"));
+  compile();
+  if (keepFocus) { const f = $(`#partsInfo .parts[data-char="${CSS.escape(name)}"] img.face`); if (f) f.focus(); }
 }
 
 

@@ -2,7 +2,7 @@
 // ---------- 書く人の補助：入力補完・検索と置換・コメントの切り替え ----------
 // 命令の一覧（補完の候補と、その説明）。名前は CMD に登録した日本語名
 const CMD_HELP = [
-  ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
+  ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 服装 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
   ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前"], ["待つ", "待つ ミリ秒"],
   ["揺れ", "画面を揺らす"], ["フラッシュ", "画面を光らせる"], ["暗転", "暗くする"], ["明転", "明るくする"],
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
@@ -59,7 +59,7 @@ function completionsFor(which, before) {
     const cs = Object.keys(c.chars);
     const list = {
       bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
-      chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, "左", "中央", "右"] : ["左", "中央", "右"],
+      chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, ...c.chars[toks[0]].costumes.filter(Boolean), "左", "中央", "右"] : ["左", "中央", "右"],
       hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
       jump: k === 0 && N.labels, scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,

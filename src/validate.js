@@ -11,7 +11,10 @@ function validate(prog, cfg) {
       case "chara": {
         const ch = cfg.chars[a0];
         if (!ch) P.push({ file, line: c.line, level: "warn", msg: `キャラ「${a0 || ""}」が config.md にありません` });
-        else c.args.slice(1).forEach(x => { if (!POS[x] && !(x in ch.faces)) P.push({ file, line: c.line, level: "warn", msg: `${a0}の表情「${x}」がありません` }); });
+        else {
+          const r = charaArgs(ch, c.args.slice(1));
+          c.args.slice(1).forEach(x => { if (!POS[x] && x !== r.costume && !(x in ch.faces)) P.push({ file, line: c.line, level: "warn", msg: hasBody(ch) ? `${a0}の表情・服装「${x}」がありません` : `${a0}の表情「${x}」がありません` }); });
+        }
         break;
       }
       case "bgm": if (a0 && !STOP.has(a0) && !cfg.bgm[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `BGM「${a0}」が config.md にありません` }); break;
@@ -39,6 +42,11 @@ function validate(prog, cfg) {
       else if (n.face && !(n.face in cfg.chars[n.speaker].faces)) P.push({ file: "scenario", line: n.line, level: "warn", msg: `${n.speaker}の表情「${n.face}」がありません` });
       n.segs.forEach(s => { if (s.t === "c") checkCmd(s.c, "scenario"); });
     }
+  }
+  // 立ち絵の重ね合わせ：服装と表情の名前が重なると、@キャラ でどちらの意味か決められない
+  for (const [name, ch] of Object.entries(cfg.chars)) {
+    for (const k of ch.costumes) if (k && k in ch.faces) P.push({ file: "config", line: ch.bodyLines[k], level: "warn", msg: `${name}の服装「${k}」が表情の名前と同じです（@キャラ では服装として扱います）` });
+    if (!hasBody(ch) && ch.facePos) P.push({ file: "config", line: ch.facePos.line, level: "warn", msg: `${name}には「体」がないため、顔の位置は使われません` });
   }
   // 原稿：かっこの対応、たどり着けないラベル
   const PAIRS = [["「", "」"], ["『", "』"], ["（", "）"]];
