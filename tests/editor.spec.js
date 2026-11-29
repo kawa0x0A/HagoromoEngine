@@ -1,0 +1,272 @@
+// エディタ上での動作（プレビュー・チェック・デバッグパネル・各機能）
+const { test, expect } = require("@playwright/test");
+const { openEditor, setSources, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
+  pressScreen, screenButtons, debugState } = require("./helpers");
+const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG } = require("./fixtures");
+
+const choices = page => page.locator("#stage .choices button");
+const varsOf = page => page.$$eval("#dbgVars input", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
+
+test("サンプルが問題なく読み込まれ、両ルートで変数と条件分岐が働く", async ({ page }) => {
+  const errors = await openEditor(page);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#dtab-debug");
+  for (const [pick, endText] of [[0, "今日はありがと"], [1, "帰り道、なんとなくあかねのことを考えていた。"]]) {
+    await page.click("#playTop");
+    await advanceUntil(page, async () => (await choices(page).count()) > 0);
+    await choices(page).nth(pick).click();
+    await advanceUntil(page, async () => (await stageText(page)).includes(endText));
+    expect(await stageText(page)).toContain(endText);
+    expect((await varsOf(page))["好感度"]).toBe(pick === 0 ? "1" : "0");
+  }
+  expect(errors).toEqual([]);
+});
+
+test("チェック機能が書き間違いを知らせる", async ({ page }) => {
+  await openEditor(page);
+  await setSources(page, `# はじまり
+@もし 謎 > 1
+{未設定}だよ
+@変数 3x = 1
+@jump どこにもない
+@画面 ない画面
+@謎の命令`, "");
+  const text = await page.innerText("#problems");
+  for (const s of ["@ここまで（@endif）がありません", "変数「謎」に値を入れている行がありません", "{未設定} がそのまま表示されます",
+    "「3x」は変数名に使えません", "飛び先のラベル「どこにもない」がありません", "画面「ない画面」が config.md の # 画面 にありません", "「@謎の命令」という命令はありません"]) {
+    expect(text).toContain(s);
+  }
+});
+
+test("デバッグパネル：遅い回線での素材待ち、ジャンプ、一瞬＋自動送りで最後まで", async ({ page }) => {
+  const errors = await openEditor(page);
+  await addAssets(page, [["road_morning.webp", dummyPng(300000)], ["akane_normal.webp", dummyPng(120000)], ["akane_smile.webp", dummyPng(110000)],
+    ["mio_normal.webp", dummyPng(90000)], ["classroom_evening.webp", dummyPng(400000)]]);
+  await page.click("#dtab-debug");
+  await page.selectOption("#dbgNet", "3g");
+  await page.click("#dbgClear");
+  await page.waitForTimeout(800);
+  expect(await debugState(page)).toContain("素材待ち");
+  await expect(page.locator("#dbgAssets")).toContainText("読み込み中");
+  await page.selectOption("#dbgNet", "none");
+  await page.selectOption("#dbgLabel", "承諾"); await page.click("#dbgJump");
+  // 3G のときに始まった読み込みが終わるまで待つ
+  await expect.poll(() => debugState(page), { timeout: 15000 }).toContain("背景 通学路");
+  const st = await debugState(page);
+  expect(st).toContain("# 承諾"); expect(st).toContain("背景 通学路"); expect(st).toContain("BGM 日常");
+  await page.click('#dbgSpeed button[data-k="0"]'); await page.check("#dbgAuto");
+  await expect.poll(() => debugState(page), { timeout: 15000 }).toContain("おわり");
+  expect(await debugState(page)).toContain("立ち絵 あかね（照・左）、みお（笑・右）");
+  expect(await page.$$eval("#dbgLog li", ls => ls.map(l => l.innerText).join("\n"))).toContain("移動");
+  expect(errors).toEqual([]);
+});
+
+test("遊びやすさ：履歴・隠す・既読スキップ・オート・共通変数", async ({ page }) => {
+  await openEditor(page);
+  await setSources(page, `# はじまり
+@変数 共通.回数 += 1
+一行目。
+二行目。
+三行目。
+- A → A
+- B → B
+# A
+Aの一行目。
+Aの二行目。
+@jump 終わり
+# B
+Bの一行目。
+# 終わり
+おしまい。`);
+  await page.click("#playTop"); await page.waitForTimeout(300);
+  await advanceUntil(page, async () => (await choices(page).count()) > 0);
+  await choices(page).first().click(); await page.waitForTimeout(400);
+  expect(await stageText(page)).toBe("Aの一行目。");
+  await page.click('#stage .qm [data-qm="log"]');
+  expect(await page.$$eval("#stage .bl-item p", ps => ps.map(x => x.textContent))).toEqual(["一行目。", "二行目。", "三行目。", "Aの一行目。"]);
+  await page.click("#stage .bl-close");
+  await page.click('#stage .qm [data-qm="hide"]');
+  await expect(page.locator("#stage")).toHaveClass(/ui-hidden/);
+  await clickStage(page);
+  await expect(page.locator("#stage")).not.toHaveClass(/ui-hidden/);
+  expect(await stageText(page)).toBe("Aの一行目。"); // 枠を戻すクリックでは進まない
+  // 2周目：既読は飛ばして選択肢で止まり、未読の B では止まる
+  await page.click("#playTop"); await page.waitForTimeout(300);
+  await page.click('#stage .qm [data-qm="skip"]');
+  await expect(choices(page)).toHaveCount(2, { timeout: 5000 });
+  await choices(page).nth(1).click(); await page.waitForTimeout(300);
+  await page.click('#stage .qm [data-qm="skip"]'); await page.waitForTimeout(600);
+  expect(await stageText(page)).toBe("おしまい。");
+  await expect(page.locator('#stage [data-qm="skip"]')).not.toHaveClass(/on/);
+  // 共通.回数 は再生した回数だけ増え、途中からの状態の再現では増えない
+  await page.click("#dtab-debug");
+  expect((await varsOf(page))["共通.回数"]).toBe("2");
+  expect((await varsOf(page))["通過.B"]).toBe("true");
+});
+
+test("ルビと縦書き、文末のクリック待ち", async ({ page }) => {
+  await openEditor(page);
+  await setSources(page, "あかね「今日は｜何曜日《なんようび》？　明日は土曜日《どようび》」", "# UI\n- 書字方向: 縦\n- クリック待ち位置: 文末\n# キャラクター\n## あかね\n- 色: #e8707e");
+  await page.click("#playTop"); await page.waitForTimeout(300); await clickStage(page);
+  expect(await page.$$eval("#stage .msg ruby", rs => rs.map(r => r.innerHTML))).toEqual(["何曜日<rt>なんようび</rt>", "土曜日<rt>どようび</rt>"]);
+  expect(await page.$eval("#stage .msg", m => getComputedStyle(m).writingMode)).toBe("vertical-rl");
+  await expect(page.locator("#stage .msg .text .next.inline")).toHaveCount(1);
+});
+
+test("レイヤー：配置・相対移動・親子・背景とキャラの変形・消去・途中からの再現", async ({ page }) => {
+  const errors = await openEditor(page);
+  await addAssets(page, [["cloud.png", framePng([20, 60, 40, 230], [120, 220, 160, 255])]]);
+  await setSources(page, `# はじまり
+@背景 通学路
+@レイヤー 空 横=50 縦=50
+@レイヤー 雲 雲 親=空 横=20 縦=20 透明度=0.8 合成=スクリーン
+@レイヤー 星 星 重なり=奥 横=80 縦=30 拡大=0.5
+あかね「レイヤーのテスト」
+@レイヤー 雲 横+=40 時間=300
+@レイヤー 空 回転=10 時間=200
+@レイヤー あかね 縦+=5 拡大=1.1 時間=200
+@レイヤー 背景 拡大=1.2 時間=200
+二行目。
+@レイヤー消去 雲 時間=100
+@レイヤー消去 背景
+三行目。`, "# キャラクター\n## あかね\n- 色: #e8707e\n# 画像\n- 雲: cloud.png");
+  const layers = () => page.evaluate(() => {
+    const st = document.querySelector("#stage");
+    return { L: [...st.querySelectorAll(".lyr")].map(e => ({ parent: e.parentElement.className, left: e.style.left, tf: e.style.transform, blend: e.style.mixBlendMode })),
+      chara: st.querySelector(".chara") ? st.querySelector(".chara").style.transform : "", bg: st.querySelector(".bglayer").style.transform, bgCount: st.querySelector(".bglayer").children.length };
+  });
+  await page.click("#playTop");
+  await advanceUntil(page, async () => (await stageText(page)) === "二行目。");
+  await page.waitForTimeout(300);
+  let s = await layers();
+  expect(s.bgCount).toBe(1);
+  expect(s.L.find(l => l.parent === "layers-back").tf).toContain("scale(0.5)");
+  expect(s.L.find(l => l.parent.includes("group") && l.blend === "screen").left).toBe("60%"); // 親に入ったまま右へ
+  expect(s.L.find(l => l.parent === "layers-front").tf).toContain("rotate(10deg)");
+  expect(s.chara).toContain("scale(1.1)"); expect(s.bg).toContain("scale(1.2)");
+  await advanceUntil(page, async () => (await stageText(page)) === "三行目。");
+  s = await layers();
+  expect(s.L.length).toBe(2); expect(s.bg).toContain("scale(1)");
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.focus(); t.setSelectionRange(t.value.length, t.value.length); });
+  await page.click("#playCursor"); await page.waitForTimeout(500);
+  const r = await layers();
+  expect(r.L.length).toBe(2); expect(r.chara).toContain("scale(1.1)"); expect(r.bgCount).toBe(1);
+  expect(errors).toEqual([]);
+});
+
+test("作業フォルダ：読み込み・自動保存・Ctrl+S・外部の変更の取り込み・空フォルダへの書き出し", async ({ page }) => {
+  // メモリ上の擬似フォルダで showDirectoryPicker を置き換える
+  await page.addInitScript(() => {
+    const mkFile = (name, data, t) => ({ kind: "file", name, data, t: t || Date.now() });
+    const mkDir = name => ({ kind: "dir", name, items: new Map() });
+    const wrap = node => node.kind === "dir" ? {
+      kind: "directory", name: node.name,
+      async *entries() { for (const [n, c] of node.items) yield [n, wrap(c)]; },
+      async getFileHandle(n, o) { let c = node.items.get(n); if (!c) { if (!(o && o.create)) throw new DOMException("nf", "NotFoundError"); c = mkFile(n, ""); node.items.set(n, c); } return wrap(c); },
+      async queryPermission() { return "granted"; }, async requestPermission() { return "granted"; },
+    } : {
+      kind: "file", name: node.name,
+      async getFile() { return new File([node.data], node.name, { lastModified: node.t }); },
+      async createWritable() { let buf = ""; return { async write(x) { buf += x; }, async close() { node.data = buf; node.t = Date.now(); } }; },
+    };
+    const root = mkDir("MyNovel"), bg = mkDir("bg"), git = mkDir(".git");
+    root.items.set("scenario.md", mkFile("scenario.md", "# はじまり\n@背景 通学路\nフォルダから読んだシナリオ。", 1000));
+    root.items.set("config.md", mkFile("config.md", "# 設定\n- タイトル: フォルダ版\n# 背景\n- 通学路: bg/road.png", 1000));
+    bg.items.set("road.png", mkFile("road.png", new Uint8Array([137, 80, 78, 71]), 1000)); root.items.set("bg", bg);
+    git.items.set("HEAD", mkFile("HEAD", "ref", 1000)); root.items.set(".git", git);
+    window.__fs = { root }; window.__empty = mkDir("Empty");
+    let useEmpty = false; window.__useEmpty = () => { useEmpty = true; };
+    window.showDirectoryPicker = async () => wrap(useEmpty ? window.__empty : root);
+  });
+  const errors = await openEditor(page);
+  await page.click("#openFolder"); await page.waitForTimeout(800);
+  await expect(page.locator("#projName")).toHaveText("MyNovel");
+  await expect(page.locator("#assetCount")).toContainText("素材 1件"); // .git は数えない
+  expect(await page.inputValue("#src-scenario")).toContain("フォルダから読んだシナリオ。");
+  await page.evaluate(() => { const s = document.querySelector("#src-scenario"); s.value += "\n追加した行。"; s.dispatchEvent(new Event("input")); });
+  await expect(page.locator("#projStatus")).toHaveText("未保存");
+  await expect.poll(() => page.evaluate(() => window.__fs.root.items.get("scenario.md").data.endsWith("追加した行。"))).toBe(true);
+  await page.evaluate(() => { const c = document.querySelector("#src-config"); c.value += "\n- 先読み: 2"; c.dispatchEvent(new Event("input")); });
+  await page.keyboard.press("Control+s");
+  await expect.poll(() => page.evaluate(() => window.__fs.root.items.get("config.md").data.includes("先読み: 2"))).toBe(true);
+  await page.evaluate(() => { const f = window.__fs.root.items.get("scenario.md"); f.data = "# はじまり\nVS Code で書き換えた。"; f.t = Date.now() + 5000; });
+  await expect.poll(() => page.inputValue("#src-scenario"), { timeout: 6000 }).toBe("# はじまり\nVS Code で書き換えた。");
+  await page.evaluate(() => window.__useEmpty()); await page.click("#openFolder"); await page.waitForTimeout(600);
+  expect(await page.evaluate(() => [...window.__empty.items.keys()].sort())).toEqual(["config.md", "scenario.md"]);
+  await page.click("#closeFolder"); await expect(page.locator("#projChip")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
+test("画面定義：タイトル・マップ・画面の切り替えと戻る・クリア後の解放・記録から再現", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const errors = await openEditor(page);
+  await addAssets(page, [["map.png", framePng([30, 20, 60, 220], [240, 200, 90, 255])], ["glow.png", framePng([60, 140, 90, 240], [255, 255, 255, 255])]]);
+  await setSources(page, SCREEN_SC, SCREEN_CFG);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  const toMap = async () => {
+    await page.click("#playTop"); await page.waitForTimeout(400);
+    expect(await screenButtons(page)).toContain("はじめる");
+    await pressScreen(page, "はじめる"); await page.waitForTimeout(300);
+    await advanceUntil(page, async () => (await page.locator("#stage .screen").count()) > 0, { max: 6 });
+  };
+  await toMap();
+  expect(await screenButtons(page)).toEqual(["学校", "別の画面", "やめる"]);
+  await page.locator("#stage .scr-area").hover();
+  await expect.poll(() => page.$eval("#stage .scr-area .on", e => getComputedStyle(e).opacity)).toBe("1");
+  await pressScreen(page, "学校"); await page.waitForTimeout(400);
+  expect(await stageText(page)).toBe("学校に着いた。");
+  await page.click("#dtab-debug"); await page.click("#dbgReplayBox summary"); await page.click("#dbgReport");
+  const record = await page.inputValue("#dbgReplayText");
+  // 地図 → 確認 → 地図 と行き来しても、「戻る」で画面を閉じて次の行へ
+  await toMap();
+  await pressScreen(page, "別の画面"); await page.waitForTimeout(200);
+  expect(await screenButtons(page)).toEqual(["地図へ"]);
+  await pressScreen(page, "地図へ"); await page.waitForTimeout(200);
+  await pressScreen(page, "やめる"); await page.waitForTimeout(400);
+  expect(await stageText(page)).toBe("戻ってきた。");
+  await advanceUntil(page, async () => (await stageText(page)) === "おしまい。");
+  await page.click("#playTop"); await page.waitForTimeout(500);
+  expect(await screenButtons(page)).toEqual(["はじめる", "おまけ"]);
+  await page.fill("#dbgReplayText", record); await page.click("#dbgReplay"); await page.waitForTimeout(1200);
+  expect(await stageText(page)).toBe("学校に着いた。");
+  expect(errors).toEqual([]);
+});
+
+test("タイマー・回想・フローチャート", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const errors = await openEditor(page);
+  await setSources(page, TIMER_SC, TIMER_CFG);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  // 放置すると時間切れ
+  await page.click("#playTop"); await page.waitForTimeout(400); await pressScreen(page, "はじめる");
+  await expect(page.locator("#stage .timerbar")).toHaveCount(1);
+  await expect.poll(() => stageText(page), { timeout: 5000 }).toBe("何も言えなかった。");
+  await expect(page.locator("#stage .timerbar")).toHaveCount(0);
+  await page.click("#dtab-debug"); await page.click("#dbgReplayBox summary"); await page.click("#dbgReport");
+  const record = await page.inputValue("#dbgReplayText");
+  // 選べばタイマーは止まる
+  await page.click("#playTop"); await page.waitForTimeout(400); await pressScreen(page, "はじめる"); await page.waitForTimeout(200);
+  await advanceUntil(page, async () => (await choices(page).count()) > 0, { max: 5 });
+  await choices(page).first().click(); await page.waitForTimeout(1800);
+  expect(await stageText(page)).toBe("告白した。");
+  // 回想：解放され、何もない状態から再生し、@回想終わり で一覧に戻る
+  await page.click("#playTop"); await page.waitForTimeout(400); await pressScreen(page, "回想"); await page.waitForTimeout(200);
+  expect(await screenButtons(page)).toEqual(["告白", "戻る"]);
+  await pressScreen(page, "告白"); await page.waitForTimeout(400);
+  expect(await stageText(page)).toBe("告白した。");
+  await advanceUntil(page, async () => (await page.locator("#stage .screen").count()) > 0, { max: 8 });
+  expect(await screenButtons(page)).toEqual(["告白", "戻る"]);
+  await pressScreen(page, "戻る"); await page.waitForTimeout(200);
+  expect(await screenButtons(page)).toEqual(["はじめる", "回想", "流れ"]);
+  // フローチャート：通過したラベルは名前、まだのラベルは ？？？。押すとそこから再開
+  await pressScreen(page, "流れ"); await page.waitForTimeout(300);
+  expect(await page.$$eval("#stage .flow-node", gs => gs.map(g => (g.classList.contains("on") ? "●" : "○") + g.textContent))).toEqual(["●はじまり", "●告白", "○？？？", "●黙る", "●結末"]);
+  await page.evaluate(() => [...document.querySelectorAll("#stage .flow-node.on")].find(g => g.textContent === "告白").dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await page.waitForTimeout(400);
+  expect(await stageText(page)).toBe("告白した。");
+  // 時間切れも記録から再現できる
+  await page.fill("#dbgReplayText", record); await page.click("#dbgReplay"); await page.waitForTimeout(1200);
+  expect(await stageText(page)).toBe("何も言えなかった。");
+  expect(errors).toEqual([]);
+});
+

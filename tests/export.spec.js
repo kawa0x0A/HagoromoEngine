@@ -1,0 +1,221 @@
+// 書き出したゲームの動作（先読み・オフライン・再試行・不具合報告と再現・最小構成・UI とフォント・画面とタイマー）
+const { test, expect } = require("@playwright/test");
+const fs = require("fs"), path = require("path");
+const { openEditor, setSources, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
+  pressScreen, screenButtons, debugState } = require("./helpers");
+const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG } = require("./fixtures");
+
+const SAMPLE_ASSETS = () => [["road_morning.webp", dummyPng(30000)], ["akane_normal.webp", dummyPng(12000)], ["akane_smile.webp", dummyPng(11000)],
+  ["mio_normal.webp", dummyPng(9000)], ["classroom_evening.webp", dummyPng(40000)], ["unused_bg.png", dummyPng(20000)]];
+
+async function exportSample(page, name) {
+  await openEditor(page);
+  await addAssets(page, SAMPLE_ASSETS());
+  return exportGame(page, name);
+}
+
+test("サンプルの書き出し：zip の中身、先読み、選択、オフライン保存と通信なしでの続行", async ({ page, context }) => {
+  const out = await exportSample(page, "sample");
+  const names = Object.keys(out.zip.files).filter(n => !out.zip.files[n].dir).sort();
+  expect(names).toContain("index.html");
+  const assetsInZip = names.filter(n => n.startsWith("assets/"));
+  expect(assetsInZip.length).toBe(5); // 使っていない unused_bg.png は入らない
+  for (const n of assetsInZip) expect(n).toMatch(/^assets\/[0-9a-f]{16}\.webp$/); // 中身から作った名前
+  const D = gameData(out.dir);
+  expect(D.features).toEqual(expect.arrayContaining(["flags", "audio", "effects", "layers", "offline", "report"]));
+
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  const requested = []; game.on("request", r => { if (r.url().includes("/assets/")) requested.push(r.url()); });
+  await game.goto(out.url); await game.waitForTimeout(800);
+  expect(requested.length).toBeGreaterThanOrEqual(3); // タイトル画面の間に先読みが始まる
+  await expect(game.locator("#offlineBtn")).toBeVisible();
+  await game.click("#startBtn");
+  await advanceUntil(game, async () => (await game.locator(".choices button").count()) > 0);
+  await game.locator(".choices button").first().click();
+  await game.reload(); await game.waitForTimeout(500);
+  await game.click("#offlineBtn");
+  await expect(game.locator("#offlineBtn")).toHaveText("ダウンロード済み", { timeout: 10000 });
+  // 保存した素材は、通信が切れても使える（ゲーム本体は開いてある状態）
+  await game.reload(); await game.waitForTimeout(300);
+  await context.setOffline(true);
+  await game.click("#startBtn"); await game.waitForTimeout(1500);
+  expect(await game.evaluate(() => document.querySelector(".bgimg").style.backgroundImage)).toContain("blob:");
+  await context.setOffline(false);
+  expect(errors).toEqual([]);
+});
+
+test("素材の読み込みに失敗しても、読み込み中を出して再試行する", async ({ page, context }) => {
+  const out = await exportSample(page, "retry");
+  const bgFile = gameData(out.dir).manifest["bg/road_morning.webp"].f;
+  const game = await context.newPage();
+  let n = 0;
+  await game.route(`**/assets/${bgFile}`, async r => { n++; if (n === 1) { await new Promise(s => setTimeout(s, 2500)); return r.abort(); } return r.continue(); });
+  await game.goto(out.url); await game.click("#startBtn");
+  await expect(game.locator(".loading")).toBeVisible({ timeout: 3000 });
+  await expect.poll(() => stageText(game), { timeout: 10000 }).toBe("いつもの通学路。桜はもう、ほとんど散ってしまった。");
+  expect(n).toBe(2);
+});
+
+test("不具合報告：書き出したゲームで記録をコピーし、エディタの zip の検証で再現する", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const out = await exportSample(page, "report");
+  const game = await context.newPage();
+  await game.goto(out.url); await game.click("#startBtn");
+  await advanceUntil(game, async () => (await game.locator(".choices button").count()) > 0);
+  await game.locator(".choices button").first().click();
+  await advanceUntil(game, async () => (await stageText(game)) === "放課後。教室には、もうほとんど人が残っていない。");
+  await game.click("#gmenuBtn"); await game.click("#gmReport");
+  const record = await game.inputValue("#sheetText");
+  const r = JSON.parse(record.slice(record.indexOf("{")));
+  expect(r.choices).toEqual([expect.objectContaining({ oi: 0, text: "いいよ" })]);
+  expect(r.vars["好感度"]).toBe(1);
+  // ページが落ちても、タイトル画面から直前の記録を開ける
+  await game.reload(); await game.click("#reportBtn");
+  expect(await game.inputValue("#sheetText")).toContain('"choices"');
+
+  // エディタ：zip を検証で読み込み、記録から再現する
+  await page.setInputFiles("#relFile", out.zipPath); await page.waitForTimeout(1200);
+  await expect(page.locator("#relBar")).toContainText("リリース版を検証中");
+  await expect(page.locator("#relSame")).toHaveText("エディタの内容と同じ");
+  await page.click("#dtab-debug"); await page.click("#dbgReplayBox summary");
+  await page.fill("#dbgReplayText", record); await page.click("#dbgReplay"); await page.waitForTimeout(1500);
+  const frame = page.frameLocator("#relFrame");
+  expect(await frame.locator(".msg .text").textContent()).toBe("放課後。教室には、もうほとんど人が残っていない。");
+  expect(await debugState(page)).toContain("# 承諾");
+  // 検証中のリリース版でも、ジャンプと自動送りで最後まで
+  await page.selectOption("#dbgLabel", "断る"); await page.click("#dbgJump");
+  await page.click('#dbgSpeed button[data-k="0"]'); await page.check("#dbgAuto");
+  await expect.poll(() => debugState(page), { timeout: 15000 }).toContain("おわり");
+  expect(await debugState(page)).toContain("立ち絵 なし"); // 選んでいない「承諾」ルートの立ち絵は出ない
+  await page.click("#relClose"); await expect(page.locator("#stage")).toBeVisible();
+});
+
+test("最小構成とコード圧縮：使わない機能が外れ、最後まで遊べる", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["road_morning.webp", dummyPng(300)], ["akane_normal.webp", dummyPng(120)], ["akane_smile.webp", dummyPng(110)]]);
+  const sc = `# はじまり
+@背景 通学路
+あかね「おはよう」
+- 行く → 行く
+- 行かない → 行かない
+# 行く
+あかね(笑)「やった」
+@jump 終わり
+# 行かない
+あかね「そっか」
+# 終わり
+おしまい。`;
+  const cfg = `# 設定
+- タイトル: 最小構成
+- 不具合報告: なし
+- オフライン保存: なし
+- 遊びやすさ機能: なし
+# キャラクター
+## あかね
+### 表情
+- 通常: chara/akane_normal.webp
+- 笑: chara/akane_smile.webp
+# 背景
+- 通学路: bg/road_morning.webp`;
+  await setSources(page, sc, cfg);
+  await page.click("#tab-assets");
+  await expect(page.locator("#buildInfo")).not.toContainText("入れる");
+  const plain = await exportGame(page, "min");
+  await setSources(page, null, cfg.replace("# 設定\n", "# 設定\n- コード圧縮: あり\n"));
+  const mini = await exportGame(page, "min-z");
+  const plainHtml = fs.readFileSync(path.join(plain.dir, "index.html"), "utf8"), miniHtml = fs.readFileSync(path.join(mini.dir, "index.html"), "utf8");
+  // 外した機能の中身が入っていない（呼び出し先は「何もしない同名の関数」として残る）
+  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source"]) expect(plainHtml).not.toContain(w);
+  expect(miniHtml.length).toBeLessThan(plainHtml.length * 0.8);
+  for (const out of [plain, mini]) {
+    const game = await context.newPage();
+    const errors = []; game.on("pageerror", e => errors.push(e.message));
+    await game.goto(out.url);
+    await expect(game.locator("#offlineBtn")).toBeHidden();
+    await expect(game.locator("#reportBtn")).toHaveCount(0);
+    await game.click("#startBtn");
+    await advanceUntil(game, async () => (await game.locator(".choices button").count()) > 0);
+    await game.locator(".choices button").nth(1).click();
+    await advanceUntil(game, async () => game.locator(".endcard").isVisible());
+    expect(await stageText(game)).toBe("おしまい。");
+    await game.click("#gmenuBtn");
+    expect(await game.$$eval("#gmenu button", bs => bs.map(b => b.textContent))).toEqual(["タイトルに戻る", "閉じる"]);
+    expect(errors).toEqual([]);
+  }
+});
+
+const FONT = ["/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/TTF/DejaVuSans.ttf"].find(f => fs.existsSync(f));
+test("UI の画像・文字色・文言・言語と、使う文字だけに絞ったフォント", async ({ page, context }) => {
+  test.skip(!FONT, "DejaVu Sans が見つからない環境では飛ばす");
+  await openEditor(page);
+  await addAssets(page, [["ui_window.png", framePng([30, 20, 60, 220], [240, 200, 90, 255])], ["ui_choice.png", framePng([20, 60, 40, 230], [120, 220, 160, 255], 4)],
+    ["DejaVuSans.ttf", fs.readFileSync(FONT), "font/ttf"], ["road.png", dummyPng(100)]]);
+  await setSources(page, `# start
+@bg road
+Hello. Which day is it?
+- Monday → end
+- Tuesday → end
+# end
+See you.`, `# 設定
+- タイトル: UI test
+- 言語: en
+# UI
+- メッセージ枠: ui_window.png 12
+- 選択肢: ui_choice.png 8
+- 文字色: #fff4d0
+- フォント: DejaVuSans.ttf
+# 文言
+- はじめる: Start
+- タイトルに戻る: Back to title
+# 背景
+- road: road.png`);
+  await page.click("#playTop"); await page.waitForTimeout(800);
+  const st = await page.evaluate(() => { const s = document.querySelector("#stage"), m = s.querySelector(".msg"); return { cls: s.className, font: getComputedStyle(m).fontFamily, color: getComputedStyle(m).color }; });
+  expect(st.cls).toContain("sk-msg"); expect(st.font).toContain("HagoromoGameFont"); expect(st.color).toBe("rgb(255, 244, 208)");
+  const out = await exportGame(page, "skin");
+  expect(out.notice).toMatch(/フォントは \d+文字に絞って/);
+  const fontEntry = Object.entries(gameData(out.dir).manifest).find(([p]) => p.endsWith(".ttf"))[1];
+  expect(fontEntry.s).toBeLessThan(fs.statSync(FONT).size / 4);
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url);
+  await expect(game.locator("#startBtn")).toHaveText("Start");
+  expect(await game.getAttribute("html", "lang")).toBe("en");
+  await game.click("#startBtn"); await game.waitForTimeout(1200);
+  expect(await game.evaluate(() => document.fonts.check("16px HagoromoGameFont", "Hello"))).toBe(true);
+  await game.click("#gmenuBtn");
+  await expect(game.locator("#gmTitle")).toHaveText("Back to title");
+  expect(errors).toEqual([]);
+});
+
+test("画面定義とタイマー：書き出したゲームのタイトル画面・マップ・時間切れ・回想の解放", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["map.png", framePng([30, 20, 60, 220], [240, 200, 90, 255])], ["glow.png", framePng([60, 140, 90, 240], [255, 255, 255, 255])]]);
+  await setSources(page, SCREEN_SC, SCREEN_CFG);
+  const scr = await exportGame(page, "screens");
+  await setSources(page, TIMER_SC, TIMER_CFG);
+  const tim = await exportGame(page, "timer");
+  const scope = "body";
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(scr.url); await game.waitForTimeout(600);
+  await expect(game.locator("#title")).toBeHidden(); // 標準のタイトル画面の代わりに ## タイトル
+  expect(await screenButtons(game, scope)).toEqual(["はじめる"]);
+  await pressScreen(game, "はじめる", scope); await game.waitForTimeout(300);
+  await advanceUntil(game, async () => (await game.locator(".screen").count()) > 0, { max: 6, scope });
+  await pressScreen(game, "学校", scope); await game.waitForTimeout(400);
+  expect(await stageText(game)).toBe("学校に着いた。");
+  await game.click("#gmenuBtn"); await game.click("#gmTitle"); await game.waitForTimeout(400);
+  expect(await screenButtons(game, scope)).toEqual(["はじめる"]);
+
+  await game.goto(tim.url); await game.waitForTimeout(600);
+  await pressScreen(game, "はじめる", scope);
+  await expect.poll(() => stageText(game), { timeout: 5000 }).toBe("何も言えなかった。");
+  await game.click("#gmenuBtn"); await game.click("#gmTitle"); await game.waitForTimeout(400);
+  await pressScreen(game, "回想", scope); await game.waitForTimeout(200);
+  expect(await screenButtons(game, scope)).toEqual(["戻る"]); // 告白はまだ見ていないので出ない
+  await pressScreen(game, "戻る", scope); await game.waitForTimeout(200); await pressScreen(game, "流れ", scope); await game.waitForTimeout(300);
+  expect(await game.$$eval(".flow-node", gs => gs.map(g => (g.classList.contains("on") ? "●" : "○") + g.textContent))).toEqual(["●はじまり", "○？？？", "○？？？", "●黙る", "○？？？"]);
+  expect(errors).toEqual([]);
+});

@@ -1,0 +1,16 @@
+{
+  "name": "hagoromo-engine",
+  "private": true,
+  "description": "Browser visual novel engine and editor",
+  "license": "MIT",
+  "scripts": {
+    "build": "python3 tools/assemble.py",
+    "test": "playwright test",
+    "serve": "node tests/server.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "jszip": "3.10.1",
+    "terser": "5.31.6"
+  }
+}

@@ -2,6 +2,10 @@
 
 # Hagoromo Engine
 
+[![CI](https://github.com/kawa0x0A/HagoromoEngine/actions/workflows/ci.yml/badge.svg)](https://github.com/kawa0x0A/HagoromoEngine/actions/workflows/ci.yml)
+
+エディタ：https://kawa0x0a.github.io/HagoromoEngine/ （Chrome / Edge では作業フォルダも使えます）
+
 ブラウザで動くノベルゲームを作るためのエンジンとエディタです。羽衣のように軽く、PCでもスマホでも、ブラウザだけで遊べるゲームを書き出すことを目指しています。
 
 - シナリオも設定も Markdown で書きます。
@@ -100,7 +104,25 @@ python3 tools/assemble.py   # src/ から index.html を作り直す
 | `brand/` | アイコン（SVG と 512・192・32 ピクセルの PNG）。`python3 brand/make_icon.py` で SVG を作り直す |
 | `src/head.html` `src/markup.html` | エディタの画面 |
 
-エンジンのソースには、機能ごとに `/*#if 機能名*/ … /*#else*/ … /*#end*/` の目印があります。エディタでは全機能を入れた状態で動きます。書き出すときは、使わない機能の部分を取り除き、`#else` 側の何もしない関数に置き換えます。
+### テスト
+
+[Playwright](https://playwright.dev/) で、エディタと書き出したゲームを実際のブラウザで動かして確かめます。
+
+```sh
+npm install
+npx playwright install chromium   # 初回のみ
+npm test
+```
+
+| ファイル | 内容 |
+|---|---|
+| `tests/build.spec.js` | `index.html` が `src/` から組み立てた最新のものか、機能の全組み合わせで書き出すコードが正しいか |
+| `tests/editor.spec.js` | エディタ上の動作（サンプル、チェック、デバッグパネル、遊びやすさ、ルビと縦書き、レイヤー、作業フォルダ、画面定義、タイマー・回想・フローチャート） |
+| `tests/export.spec.js` | 書き出したゲームの動作（先読み、オフライン保存、再試行、不具合報告と再現、最小構成とコード圧縮、UI とフォント、画面とタイマー） |
+
+GitHub Actions がプッシュのたびにテストを動かし、`main` ではテストが通ったらエディタを GitHub Pages に公開します（`.github/workflows/ci.yml`）。
+
+ `/*#if 機能名*/ … /*#else*/ … /*#end*/` の目印があります。エディタでは全機能を入れた状態で動きます。書き出すときは、使わない機能の部分を取り除き、`#else` 側の何もしない関数に置き換えます。
 
 ## 使用しているもの
 
