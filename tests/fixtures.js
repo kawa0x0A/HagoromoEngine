@@ -63,4 +63,23 @@ const TIMER_CFG = `# 設定
 - フローチャート: 横=50 縦=42 幅=90 高さ=70
 - ボタン: 戻る 横=50 縦=90 → 戻る`;
 
-module.exports = { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG };
+const GALLERY_SC = `# はじまり
+@CG 夕焼け
+夕焼けを見た。
+@CG 告白
+告白の場面。
+おしまい。`;
+const GALLERY_CFG = `# 設定
+- タイトル: ギャラリーテスト
+# CG
+- 夕焼け: sunset.png
+## 告白
+- 告白: c1.png
+- 告白_笑顔: c2.png
+## 秘密
+- 秘密: secret.png
+# 画面
+## タイトル
+- ボタン: はじめる 横=50 縦=15 → 開始
+- ギャラリー: 横=50 縦=60 幅=80 高さ=62 列=3`;
+module.exports = { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG };

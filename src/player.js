@@ -10,12 +10,14 @@ function normPath(p) {
   if (!s || s.split("/").includes("..") || /^[a-z]+:/i.test(s)) return null;
   return s;
 }
+// 背景として出せる画像：# 背景、# CG、またはファイル名
+const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 function cmdAssets(c, cfg, out) {
   const a0 = c.args[0];
   const fileOf = (table, name) => table[name] ?? (looksFile(name) ? name : null);
   const push = (p, kind) => { p = normPath(p); if (p) out.push({ path: p, kind }); };
   switch (c.name) {
-    case "bg": push(fileOf(cfg.bg, a0), "img"); break;
+    case "bg": push(bgFileOf(cfg, a0), "img"); break;
     case "chara": {
       const ch = cfg.chars[a0]; if (!ch) break;
       let face = null;
@@ -24,7 +26,7 @@ function cmdAssets(c, cfg, out) {
     }
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
-    case "layer": if (c.args[1]) push(fileOf(cfg.images, c.args[1]), "img"); break;
+    case "layer": if (c.args[1]) push(cfg.images[c.args[1]] ?? (cfg.cg && cfg.cg[c.args[1]]) ?? (looksFile(c.args[1]) ? c.args[1] : null), "img"); break;
     case "screen": screenAssets(cfg, a0).forEach(x => out.push(x)); break;
     case "scene":
       for (const it of cfg.scenes[a0] || []) {
@@ -69,7 +71,7 @@ function screenTargets(cfg, name, seen = new Set()) {
   return out;
 }
 // 画面定義で使う画像と音楽
-function screenImageFile(cfg, name) { return name ? (cfg.images[name] ?? cfg.bg[name] ?? (looksFile(name) ? name : null)) : null; }
+function screenImageFile(cfg, name) { return name ? (cfg.images[name] ?? cfg.bg[name] ?? (cfg.cg && cfg.cg[name]) ?? (looksFile(name) ? name : null)) : null; }
 function screenAssets(cfg, name) {
   const def = cfg.screens && cfg.screens[name], out = [];
   if (!def) return out;
@@ -78,6 +80,7 @@ function screenAssets(cfg, name) {
     if (it.kind === "bg" || it.kind === "image") push(screenImageFile(cfg, it.text), "img");
     if (it.kind === "bgm") push(cfg.bgm[it.text] ?? (looksFile(it.text) ? it.text : null), "bgm");
     push(screenImageFile(cfg, it.opts.image), "img"); push(screenImageFile(cfg, it.opts.hover), "img");
+    if (it.kind === "gallery") Object.values(cfg.cg || {}).forEach(p => push(p, "img"));
   }
   return out;
 }
@@ -311,7 +314,7 @@ class AssetLoader {
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 // 「共通.」「通過.」で始まる変数はブラウザに残す。「通過.ラベル名」はラベルに着くと自動で true になる
-const isGlobalVar = n => /^(共通|global|g|通過)\./.test(n);
+const isGlobalVar = n => /^(共通|global|g|通過|見た)\./.test(n);
 function strHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
 
 // ---------- player ----------
@@ -766,6 +769,12 @@ class Player {
   }
 
   /*#if flags*/
+  // CG を見たら「見た.名前」を true にしてブラウザに残す（ギャラリーで使う）
+  markSeen(name) {
+    if (!this.cfg.cg || !(name in this.cfg.cg)) return;
+    const k = "見た." + name;
+    if (this.vars[k] !== true) { this.vars[k] = true; this.saveGlobals(); this.emit("var", { name: k, from: undefined, to: true, line: this.pos && this.pos.line }, true); }
+  }
   // 「共通.」で始まる変数は、セーブに関係なくブラウザに残す（クリア済み・回想の解放など）
   globalsKey() { return "hagoromo.global." + (this.cfg.settings.title || "") + "|"; }
   loadGlobals(replay) {
@@ -797,6 +806,8 @@ class Player {
     }
     return j;
   }
+  /*#else*/
+  markSeen() {}
   /*#end*/
 
   finish(err) {
@@ -874,8 +885,9 @@ class Player {
   // ----- visuals -----
   async setBg(name, fade) {
     const gen = this.tok; // 待っている間に再生し直されたら、古い再生は画面に触らない
-    const file = this.cfg.bg[name] ?? (looksFile(name) ? name : null);
+    const file = bgFileOf(this.cfg, name);
     const url = (await this.url(file)) || phBg(name);
+    this.markSeen(name);
     if (gen !== this.tok) return;
     this.bgName = name;
     const layer = document.createElement("div");
@@ -941,6 +953,53 @@ class Player {
   }
   /*#else*/
   async fade() {} async shake() {} async flash() {}
+  /*#end*/
+
+  /*#if gallery*/
+  // ---- CG ギャラリー：# CG の一覧。見た CG はサムネイル、まだの CG は ？？？。押すと全画面で、見た差分を順に送る ----
+  async buildGallery(it, screenBox) {
+    const grid = document.createElement("div"); grid.className = "scr-gallery";
+    grid.style.setProperty("--cols", Math.max(1, Math.round(num(it.opts.cols, 4))));
+    if (!it.opts.w) grid.style.width = "90%";
+    if (!it.opts.h) grid.style.height = "70%";
+    const seen = n => this.vars["見た." + n] === true;
+    for (const g of this.cfg.cgGroups || []) {
+      const shown = g.variants.filter(seen);
+      const cell = document.createElement("button"); cell.type = "button"; cell.className = "gal-cell";
+      if (shown.length) {
+        const u = (await this.url(this.cfg.cg[shown[0]])) || phBg(shown[0]);
+        cell.style.backgroundImage = `url("${u}")`;
+        cell.setAttribute("aria-label", g.name);
+        if (g.variants.length > 1) { const c = document.createElement("span"); c.className = "gal-count"; c.textContent = `${shown.length}/${g.variants.length}`; cell.append(c); }
+        cell.addEventListener("click", e => { e.stopPropagation(); this.viewCg(shown, screenBox); });
+      } else {
+        cell.classList.add("locked"); cell.disabled = true; cell.textContent = tr(this.cfg, "？？？");
+      }
+      grid.append(cell);
+    }
+    return grid;
+  }
+  async viewCg(names, screenBox) {
+    const view = document.createElement("div"); view.className = "gal-view"; view.tabIndex = 0;
+    const counter = document.createElement("span"); counter.className = "gal-counter"; view.append(counter);
+    let k = 0;
+    const show = async () => {
+      const u = (await this.url(this.cfg.cg[names[k]])) || phBg(names[k]);
+      view.style.backgroundImage = `url("${u}")`;
+      counter.textContent = names.length > 1 ? `${k + 1} / ${names.length}` : "";
+    };
+    const close = () => { view.remove(); };
+    view.addEventListener("click", e => { e.stopPropagation(); if (++k >= names.length) close(); else show(); });
+    view.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.stopPropagation(); close(); }
+      else if (e.key === "Enter" || e.key === " " || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); view.click(); }
+    });
+    await show();
+    screenBox.append(view); view.focus({ preventScroll: true });
+    this.emit("gallery", { name: names[0], count: names.length }, true);
+  }
+  /*#else*/
+  async buildGallery() { return document.createElement("div"); }
   /*#end*/
 
   /*#if settings*/
@@ -1098,6 +1157,7 @@ class Player {
       } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
       else if (it.kind === "slider") { el = this.settingSlider(it.setting); el.classList.add("scr-slider"); if (!it.opts.w) el.style.width = "40%"; place(el, it); }
       else if (it.kind === "flow") { el = this.buildFlow(it, picked); place(el, it); }
+      else if (it.kind === "gallery") { el = await this.buildGallery(it, box); place(el, it); }
       else if (it.kind === "text") {
         el = document.createElement("div"); el.className = "scr-text"; el.textContent = interp(it.text, this.vars);
         if (it.opts.size) el.style.fontSize = `calc(var(--fs) * ${num(it.opts.size, 1)})`;
@@ -1266,7 +1326,8 @@ class Player {
       }
       el = L.el; props = L.props;
       if (c.args[1]) {
-        const file = this.cfg.images[c.args[1]] ?? (looksFile(c.args[1]) ? c.args[1] : null);
+        const file = this.cfg.images[c.args[1]] ?? (this.cfg.cg && this.cfg.cg[c.args[1]]) ?? (looksFile(c.args[1]) ? c.args[1] : null);
+        this.markSeen(c.args[1]);
         const url = (await this.url(file)) || phLayer(c.args[1]);
         if (!L.img) { L.img = document.createElement("img"); L.img.alt = ""; el.append(L.img); }
         if (gen !== this.tok) return;

@@ -16,6 +16,7 @@ const FEATURES = {
   screens: "画面定義（タイトル・マップなど）",
   timer: "タイマー",
   settings: "設定画面（音量・文字の速さ）",
+  gallery: "CG ギャラリー",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -35,9 +36,10 @@ function detectFeatures(prog, cfg, u) {
     if (c.name === "layer" || c.name === "unlayer") {
       mark("layers", `@${c.head}（${where}）`);
       const im = c.args[1];
-      if (c.name === "layer" && im && !(cfg.images[im] ? resolveFile(cfg.images[im]) : looksFile(im) && resolveFile(im))) mark("placeholders", `画像「${im}」がない（${where}）`);
+      const imf = im && (cfg.images[im] ?? cfg.cg[im] ?? (looksFile(im) ? im : null));
+      if (c.name === "layer" && im && !(imf && resolveFile(imf))) mark("placeholders", `画像「${im}」がない（${where}）`);
     }
-    if (c.name === "bg" && !(cfg.bg[c.args[0]] ? resolveFile(cfg.bg[c.args[0]]) : looksFile(c.args[0]) && resolveFile(c.args[0])))
+    if (c.name === "bg" && !(bgFileOf(cfg, c.args[0]) && resolveFile(bgFileOf(cfg, c.args[0]))))
       mark("placeholders", `背景「${c.args[0] || ""}」の画像がない（${where}）`);
     if (c.name === "chara") {
       const ch = cfg.chars[c.args[0]];
@@ -63,6 +65,7 @@ function detectFeatures(prog, cfg, u) {
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
   if (cfg.settings.settingsScreen) mark("settings", "config.md の「設定画面」（初期値: あり）");
   for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
+    if (it.kind === "gallery") { mark("gallery", `画面「${nm}」のギャラリー`); if (on.has("screens")) mark("flags", `画面「${nm}」のギャラリー（見た CG の記録に使う）`); }
     if (it.kind === "slider" || (it.action && it.action.type === "settings")) mark("settings", `画面「${nm}」の${it.kind === "slider" ? "スライダー" : "設定ボタン"}`);
   }
   // フローチャートと回想は、ラベルの通過記録（変数の仕組み）を使う

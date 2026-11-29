@@ -3,7 +3,7 @@ const { test, expect } = require("@playwright/test");
 const fs = require("fs"), path = require("path");
 const { openEditor, setSources, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
-const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG } = require("./fixtures");
+const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
 const SAMPLE_ASSETS = () => [["road_morning.webp", dummyPng(30000)], ["akane_normal.webp", dummyPng(12000)], ["akane_smile.webp", dummyPng(11000)],
   ["mio_normal.webp", dummyPng(9000)], ["classroom_evening.webp", dummyPng(40000)], ["unused_bg.png", dummyPng(20000)]];
@@ -223,5 +223,26 @@ test("画面定義とタイマー：書き出したゲームのタイトル画�
   expect(await screenButtons(game, scope)).toEqual(["戻る"]); // 告白はまだ見ていないので出ない
   await pressScreen(game, "戻る", scope); await game.waitForTimeout(200); await pressScreen(game, "流れ", scope); await game.waitForTimeout(300);
   expect(await game.$$eval(".flow-node", gs => gs.map(g => (g.classList.contains("on") ? "●" : "○") + g.textContent))).toEqual(["●はじまり", "○？？？", "○？？？", "●黙る", "○？？？"]);
+  expect(errors).toEqual([]);
+});
+
+test("CG ギャラリー：書き出したゲームで、見た CG がタイトルのギャラリーに残る", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["sunset.png", framePng([200, 120, 60, 255], [255, 220, 150, 255])], ["c1.png", dummyPng(200)], ["c2.png", dummyPng(200)], ["secret.png", dummyPng(200)]]);
+  await setSources(page, GALLERY_SC, GALLERY_CFG);
+  const out = await exportGame(page, "gallery");
+  expect(gameData(out.dir).features).toEqual(expect.arrayContaining(["gallery", "screens", "flags"]));
+  // ギャラリーにしか出ない CG（秘密）も入る。中身が同じ画像は1つのファイルにまとまる
+  expect(Object.keys(gameData(out.dir).manifest).sort()).toEqual(["c1.png", "c2.png", "secret.png", "sunset.png"]);
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(600);
+  await expect(game.locator(".gal-cell.locked")).toHaveCount(3);
+  await pressScreen(game, "はじめる");
+  await advanceUntil(game, async () => (await stageText(game)) === "おしまい。");
+  await game.reload(); await game.waitForTimeout(600); // 読み直しても残る
+  await expect(game.locator(".gal-cell.locked")).toHaveCount(1);
+  await game.click('.gal-cell[aria-label="夕焼け"]');
+  await expect(game.locator(".gal-view")).toBeVisible();
   expect(errors).toEqual([]);
 });

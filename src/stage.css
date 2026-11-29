@@ -171,3 +171,17 @@
 .set-close:focus-visible { outline: 2px solid #9db4ff; outline-offset: 3px; }
 .scr-slider { font-size: calc(var(--fs) * .75); color: #f4f1ea; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 /*#end*/
+/*#if gallery*/
+/* CG ギャラリー */
+.scr-gallery { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 1.6cqmin; align-content: start; overflow: auto; padding: 1.6cqmin;
+  box-sizing: border-box; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
+.gal-cell { position: relative; aspect-ratio: 16 / 9; border: 1px solid rgba(255,255,255,.35); border-radius: .8cqmin; background: #111 center / cover no-repeat;
+  cursor: pointer; padding: 0; font: inherit; font-size: calc(var(--fs) * .6); color: rgba(255,255,255,.45); transition: transform .12s, border-color .12s; }
+.gal-cell:hover, .gal-cell:focus-visible { transform: scale(1.03); border-color: #f4f1ea; outline: none; }
+.gal-cell.locked { cursor: default; background: rgba(255,255,255,.05); border-style: dashed; }
+.gal-cell.locked:hover { transform: none; border-color: rgba(255,255,255,.35); }
+.gal-count { position: absolute; right: .4em; bottom: .3em; font-size: .8em; color: #fff; background: rgba(0,0,0,.6); border-radius: 99px; padding: 0 .6em; }
+.gal-view { position: absolute; inset: 0; z-index: 3; background: #000 center / contain no-repeat; cursor: pointer; outline: none; }
+.gal-counter { position: absolute; right: 2%; bottom: 3%; font-size: calc(var(--fs) * .6); color: #fff; background: rgba(0,0,0,.55); border-radius: 99px; padding: .1em .8em; }
+.gal-counter:empty { display: none; }
+/*#end*/

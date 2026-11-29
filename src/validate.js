@@ -7,7 +7,7 @@ function validate(prog, cfg) {
     const a0 = c.args[0];
     switch (c.name) {
       case "bg": if (!a0) P.push({ file, line: c.line, level: "error", msg: "背景の名前がありません" });
-        else if (!cfg.bg[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `背景「${a0}」が config.md にありません（仮の画像で表示します）` }); break;
+        else if (!cfg.bg[a0] && !cfg.cg[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `背景「${a0}」が config.md の # 背景・# CG にありません（仮の画像で表示します）` }); break;
       case "chara": {
         const ch = cfg.chars[a0];
         if (!ch) P.push({ file, line: c.line, level: "warn", msg: `キャラ「${a0 || ""}」が config.md にありません` });
@@ -17,7 +17,7 @@ function validate(prog, cfg) {
       case "bgm": if (a0 && !STOP.has(a0) && !cfg.bgm[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `BGM「${a0}」が config.md にありません` }); break;
       case "layer":
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "レイヤーの名前がありません" });
-        else if (c.args[1] && !cfg.images[c.args[1]] && !looksFile(c.args[1])) P.push({ file, line: c.line, level: "warn", msg: `画像「${c.args[1]}」が config.md の # 画像 にありません（仮の画像で表示します）` });
+        else if (c.args[1] && !cfg.images[c.args[1]] && !cfg.cg[c.args[1]] && !looksFile(c.args[1])) P.push({ file, line: c.line, level: "warn", msg: `画像「${c.args[1]}」が config.md の # 画像 にありません（仮の画像で表示します）` });
         break;
       case "timer": {
         const m = (c.raw || "").match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(\S+)/);
@@ -51,6 +51,7 @@ function validate(prog, cfg) {
     if (a && a.type === "jump" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 飛び先のラベル「${a.label}」がありません` });
     if (a && a.type === "recall" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 回想のラベル「${a.label}」がありません` });
     if (a && a.type === "screen" && !cfg.screens[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 画面「${a.name}」がありません` });
+    if (it.kind === "gallery" && !cfg.cgGroups.length) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: ギャラリーに出す CG を # CG に登録してください` });
     if (it.kind === "area" && !(it.opts.w && it.opts.h) && !it.opts.image) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 領域には 幅= と 高さ= を書いてください` });
     for (const nm of [it.kind === "bg" || it.kind === "image" ? it.text : null, it.opts.image, it.opts.hover]) {
       if (!nm) continue;

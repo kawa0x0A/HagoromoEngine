@@ -2,7 +2,7 @@
 const { test, expect } = require("@playwright/test");
 const { openEditor, setSources, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
-const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG } = require("./fixtures");
+const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
 const choices = page => page.locator("#stage .choices button");
 const varsOf = page => page.$$eval("#dbgVars input", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
@@ -307,5 +307,33 @@ test("設定画面：画面定義のスライダーと「設定」ボタン", as
   await expect(page.locator("#stage .settings")).toBeVisible();
   await page.click("#stage .set-close");
   expect(await screenButtons(page)).toEqual(["はじめる", "設定"]); // 閉じると同じ画面に戻る
+  expect(errors).toEqual([]);
+});
+
+test("CG ギャラリー：見た CG だけが解放され、差分を全画面で送れる", async ({ page }) => {
+  const errors = await openEditor(page);
+  await addAssets(page, [["sunset.png", framePng([200, 120, 60, 255], [255, 220, 150, 255])], ["c1.png", framePng([60, 60, 160, 255], [200, 200, 255, 255])],
+    ["c2.png", framePng([160, 60, 120, 255], [255, 200, 230, 255])], ["secret.png", framePng([20, 20, 20, 255], [90, 90, 90, 255])]]);
+  await setSources(page, GALLERY_SC, GALLERY_CFG);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  const cells = () => page.$$eval("#stage .gal-cell", cs => cs.map(c => c.classList.contains("locked") ? "？" : (c.getAttribute("aria-label") + (c.querySelector(".gal-count") ? " " + c.querySelector(".gal-count").textContent : ""))));
+  await page.click("#playTop"); await page.waitForTimeout(500);
+  expect(await cells()).toEqual(["？", "？", "？"]);
+  await pressScreen(page, "はじめる");
+  await advanceUntil(page, async () => (await stageText(page)) === "おしまい。");
+  await page.click("#playTop"); await page.waitForTimeout(500);
+  expect(await cells()).toEqual(["夕焼け", "告白 1/2", "？"]);
+  await page.click('#stage .gal-cell[aria-label="告白"]');
+  const view = page.locator("#stage .gal-view");
+  await expect(view).toBeVisible();
+  expect(await view.evaluate(v => v.style.backgroundImage)).toContain("blob:");
+  await view.click(); // 見た差分は1枚なので、送ると一覧に戻る
+  await expect(view).toHaveCount(0);
+  await page.click('#stage .gal-cell[aria-label="夕焼け"]');
+  await page.keyboard.press("Escape");
+  await expect(view).toHaveCount(0);
+  await page.click("#dtab-debug");
+  const vars = await page.$$eval("#dbgVars input", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
+  expect(vars["見た.夕焼け"]).toBe("true"); expect(vars["見た.告白"]).toBe("true"); expect(vars["見た.告白_笑顔"]).toBeUndefined();
   expect(errors).toEqual([]);
 });
