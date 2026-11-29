@@ -46,14 +46,6 @@ async function exportVoiceScript() {
   if (rows.length === 1) { notify("ボイス ID のある台詞がありません。先に「ボイスIDを振る」を押してください。"); return; }
   const cell = c => /[",\r\n]/.test(String(c)) ? `"${String(c).replace(/"/g, '""')}"` : String(c);
   const csv = "﻿" + rows.map(r => r.map(cell).join(",")).join("\r\n");
-  const fname = (cfg.settings.title || "novel").replace(/[\\/:*?"<>|\s]+/g, "_") + "_収録台本.csv";
-  try {
-    const dl = await getDownloads();
-    if (dl) await dl.save({ filename: fname, data: csv });
-    else { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = fname; document.body.append(a); a.click(); a.remove(); }
-    notify(`収録台本を書き出しました：${fname}（${rows.length - 1}行）`);
-  } catch (e) {
-    if (e && e.code === "declined") notify("保存をキャンセルしました。");
-    else notify(`書き出せませんでした（${(e && (e.code || e.message)) || "不明なエラー"}）`, "err");
-  }
+  const fname = fileBase() + "_収録台本.csv";
+  await saveTextFile(fname, csv, "text/csv", `収録台本を書き出しました：${fname}（${rows.length - 1}行）`);
 }

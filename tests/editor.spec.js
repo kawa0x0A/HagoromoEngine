@@ -606,3 +606,33 @@ test("名前入力：入力・使えない文字と文字数・確認・表示�
   await expect(box).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("表記のゆれ（まとめて置換）と、読み合わせ用の台本の書き出し", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n@背景 通学路\nあかね(笑)「えっ!そうなの...」[v 001]\n彼女は｜驚《おどろ》いた…\nみお「待って〜」\nみお「ちょっと～」\n- 行く → 次\n# 次\n@BGM 停止\nおしまい！本当に。",
+    "# キャラクター\n## あかね\n### 表情\n- 笑: a.png\n# 背景\n- 通学路: road.png");
+  await page.click("#tab-outline");
+  const titles = () => page.$$eval("#proofInfo .proof b", bs => bs.map(b => b.textContent));
+  await expect.poll(titles).toEqual(["三点リーダ：「...」「・・・」", "三点リーダ：「…」が奇数個", "「！」「？」のあとの空き：空きがない", "波ダッシュが混ざっています", "感嘆符・疑問符の全角と半角が混ざっています"]);
+  await expect(page.locator("#proofInfo .proof").nth(2)).toContainText("10行");
+  // まとめて置換：検索と置換の欄に入るので、確かめてから置換する
+  await page.locator("#proofInfo .proof").first().locator("[data-fix]").click();
+  await expect(page.locator("#findBar")).toBeVisible();
+  await expect(page.locator("#findCount")).toHaveText("1 / 1");
+  await page.click("#findRepAll");
+  expect(await page.inputValue("#src-scenario")).toContain("あかね(笑)「えっ!そうなの……」[v 001]");
+  await page.click("#findClose");
+  await page.click("#tab-outline");
+  await expect.poll(titles).not.toContain("三点リーダ：「...」「・・・」");
+  // 台本（テキスト）
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#scriptTxt")]);
+  const txt = require("fs").readFileSync(await dl.path(), "utf8").replace(/^﻿/, "").split("\r\n");
+  for (const l of ["■ はじまり", "　　（背景：通学路）", "あかね（笑）［001］「えっ!そうなの……」", "彼女は驚（おどろ）いた…", "　　【選択肢】", "　　　・行く →「次」", "■ 次", "　　（BGM 停止）", "おしまい！本当に。"]) expect(txt).toContain(l);
+  // 台本（印刷用 HTML）
+  const [dl2] = await Promise.all([page.waitForEvent("download"), page.click("#scriptHtml")]);
+  const html = require("fs").readFileSync(await dl2.path(), "utf8");
+  expect(html).toContain("<h2>次</h2>");
+  expect(html).toContain('<span class="who">あかね<small>（笑）</small></span>');
+  expect(errors).toEqual([]);
+});

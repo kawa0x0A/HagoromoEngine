@@ -22,7 +22,7 @@ def all_on(src):
 for f in ['player.js','boot.js','player-shell.css','parse.js','placeholders.js']:
     assert '</script' not in b(f), f
 engine = jsafe(b('parse.js') + '\n' + b('placeholders.js') + '\n' + b('player.js'))
-editor = jsafe('\n'.join(b(f) for f in ['validate.js','editor.js','samples.js','wiring.js','assist.js','outline.js','build.js','voice.js','parts.js','media.js','debug.js','release.js','project.js']))
+editor = jsafe('\n'.join(b(f) for f in ['validate.js','editor.js','samples.js','wiring.js','assist.js','outline.js','proof.js','build.js','voice.js','parts.js','media.js','debug.js','release.js','project.js']))
 out=f'''{b('head.html')}<style id="hagoromo-stage-css">{all_on(b('stage.css'))}</style>
 <script type="text/plain" id="hagoromo-stage-css-src">{b('stage.css')}</script>
 

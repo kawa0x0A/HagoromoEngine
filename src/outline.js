@@ -42,6 +42,8 @@ function renderOutline() {
   const mins = Math.max(1, Math.round(total / READ_PER_MIN));
   const link = (name, line) => `<button type="button" class="lbl" data-line="${line}">${esc(name)}</button>`;
   box.innerHTML = `
+    <div class="row"><button type="button" class="btn sm" id="scriptTxt">台本を書き出す（テキスト）</button><button type="button" class="btn sm" id="scriptHtml">台本を書き出す（印刷用 HTML）</button></div>
+    <p class="sub">読み合わせ用に、台詞と地の文を並べ、演出をト書き（かっこ書き）にした台本を作ります。</p>
     <h3>分量</h3>
     <div class="stats">
       <div><span>本文の文字数</span><b>${total.toLocaleString()}字</b></div>
@@ -58,10 +60,16 @@ function renderOutline() {
       <td class="n">${r.chars.toLocaleString()}</td><td class="n">${r.talk}</td>
       <td>${r.choices ? `<span class="sub">選択肢 ${r.choices}</span>` : ""}${r.to.length ? r.to.map(t => link(t, rows.find(x => x.name === t).line)).join(" ") : '<span class="sub">終わり</span>'}</td></tr>`).join("")}
     </table></div>
+    <h3>表記のゆれ</h3>
+    <p>三点リーダ・ダッシュの数、「！」「？」のあとの空き、全角と半角の混在を調べます。行の番号を押すとその行に移ります。</p>
+    <div id="proofInfo"></div>
     <h3>キャラごとの台詞</h3>
     <div class="tw"><table class="atable"><tr><th>キャラ</th><th>台詞</th><th>文字数</th>${cfg.voice && [...chars.values()].some(c => c.voice) ? "<th>ボイス</th>" : ""}</tr>
     ${[...chars].sort((a, b) => b[1].chars - a[1].chars).map(([name, c]) => `<tr><td>${esc(name)}${cfg.chars[name] ? "" : '<span class="sub">config.md にいない</span>'}</td><td class="n">${c.lines}</td><td class="n">${c.chars.toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? `<td class="n">${c.voice}/${c.lines}</td>` : ""}</tr>`).join("")}
     <tr><td><span class="sub">地の文</span></td><td class="n">${narr.length}</td><td class="n">${narr.reduce((a, n) => a + textChars(n), 0).toLocaleString()}</td>${[...chars.values()].some(x => x.voice) ? "<td></td>" : ""}</tr>
     </table></div>`;
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
+  $("#scriptTxt").addEventListener("click", () => exportScript("txt"));
+  $("#scriptHtml").addEventListener("click", () => exportScript("html"));
+  renderProof();
 }
