@@ -20,6 +20,7 @@ defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("voice", ["v", "ボイス"]);
+defCmd("video", ["動画", "ムービー", "movie"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
@@ -30,7 +31,7 @@ defCmd("elseif", ["elif", "でなければもし"]);
 defCmd("else", ["でなければ"]);
 defCmd("endif", ["ここまで"]);
 
-const KEY = { fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
+const KEY = { skip: "skip", "スキップ": "skip", fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
   time: "time", "時間": "time", color: "color", "色": "color", power: "power", "強さ": "power",
   x: "x", "横": "x", y: "y", "縦": "y", scale: "scale", "拡大": "scale", rotate: "rotate", "回転": "rotate",
   opacity: "opacity", "透明度": "opacity", blend: "blend", "合成": "blend", z: "z", "重なり": "z",
@@ -41,7 +42,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos" };
 // # ボイス の項目
 const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
@@ -113,6 +114,13 @@ function tr(cfg, key, args) {
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
   "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+// BGM のループ位置と、時刻（秒・分:秒）
+const RE_LOOP = /\s*(?:ループ|loop)\s*[=＝]\s*([\d.:：]+)(?:\s*[-~〜～]\s*([\d.:：]+))?/i;
+function parseTime(t) {
+  const p = String(t).replace(/：/g, ":").split(":");
+  if (p.length > 2 || p.some(x => !/^\d+(\.\d+)?$/.test(x))) return null;
+  return p.length === 2 ? +p[0] * 60 + +p[1] : +p[0];
+}
 // 「横=412 縦=180」「412, 180」を {x, y} に読む（読めなければ null）
 function parseXY(v) {
   const kx = v.match(/(?:横|x)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i), ky = v.match(/(?:縦|y)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i);
@@ -121,7 +129,8 @@ function parseXY(v) {
   return m ? { x: +m[1], y: +m[2] } : null;
 }
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
-  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
+  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen",
+  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -382,8 +391,8 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
-    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -439,7 +448,17 @@ function parseConfig(src) {
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
-    } else if (sec === "bg" || sec === "bgm" || sec === "se" || sec === "images") cfg[sec][k] = v;
+    } else if (sec === "bgm") {
+      // - 日常: bgm/daily.m4a ループ=12.5-95.3（イントロのあと、この区間を繰り返す。秒か 分:秒）
+      const lm = v.match(RE_LOOP);
+      cfg.bgm[k] = lm ? v.replace(RE_LOOP, "").trim() : v;
+      if (lm) {
+        const a = parseTime(lm[1]), b = lm[2] != null ? parseTime(lm[2]) : null;
+        if (a == null || (lm[2] != null && b == null) || (b != null && b <= a)) cfg.problems.push({ file: "config", line, level: "warn", msg: "ループは「ループ=12.5-95.3」（始まり-終わりの秒）の形で、終わりを始まりより後にしてください" });
+        else cfg.bgmLoop[k] = { start: a, end: b, line };
+      }
+    } else if (sec === "videos") cfg.videos[k] = v;
+    else if (sec === "bg" || sec === "se" || sec === "images") cfg[sec][k] = v;
     else if (sec === "voice") {
       const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
       if (!vk) { cfg.problems.push({ file: "config", line, level: "warn", msg: `# ボイス の「${k}」は使えません（フォルダ・形式・次の行で止める・BGMを下げる・オフラインに含める）` }); return; }
@@ -475,7 +494,7 @@ function parseConfig(src) {
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
-      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
+      else if (sk === "offline" || sk === "videoOffline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
         if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
         else cfg.settings[sk] = b;

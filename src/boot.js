@@ -107,7 +107,9 @@
   /*#if offline*/
   var mb = function (n) { return (n / 1048576).toFixed(1) + "MB"; };
   // 「# ボイス」の「オフラインに含める: なし」なら、ボイスはダウンロードしない
-  var skipVoice = cfg.voice && cfg.voice.offline === false ? function (p) { return loader.isVoice(p); } : null;
+  // 「# 設定」の「動画をオフラインに含める: なし」なら、動画もダウンロードしない
+  var noVoice = cfg.voice && cfg.voice.offline === false, noVideo = cfg.settings && cfg.settings.videoOffline === false;
+  var skipVoice = noVoice || noVideo ? function (p) { var k = loader.kindOf(p); return (noVoice && k === "voice") || (noVideo && k === "video"); } : null;
   var total = loader.totalBytes(skipVoice);
   if (loader.canCache && total > 0) {
     offBtn.hidden = false;

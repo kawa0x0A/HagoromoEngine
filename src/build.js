@@ -19,6 +19,7 @@ const FEATURES = {
   gallery: "CG ギャラリー",
   voice: "ボイス",
   parts: "立ち絵の重ね合わせ（体＋顔・服装）",
+  video: "動画",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -31,6 +32,7 @@ function detectFeatures(prog, cfg, u) {
     if (["bgm", "stopbgm", "se"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
+    if (c.name === "video") mark("video", `@${c.head}（${where}）`);
     if (c.name === "screen") {
       mark("screens", `@${c.head}（${where}）`);
       for (const a of screenAssets(cfg, c.args[0])) if (!resolveFile(a.path) && a.kind === "img") mark("placeholders", `画面「${c.args[0]}」の画像「${a.path}」がない`);
@@ -229,7 +231,8 @@ async function makeBuild({ hashNames }) {
       name = hashNames ? await hashName(f, p) : p;
       named.set(f, name); files.set(name, f);
     }
-    manifest[p] = u.used.get(p) === "voice" ? { f: name, s: f.size, k: "voice" } : { f: name, s: f.size };
+    const kind = u.used.get(p);
+    manifest[p] = kind === "voice" || kind === "video" ? { f: name, s: f.size, k: kind } : { f: name, s: f.size };
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),

@@ -1,6 +1,6 @@
 // エディタ上での動作（プレビュー・チェック・デバッグパネル・各機能）
 const { test, expect } = require("@playwright/test");
-const { openEditor, setSources, wav, png, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
+const { openEditor, setSources, wav, png, media, dummyPng, framePng, addAssets, stageText, clickStage, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
 const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
@@ -510,5 +510,52 @@ test("立ち絵の重ね合わせ：体＋顔、顔だけの切り替え、服�
   await expect(view.locator(".parts-xy")).toHaveText("横 60・縦 50");
   await view.locator("img.face").focus(); await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("ArrowDown");
   await expect.poll(() => page.inputValue("#src-config")).toContain("- 私服: casual.png 横=70 縦=51");
+  expect(errors).toEqual([]);
+});
+
+test("BGM のループ位置・動画（飛ばす／飛ばせない）・音声と動画の診断", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["loop.wav", wav(3000, 8000, 2), "audio/wav"], ["clip.webm", media("clip.webm"), "video/webm"],
+    ["slow.mp4", media("slow.mp4"), "video/mp4"], ["fast.mp4", media("fast.mp4"), "video/mp4"]]);
+  await setSources(page, "@BGM 日常\n最初。\n@動画 OP\n動画のあと。\n@動画 OP スキップ=なし\nおしまい。\n@終了\n@動画 重い\n@動画 軽い",
+    "# BGM\n- 日常: loop.wav ループ=0.5-2.5\n# 動画\n- OP: clip.webm\n- 重い: slow.mp4\n- 軽い: fast.mp4");
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.evaluate(() => { window.__ev = []; player.on(e => { if (e.type === "video" || e.type === "video-end" || e.type === "bgm") window.__ev.push(e.type + ":" + (e.name || "")); }); });
+  await page.click("#playTop");
+  // ループ位置つきの BGM は Web Audio で、指定した区間を繰り返す
+  await expect.poll(() => page.evaluate(async () => { await player.bgm.ready; return player.bgm.src && [player.bgm.src.loop, player.bgm.src.loopStart, player.bgm.src.loopEnd]; })).toEqual([true, 0.5, 2.5]);
+  await advanceUntil(page, async () => (await page.locator("#stage .movie").count()) > 0, { max: 4 });
+  await expect(page.locator("#stage .movie video")).toBeVisible();
+  expect(await page.evaluate(() => player.state)).toBe("video");
+  await page.waitForTimeout(300);
+  await page.click("#stage .movie"); // クリックで飛ばす（次の行には進まない）
+  await expect(page.locator("#stage .movie")).toHaveCount(0);
+  await expect.poll(() => stageText(page)).toBe("動画のあと。");
+  await advanceUntil(page, async () => (await page.locator("#stage .movie").count()) > 0, { max: 4 });
+  await expect(page.locator("#stage .movie video")).toBeVisible();
+  await page.waitForTimeout(300); await page.click("#stage .movie");
+  await expect(page.locator("#stage .movie")).toHaveCount(1); // スキップ=なし は飛ばせない
+  await expect(page.locator("#stage .movie")).toHaveCount(0, { timeout: 5000 }); // 最後まで流れたら進む
+  await expect.poll(() => stageText(page)).toBe("おしまい。");
+  expect(await page.evaluate(() => window.__ev)).toEqual(["bgm:日常", "video:OP", "video-end:OP", "video:OP", "video-end:OP"]);
+
+  // 診断
+  await page.click("#tab-assets");
+  const box = page.locator("#mediaInfo");
+  await expect(box.locator(".media-save b")).toContainText("減", { timeout: 10000 });
+  const row = name => box.locator("tr", { has: page.locator(`code:text-is("${name}")`) });
+  const tips = name => row(name).locator("xpath=following-sibling::tr[1]");
+  await expect(row("loop.wav")).toContainText("3.0秒");
+  await expect(row("loop.wav")).toContainText("WAV・ステレオ");
+  await expect(tips("loop.wav")).toContainText("圧縮していない形式です");
+  await expect(tips("loop.wav")).toContainText("左右が同じ音");
+  await expect(row("slow.mp4")).toContainText("1920×1080・H.264");
+  await expect(tips("slow.mp4")).toContainText("faststart");
+  await expect(tips("slow.mp4")).toContainText("1280×720 で十分");
+  await expect(row("fast.mp4")).toContainText("すぐ再生できる");
+  await expect(tips("fast.mp4")).not.toContainText("faststart");
+  await expect(row("clip.webm")).toContainText("160×90・WebM");
+  await expect(row("clip.webm")).toContainText("1.5秒");
   expect(errors).toEqual([]);
 });

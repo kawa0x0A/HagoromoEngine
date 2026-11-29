@@ -51,6 +51,7 @@ function cmdAssets(c, cfg, out) {
     }
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
+    case "video": push(fileOf(cfg.videos || {}, a0), "video"); break;
     case "layer": if (c.args[1]) push(cfg.images[c.args[1]] ?? (cfg.cg && cfg.cg[c.args[1]]) ?? (looksFile(c.args[1]) ? c.args[1] : null), "img"); break;
     case "screen": screenAssets(cfg, a0).forEach(x => out.push(x)); break;
     case "scene":
@@ -166,6 +167,7 @@ function planPrefetch(prog, start, depth = 1, maxNodes = 1500) {
     best.set(i, cost); visited++;
     for (const a of prog.assets[i]) {
       if (a.kind === "voice" && (cost > 0 || d > 12)) continue; // ボイスは今のルートの数行先まで
+      if (a.kind === "video") continue; // 動画は丸ごと読まず、再生しながら読む（直前に冒頭だけ準備する）
       const key = cost * 1e6 + (a.kind === "bgm" ? 5e5 : 0) + d;
       const prev = found.get(a.path);
       if (!prev || key < prev.key) found.set(a.path, { ...a, key, cost });
@@ -312,6 +314,7 @@ class AssetLoader {
   // skip(p) が true の素材（オフラインに含めないボイスなど）は数えない
   totalBytes(skip) { return Object.keys(this.manifest).filter(p => !(skip && skip(p))).reduce((a, p) => a + this.sizeOf(p), 0); }
   isVoice(p) { const m = this.manifest[p]; return !!(m && m.k === "voice"); }
+  kindOf(p) { const m = this.manifest[p]; return (m && m.k) || null; }
   /*#if offline*/
   async cachedBytes(skip) {
     const cache = await this.cacheP; if (!cache) return 0;
@@ -354,6 +357,43 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 // 「共通.」「通過.」で始まる変数はブラウザに残す。「通過.ラベル名」はラベルに着くと自動で true になる
 const isGlobalVar = n => /^(共通|global|g|通過|見た)\./.test(n);
 function strHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
+
+/*#if audio*/
+// ループ位置つきの BGM：Web Audio で、イントロのあとの区間を継ぎ目なく繰り返す。
+// <audio> と同じ使い方（volume・play・pause）にして、フェードや音量設定をそのまま使えるようにする
+let audioCtx = null;
+const getAudioCtx = () => audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+const loopBufs = new Map(); // URL → 復号した音（直近の2曲だけ持つ）
+function loopBuffer(url) {
+  if (!loopBufs.has(url)) {
+    const ctx = getAudioCtx();
+    loopBufs.set(url, fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))));
+    while (loopBufs.size > 2) loopBufs.delete(loopBufs.keys().next().value);
+  }
+  return loopBufs.get(url);
+}
+class LoopBgm {
+  constructor(url, loop, onError) {
+    const ctx = getAudioCtx();
+    this.v = 1; this.stopped = false; this.gain = ctx.createGain(); this.gain.connect(ctx.destination);
+    this.ready = loopBuffer(url).then(buf => {
+      if (this.stopped) return;
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      s.loopStart = Math.min(loop.start, buf.duration); s.loopEnd = loop.end != null ? Math.min(loop.end, buf.duration) : buf.duration;
+      s.connect(this.gain); s.start(); this.src = s;
+    }).catch(e => onError && onError(e));
+  }
+  get volume() { return this.v; }
+  set volume(v) { this.v = v; this.gain.gain.value = v; }
+  get position() { return this.src ? this.src.context.currentTime : 0; }
+  play() {
+    const ctx = getAudioCtx();
+    if (ctx.state === "running") return Promise.resolve();
+    return ctx.resume().then(() => { if (ctx.state !== "running") throw new Error("suspended"); });
+  }
+  pause() { this.stopped = true; if (this.src) { try { this.src.stop(); } catch {} this.src.disconnect(); } this.gain.disconnect(); }
+}
+/*#end*/
 
 // ---------- player ----------
 // 外から観察・操作するための口（on / snapshot / jumpTo / setTimeScale / setAuto）を持つ。
@@ -628,6 +668,7 @@ class Player {
   }
   prefetchFrom(i) {
     if (this.res.prefetch) this.res.prefetch(prefetchList(this.prog, this.cfg, i));
+    this.prepareVideos(i);
   }
 
   // # UI の画像・文字色・文字サイズ・フォントを画面に当てる
@@ -672,7 +713,7 @@ class Player {
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
-    this.stopVoice();
+    this.stopVoice(); this.stopVideo();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -893,6 +934,7 @@ class Player {
         break;
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
       case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
+      case "video": if (!inst) await this.playVideo(a[0], o); break;
       case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
       case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
       case "flash": if (!inst && this.ts) await this.flash(o.color ?? a[0] ?? "#fff", this.T(parseMs(o.time ?? a[1], 300))); break;
@@ -1646,8 +1688,13 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const base = Math.min(1, vol) * this.volume("bgm");
-    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
+    const base = Math.min(1, vol) * this.volume("bgm"), loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    // ループ位置があれば Web Audio で継ぎ目なく繰り返す（全体を読んでから鳴らす）。なければ <audio> で通信しながら流す
+    const au = loop && (window.AudioContext || window.webkitAudioContext)
+      ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new Audio(url);
+    if (!loop) au.loop = true;
+    au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
+    this.emit("bgm", { name, loop: loop ? [loop.start, loop.end] : null }, true);
     au.play().catch(() => { this.pendingBgm = au; });
     if (fade) this.ramp(au, base, fade);
   }
@@ -1664,5 +1711,57 @@ class Player {
   }
   /*#else*/
   playBgm() {} stopBgm() {} async playSe() {}
+  /*#end*/
+  /*#if video*/
+  // ---- 動画：先読みせず、再生しながら読む。数ノード先に来たら冒頭だけ読ませておく ----
+  videoFile(name) { return normPath((this.cfg.videos || {})[name] ?? (looksFile(name) ? name : null)); }
+  videoUrl(p) { const peek = this.res.peek(p); return peek === undefined ? this.res.streamUrl(p) : peek; }
+  prepareVideos(i) {
+    this.videoPrep = this.videoPrep || new Map();
+    const near = new Set();
+    for (let k = i; k < Math.min(i + 8, this.prog.nodes.length); k++) for (const a of this.prog.assets[k] || []) if (a.kind === "video") near.add(a.path);
+    for (const [p, v] of this.videoPrep) if (!near.has(p)) { v.removeAttribute("src"); v.load(); this.videoPrep.delete(p); }
+    for (const p of near) {
+      if (this.videoPrep.has(p)) continue;
+      const url = this.videoUrl(p); if (!url) continue;
+      const v = document.createElement("video"); v.preload = "auto"; v.muted = true; v.playsInline = true; v.src = url;
+      this.videoPrep.set(p, v);
+    }
+  }
+  async playVideo(name, o) {
+    const path = this.videoFile(name), url = path && this.videoUrl(path);
+    this.emit("video", { name, path, line: this.pos && this.pos.line, ok: !!url });
+    if (!url) { this.toast(`動画: ${name}（動画ファイル未読み込み）`); return; }
+    /*#if comfort*/if (this.skipMode || this.forceSkip) return;/*#end*/
+    const prep = this.videoPrep && this.videoPrep.get(path); if (prep) this.videoPrep.delete(path);
+    const v = prep || document.createElement("video");
+    if (!prep) { v.preload = "auto"; v.src = url; }
+    v.playsInline = true; v.muted = false; v.volume = Math.min(1, num(o.vol, 1)) * this.volume("bgm");
+    const skippable = parseBool(o.skip, true) !== false, gen = this.tok;
+    const box = document.createElement("div"); box.className = "movie"; box.append(v); this.el.append(box);
+    this.setState("video");
+    await new Promise(done => {
+      let watch = 0;
+      const end = () => {
+        if (!box.isConnected) return;
+        clearInterval(watch); v.pause(); box.remove(); this.el.removeEventListener("keydown", key, true); this.stopVideo = () => {};
+        this.emit("video-end", { name }, true); done();
+      };
+      const skip = e => { e.stopPropagation(); e.preventDefault(); if (skippable) end(); };
+      const key = e => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") skip(e); };
+      box.addEventListener("pointerdown", skip); box.addEventListener("click", e => e.stopPropagation());
+      this.el.addEventListener("keydown", key, true);
+      v.addEventListener("ended", end);
+      v.addEventListener("error", () => { this.toast(`動画: ${name}（再生できませんでした）`); end(); });
+      this.stopVideo = end;
+      // 音つきで再生できないとき（自動再生の制限）は、音を消して再生する
+      v.play().catch(() => { v.muted = true; v.play().catch(end); });
+      watch = setInterval(() => { if (gen !== this.tok /*#if comfort*/|| this.skipMode || this.forceSkip/*#end*/) end(); }, 150);
+    });
+    if (gen === this.tok) this.setState("running");
+  }
+  stopVideo() {}
+  /*#else*/
+  prepareVideos() {} async playVideo() {} stopVideo() {}
   /*#end*/
 }

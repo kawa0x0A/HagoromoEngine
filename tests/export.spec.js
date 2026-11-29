@@ -1,7 +1,7 @@
 // 書き出したゲームの動作（先読み・オフライン・再試行・不具合報告と再現・最小構成・UI とフォント・画面とタイマー）
 const { test, expect } = require("@playwright/test");
 const fs = require("fs"), path = require("path");
-const { openEditor, setSources, wav, png, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
+const { openEditor, setSources, wav, png, media, dummyPng, framePng, addAssets, exportGame, gameData, stageText, advanceUntil,
   pressScreen, screenButtons, debugState } = require("./helpers");
 const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
@@ -131,7 +131,7 @@ test("最小構成とコード圧縮：使わない機能が外れ、最後ま�
   const mini = await exportGame(page, "min-z");
   const plainHtml = fs.readFileSync(path.join(plain.dir, "index.html"), "utf8"), miniHtml = fs.readFileSync(path.join(mini.dir, "index.html"), "utf8");
   // 外した機能の中身が入っていない（呼び出し先は「何もしない同名の関数」として残る）
-  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source", "set-panel", "showLayered"]) expect(plainHtml).not.toContain(w);
+  for (const w of ["tokenizeExpr", "downloadAll", "sheetText", "shaker.animate", "openBacklog", "applyLayer", "buildFlow", "bar.className = \"timerbar\"", "border-image-source", "set-panel", "showLayered", "LoopBgm", "videoPrep"]) expect(plainHtml).not.toContain(w);
   expect(miniHtml.length).toBeLessThan(plainHtml.length * 0.8);
   for (const out of [plain, mini]) {
     const game = await context.newPage();
@@ -288,5 +288,31 @@ test("立ち絵の重ね合わせ：使う服装と顔だけを書き出し、�
   await game.click("#startBtn");
   await expect(game.locator(".chara img.face")).toHaveCount(1);
   expect(await game.locator(".chara img.face").evaluate(f => [f.style.left, f.style.top, f.style.width])).toEqual(["40%", "10%", "20%"]);
+  expect(errors).toEqual([]);
+});
+
+test("動画と BGM のループ：書き出したゲームで流れ、動画はオフライン用のダウンロードから外せる", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["road.png", dummyPng(600000)], ["loop.wav", wav(2000), "audio/wav"], ["clip.webm", media("clip.webm"), "video/webm"]]);
+  await setSources(page, "@背景 road.png\n@BGM 日常\n最初。\n@動画 OP\nおしまい。",
+    "# 設定\n- 動画をオフラインに含める: なし\n# BGM\n- 日常: loop.wav ループ=0.2-1.8\n# 動画\n- OP: clip.webm");
+  const out = await exportGame(page, "video");
+  const D = gameData(out.dir);
+  expect(D.features).toEqual(expect.arrayContaining(["video", "audio"]));
+  expect(D.manifest["clip.webm"]).toMatchObject({ k: "video" });
+  const videoUrl = "/assets/" + D.manifest["clip.webm"].f;
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(600);
+  await expect(game.locator("#offlineBtn")).toHaveText(/オフライン用に全部ダウンロード（0\.6MB）/); // 動画は数えない
+  await game.click("#offlineBtn");
+  await expect(game.locator("#offlineBtn")).toHaveText("ダウンロード済み", { timeout: 10000 });
+  const cached = await game.evaluate(async () => { const out = []; for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) out.push(new URL(r.url).pathname); return out; });
+  expect(cached.some(p => p.endsWith(videoUrl))).toBe(false);
+  await game.click("#startBtn");
+  await advanceUntil(game, async () => (await game.locator(".movie").count()) > 0, { max: 4 });
+  await expect(game.locator(".movie video")).toBeVisible();
+  await game.waitForTimeout(300); await game.click(".movie");
+  await expect.poll(() => stageText(game)).toBe("おしまい。");
   expect(errors).toEqual([]);
 });

@@ -147,6 +147,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .ac-item.on { background: var(--accent-soft); color: var(--accent); }
 .otable tr.unreach td { color: var(--warn); }
+.mtable tr.m-tips td { border-top: 0; padding-top: 0; }
+.mtable li.warn { color: var(--warn); }
+.mtable li.info { color: var(--muted); }
 .parts { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .parts .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .parts select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
@@ -506,6 +509,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .gal-counter { position: absolute; right: 2%; bottom: 3%; font-size: calc(var(--fs) * .6); color: #fff; background: rgba(0,0,0,.55); border-radius: 99px; padding: .1em .8em; }
 .gal-counter:empty { display: none; }
 
+/* 動画：画面全体に重ね、余白は黒 */
+.movie { position: absolute; inset: 0; z-index: 40; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.movie video { width: 100%; height: 100%; object-fit: contain; display: block; }
 </style>
 <script type="text/plain" id="hagoromo-stage-css-src">
 /* ---------- game stage: its own fixed look, shared with the exported player ---------- */
@@ -697,6 +703,9 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
 .gal-counter { position: absolute; right: 2%; bottom: 3%; font-size: calc(var(--fs) * .6); color: #fff; background: rgba(0,0,0,.55); border-radius: 99px; padding: .1em .8em; }
 .gal-counter:empty { display: none; }
 /*#end*/
+/* 動画：画面全体に重ね、余白は黒 */
+.movie { position: absolute; inset: 0; z-index: 40; background: #000; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.movie video { width: 100%; height: 100%; object-fit: contain; display: block; }
 </script>
 
 <header class="bar">
@@ -708,7 +717,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
   <label class="btn hide-narrow" for="assetDir" title="素材フォルダを丸ごと読み込みます（PC向け）">フォルダを読み込む</label>
   <input class="file-in" type="file" id="assetDir" webkitdirectory multiple>
   <label class="btn" for="assetFiles"><span>素材<span class="hide-narrow">ファイル</span>を追加</span></label>
-  <input class="file-in" type="file" id="assetFiles" multiple accept="image/*,audio/*">
+  <input class="file-in" type="file" id="assetFiles" multiple accept="image/*,audio/*,video/*">
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
@@ -764,6 +773,7 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
         <tr><td><code>@退場</code> / <code>@hide</code></td><td><code>@退場 あかね</code>、<code>@hide all</code></td></tr>
         <tr><td><code>@BGM</code> / <code>@bgm</code></td><td><code>@bgm 日常 vol=0.6 fade=2000</code>、<code>@BGM 停止</code></td></tr>
         <tr><td><code>@効果音</code> / <code>@se</code></td><td><code>@効果音 チャイム</code></td></tr>
+        <tr><td><code>@動画</code> / <code>@video</code></td><td><code>@動画 OP</code>、<code>@動画 OP スキップ=なし 音量=0.8</code></td></tr>
         <tr><td><code>@待機</code> / <code>@wait</code></td><td><code>@待機 1.5秒</code>、<code>@wait 800</code></td></tr>
         <tr><td><code>@揺れ</code> / <code>@shake</code></td><td><code>@揺れ 強</code>（弱・中・強）</td></tr>
         <tr><td><code>@フラッシュ</code> / <code>@flash</code></td><td><code>@flash 色=#fff</code></td></tr>
@@ -822,6 +832,17 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1
       <p>config.md の <code># CG</code> に CG を登録します（<code>- 夕焼け: cg/sunset.webp</code>）。<code>## 告白</code> の下に並べたものは、1枚の CG の差分としてまとめます。シナリオでは <code>@CG 告白</code>（<code>@背景</code> と同じ）や <code>@レイヤー</code> で出します。出すと変数 <code>見た.名前</code> が自動で true になり、ブラウザに残ります。画面の部品 <code>- ギャラリー: 横=50 縦=45 幅=90 高さ=70 列=4</code> で一覧を出し、見た CG はサムネイル、まだの CG は「？？？」で表示します。押すと全画面で表示し、クリックで見た差分を順に送ります（Esc で戻る）。</p>
       <h3>設定画面</h3>
       <p>BGM・効果音・ボイス（キャラごとにも）の音量、文字の速さ、オートの速さを、遊ぶ人が変えられます。設定はブラウザに残ります。メッセージ枠の右上の「設定」、書き出したゲームの ≡ メニューと標準のタイトル画面から開けます。自分で作った画面では、ボタンの動作に <code>→ 設定</code> と書くと開き、閉じると元の画面に戻ります。<code>- スライダー: BGM 横=50 縦=40 幅=40</code> のように、画面に直接スライダーを置くこともできます（BGM・効果音・文字の速さ・オートの速さ）。<code># 設定</code> の <code>- 設定画面: なし</code> で書き出しから外せます。</p>
+      <h3>BGM のループ位置</h3>
+      <p>BGM の登録に <code>ループ=始まり-終わり</code>（秒、または <code>1:23.5</code> のような 分:秒）を書くと、最初から再生して、終わりまで来たら始まりの位置に戻って繰り返します。イントロつきの曲も、ファイルには1周分だけ入れれば済みます。<code>ループ=12.5</code> のように終わりを省くと、曲の最後まで流してから戻ります。ループ位置のある曲は、継ぎ目に無音が入らないように Web Audio で鳴らします（曲を全部読んでから鳴り始めます）。</p>
+      <pre><code># BGM
+- 日常: bgm/daily.m4a ループ=12.5-95.3</code></pre>
+      <h3>動画</h3>
+      <p><code>config.md</code> の <code># 動画</code> に登録し、<code>@動画 名前</code> で画面全体に流します。終わると次の行に進みます。クリック・Enter・Esc で飛ばせます（<code>スキップ=なし</code> で飛ばせなくなります）。スキップ中は流しません。音量は BGM の音量設定に合わせます。</p>
+      <p>動画は先読みで丸ごと読まず、数行前に冒頭だけを読んでおき、流しながら残りを読みます。タイトル画面の「オフライン用に全部ダウンロード」に動画を入れないときは、<code># 設定</code> に <code>- 動画をオフラインに含める: なし</code> と書きます。どの端末でも再生できる H.264 の MP4（720p、2000〜3000kbps、faststart）がおすすめです。</p>
+      <pre><code># 動画
+- OP: movie/op.mp4</code></pre>
+      <h3>音声と動画の診断</h3>
+      <p>「素材」タブの「音声と動画」で、シナリオで使う音声・動画の長さ、1秒あたりのデータ量（kbps）、モノラルかステレオか、動画の大きさ・形式・すぐ再生できるか（faststart）を調べ、重すぎるものと、目安まで下げたときに減らせる容量を示します。WAV のままの音声、左右が同じ音のステレオ、ステレオのボイスや効果音、1080p 以上や重すぎる動画などを知らせます。</p>
       <h3>ボイス</h3>
       <p>台詞の行に <code>[v 001]</code>（<code>[ボイス 001]</code>）と書くと、その台詞でボイスを流します。ファイルの場所は <code>config.md</code> の <code># ボイス</code> で決めます（書かなければ <code>voice/{キャラ}/ID.m4a</code>）。<code>{キャラ}</code> は話している人の名前、地の文では「地の文」になります。<code>[v voice/akane/hello.ogg]</code> のようにファイルを直接書くこともできます。</p>
       <pre><code># ボイス
@@ -1002,6 +1023,7 @@ defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("voice", ["v", "ボイス"]);
+defCmd("video", ["動画", "ムービー", "movie"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
@@ -1012,7 +1034,7 @@ defCmd("elseif", ["elif", "でなければもし"]);
 defCmd("else", ["でなければ"]);
 defCmd("endif", ["ここまで"]);
 
-const KEY = { fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
+const KEY = { skip: "skip", "スキップ": "skip", fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
   time: "time", "時間": "time", color: "color", "色": "color", power: "power", "強さ": "power",
   x: "x", "横": "x", y: "y", "縦": "y", scale: "scale", "拡大": "scale", rotate: "rotate", "回転": "rotate",
   opacity: "opacity", "透明度": "opacity", blend: "blend", "合成": "blend", z: "z", "重なり": "z",
@@ -1023,7 +1045,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos" };
 // # ボイス の項目
 const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
@@ -1095,6 +1117,13 @@ function tr(cfg, key, args) {
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
   "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+// BGM のループ位置と、時刻（秒・分:秒）
+const RE_LOOP = /\s*(?:ループ|loop)\s*[=＝]\s*([\d.:：]+)(?:\s*[-~〜～]\s*([\d.:：]+))?/i;
+function parseTime(t) {
+  const p = String(t).replace(/：/g, ":").split(":");
+  if (p.length > 2 || p.some(x => !/^\d+(\.\d+)?$/.test(x))) return null;
+  return p.length === 2 ? +p[0] * 60 + +p[1] : +p[0];
+}
 // 「横=412 縦=180」「412, 180」を {x, y} に読む（読めなければ null）
 function parseXY(v) {
   const kx = v.match(/(?:横|x)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i), ky = v.match(/(?:縦|y)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i);
@@ -1103,7 +1132,8 @@ function parseXY(v) {
   return m ? { x: +m[1], y: +m[2] } : null;
 }
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
-  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
+  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen",
+  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -1359,8 +1389,8 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
-    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -1416,7 +1446,17 @@ function parseConfig(src) {
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
-    } else if (sec === "bg" || sec === "bgm" || sec === "se" || sec === "images") cfg[sec][k] = v;
+    } else if (sec === "bgm") {
+      // - 日常: bgm/daily.m4a ループ=12.5-95.3（イントロのあと、この区間を繰り返す。秒か 分:秒）
+      const lm = v.match(RE_LOOP);
+      cfg.bgm[k] = lm ? v.replace(RE_LOOP, "").trim() : v;
+      if (lm) {
+        const a = parseTime(lm[1]), b = lm[2] != null ? parseTime(lm[2]) : null;
+        if (a == null || (lm[2] != null && b == null) || (b != null && b <= a)) cfg.problems.push({ file: "config", line, level: "warn", msg: "ループは「ループ=12.5-95.3」（始まり-終わりの秒）の形で、終わりを始まりより後にしてください" });
+        else cfg.bgmLoop[k] = { start: a, end: b, line };
+      }
+    } else if (sec === "videos") cfg.videos[k] = v;
+    else if (sec === "bg" || sec === "se" || sec === "images") cfg[sec][k] = v;
     else if (sec === "voice") {
       const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
       if (!vk) { cfg.problems.push({ file: "config", line, level: "warn", msg: `# ボイス の「${k}」は使えません（フォルダ・形式・次の行で止める・BGMを下げる・オフラインに含める）` }); return; }
@@ -1452,7 +1492,7 @@ function parseConfig(src) {
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
-      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
+      else if (sk === "offline" || sk === "videoOffline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
         if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
         else cfg.settings[sk] = b;
@@ -1549,6 +1589,7 @@ function cmdAssets(c, cfg, out) {
     }
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
+    case "video": push(fileOf(cfg.videos || {}, a0), "video"); break;
     case "layer": if (c.args[1]) push(cfg.images[c.args[1]] ?? (cfg.cg && cfg.cg[c.args[1]]) ?? (looksFile(c.args[1]) ? c.args[1] : null), "img"); break;
     case "screen": screenAssets(cfg, a0).forEach(x => out.push(x)); break;
     case "scene":
@@ -1664,6 +1705,7 @@ function planPrefetch(prog, start, depth = 1, maxNodes = 1500) {
     best.set(i, cost); visited++;
     for (const a of prog.assets[i]) {
       if (a.kind === "voice" && (cost > 0 || d > 12)) continue; // ボイスは今のルートの数行先まで
+      if (a.kind === "video") continue; // 動画は丸ごと読まず、再生しながら読む（直前に冒頭だけ準備する）
       const key = cost * 1e6 + (a.kind === "bgm" ? 5e5 : 0) + d;
       const prev = found.get(a.path);
       if (!prev || key < prev.key) found.set(a.path, { ...a, key, cost });
@@ -1808,6 +1850,7 @@ class AssetLoader {
   // skip(p) が true の素材（オフラインに含めないボイスなど）は数えない
   totalBytes(skip) { return Object.keys(this.manifest).filter(p => !(skip && skip(p))).reduce((a, p) => a + this.sizeOf(p), 0); }
   isVoice(p) { const m = this.manifest[p]; return !!(m && m.k === "voice"); }
+  kindOf(p) { const m = this.manifest[p]; return (m && m.k) || null; }
   
   async cachedBytes(skip) {
     const cache = await this.cacheP; if (!cache) return 0;
@@ -1850,6 +1893,43 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 // 「共通.」「通過.」で始まる変数はブラウザに残す。「通過.ラベル名」はラベルに着くと自動で true になる
 const isGlobalVar = n => /^(共通|global|g|通過|見た)\./.test(n);
 function strHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
+
+
+// ループ位置つきの BGM：Web Audio で、イントロのあとの区間を継ぎ目なく繰り返す。
+// <audio> と同じ使い方（volume・play・pause）にして、フェードや音量設定をそのまま使えるようにする
+let audioCtx = null;
+const getAudioCtx = () => audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+const loopBufs = new Map(); // URL → 復号した音（直近の2曲だけ持つ）
+function loopBuffer(url) {
+  if (!loopBufs.has(url)) {
+    const ctx = getAudioCtx();
+    loopBufs.set(url, fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))));
+    while (loopBufs.size > 2) loopBufs.delete(loopBufs.keys().next().value);
+  }
+  return loopBufs.get(url);
+}
+class LoopBgm {
+  constructor(url, loop, onError) {
+    const ctx = getAudioCtx();
+    this.v = 1; this.stopped = false; this.gain = ctx.createGain(); this.gain.connect(ctx.destination);
+    this.ready = loopBuffer(url).then(buf => {
+      if (this.stopped) return;
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      s.loopStart = Math.min(loop.start, buf.duration); s.loopEnd = loop.end != null ? Math.min(loop.end, buf.duration) : buf.duration;
+      s.connect(this.gain); s.start(); this.src = s;
+    }).catch(e => onError && onError(e));
+  }
+  get volume() { return this.v; }
+  set volume(v) { this.v = v; this.gain.gain.value = v; }
+  get position() { return this.src ? this.src.context.currentTime : 0; }
+  play() {
+    const ctx = getAudioCtx();
+    if (ctx.state === "running") return Promise.resolve();
+    return ctx.resume().then(() => { if (ctx.state !== "running") throw new Error("suspended"); });
+  }
+  pause() { this.stopped = true; if (this.src) { try { this.src.stop(); } catch {} this.src.disconnect(); } this.gain.disconnect(); }
+}
+
 
 // ---------- player ----------
 // 外から観察・操作するための口（on / snapshot / jumpTo / setTimeScale / setAuto）を持つ。
@@ -2122,6 +2202,7 @@ class Player {
   }
   prefetchFrom(i) {
     if (this.res.prefetch) this.res.prefetch(prefetchList(this.prog, this.cfg, i));
+    this.prepareVideos(i);
   }
 
   // # UI の画像・文字色・文字サイズ・フォントを画面に当てる
@@ -2166,7 +2247,7 @@ class Player {
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
-    this.stopVoice();
+    this.stopVoice(); this.stopVideo();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -2385,6 +2466,7 @@ class Player {
         break;
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
       case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
+      case "video": if (!inst) await this.playVideo(a[0], o); break;
       case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
       case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
       case "flash": if (!inst && this.ts) await this.flash(o.color ?? a[0] ?? "#fff", this.T(parseMs(o.time ?? a[1], 300))); break;
@@ -3118,8 +3200,13 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const base = Math.min(1, vol) * this.volume("bgm");
-    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
+    const base = Math.min(1, vol) * this.volume("bgm"), loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    // ループ位置があれば Web Audio で継ぎ目なく繰り返す（全体を読んでから鳴らす）。なければ <audio> で通信しながら流す
+    const au = loop && (window.AudioContext || window.webkitAudioContext)
+      ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new Audio(url);
+    if (!loop) au.loop = true;
+    au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
+    this.emit("bgm", { name, loop: loop ? [loop.start, loop.end] : null }, true);
     au.play().catch(() => { this.pendingBgm = au; });
     if (fade) this.ramp(au, base, fade);
   }
@@ -3134,6 +3221,56 @@ class Player {
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
     const au = new Audio(url); au.volume = Math.min(1, vol) * this.volume("se"); au.play().catch(() => {});
   }
+  
+  
+  // ---- 動画：先読みせず、再生しながら読む。数ノード先に来たら冒頭だけ読ませておく ----
+  videoFile(name) { return normPath((this.cfg.videos || {})[name] ?? (looksFile(name) ? name : null)); }
+  videoUrl(p) { const peek = this.res.peek(p); return peek === undefined ? this.res.streamUrl(p) : peek; }
+  prepareVideos(i) {
+    this.videoPrep = this.videoPrep || new Map();
+    const near = new Set();
+    for (let k = i; k < Math.min(i + 8, this.prog.nodes.length); k++) for (const a of this.prog.assets[k] || []) if (a.kind === "video") near.add(a.path);
+    for (const [p, v] of this.videoPrep) if (!near.has(p)) { v.removeAttribute("src"); v.load(); this.videoPrep.delete(p); }
+    for (const p of near) {
+      if (this.videoPrep.has(p)) continue;
+      const url = this.videoUrl(p); if (!url) continue;
+      const v = document.createElement("video"); v.preload = "auto"; v.muted = true; v.playsInline = true; v.src = url;
+      this.videoPrep.set(p, v);
+    }
+  }
+  async playVideo(name, o) {
+    const path = this.videoFile(name), url = path && this.videoUrl(path);
+    this.emit("video", { name, path, line: this.pos && this.pos.line, ok: !!url });
+    if (!url) { this.toast(`動画: ${name}（動画ファイル未読み込み）`); return; }
+    if (this.skipMode || this.forceSkip) return;
+    const prep = this.videoPrep && this.videoPrep.get(path); if (prep) this.videoPrep.delete(path);
+    const v = prep || document.createElement("video");
+    if (!prep) { v.preload = "auto"; v.src = url; }
+    v.playsInline = true; v.muted = false; v.volume = Math.min(1, num(o.vol, 1)) * this.volume("bgm");
+    const skippable = parseBool(o.skip, true) !== false, gen = this.tok;
+    const box = document.createElement("div"); box.className = "movie"; box.append(v); this.el.append(box);
+    this.setState("video");
+    await new Promise(done => {
+      let watch = 0;
+      const end = () => {
+        if (!box.isConnected) return;
+        clearInterval(watch); v.pause(); box.remove(); this.el.removeEventListener("keydown", key, true); this.stopVideo = () => {};
+        this.emit("video-end", { name }, true); done();
+      };
+      const skip = e => { e.stopPropagation(); e.preventDefault(); if (skippable) end(); };
+      const key = e => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") skip(e); };
+      box.addEventListener("pointerdown", skip); box.addEventListener("click", e => e.stopPropagation());
+      this.el.addEventListener("keydown", key, true);
+      v.addEventListener("ended", end);
+      v.addEventListener("error", () => { this.toast(`動画: ${name}（再生できませんでした）`); end(); });
+      this.stopVideo = end;
+      // 音つきで再生できないとき（自動再生の制限）は、音を消して再生する
+      v.play().catch(() => { v.muted = true; v.play().catch(end); });
+      watch = setInterval(() => { if (gen !== this.tok || this.skipMode || this.forceSkip) end(); }, 150);
+    });
+    if (gen === this.tok) this.setState("running");
+  }
+  stopVideo() {}
   
 }
 
@@ -3163,6 +3300,7 @@ defCmd("br", ["改行"]);
 defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("voice", ["v", "ボイス"]);
+defCmd("video", ["動画", "ムービー", "movie"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
@@ -3173,7 +3311,7 @@ defCmd("elseif", ["elif", "でなければもし"]);
 defCmd("else", ["でなければ"]);
 defCmd("endif", ["ここまで"]);
 
-const KEY = { fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
+const KEY = { skip: "skip", "スキップ": "skip", fade: "fade", "フェード": "fade", pos: "pos", "位置": "pos", vol: "vol", "音量": "vol",
   time: "time", "時間": "time", color: "color", "色": "color", power: "power", "強さ": "power",
   x: "x", "横": "x", y: "y", "縦": "y", scale: "scale", "拡大": "scale", rotate: "rotate", "回転": "rotate",
   opacity: "opacity", "透明度": "opacity", blend: "blend", "合成": "blend", z: "z", "重なり": "z",
@@ -3184,7 +3322,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos" };
 // # ボイス の項目
 const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
@@ -3256,6 +3394,13 @@ function tr(cfg, key, args) {
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
   "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+// BGM のループ位置と、時刻（秒・分:秒）
+const RE_LOOP = /\s*(?:ループ|loop)\s*[=＝]\s*([\d.:：]+)(?:\s*[-~〜～]\s*([\d.:：]+))?/i;
+function parseTime(t) {
+  const p = String(t).replace(/：/g, ":").split(":");
+  if (p.length > 2 || p.some(x => !/^\d+(\.\d+)?$/.test(x))) return null;
+  return p.length === 2 ? +p[0] * 60 + +p[1] : +p[0];
+}
 // 「横=412 縦=180」「412, 180」を {x, y} に読む（読めなければ null）
 function parseXY(v) {
   const kx = v.match(/(?:横|x)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i), ky = v.match(/(?:縦|y)\s*[=＝]\s*(-?\d+(?:\.\d+)?)/i);
@@ -3264,7 +3409,8 @@ function parseXY(v) {
   return m ? { x: +m[1], y: +m[2] } : null;
 }
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
-  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen" };
+  "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen",
+  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -3525,8 +3671,8 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
-    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -3582,7 +3728,17 @@ function parseConfig(src) {
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;
       else { c.faces[k] = v; c.order.push(k); }
-    } else if (sec === "bg" || sec === "bgm" || sec === "se" || sec === "images") cfg[sec][k] = v;
+    } else if (sec === "bgm") {
+      // - 日常: bgm/daily.m4a ループ=12.5-95.3（イントロのあと、この区間を繰り返す。秒か 分:秒）
+      const lm = v.match(RE_LOOP);
+      cfg.bgm[k] = lm ? v.replace(RE_LOOP, "").trim() : v;
+      if (lm) {
+        const a = parseTime(lm[1]), b = lm[2] != null ? parseTime(lm[2]) : null;
+        if (a == null || (lm[2] != null && b == null) || (b != null && b <= a)) cfg.problems.push({ file: "config", line, level: "warn", msg: "ループは「ループ=12.5-95.3」（始まり-終わりの秒）の形で、終わりを始まりより後にしてください" });
+        else cfg.bgmLoop[k] = { start: a, end: b, line };
+      }
+    } else if (sec === "videos") cfg.videos[k] = v;
+    else if (sec === "bg" || sec === "se" || sec === "images") cfg[sec][k] = v;
     else if (sec === "voice") {
       const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
       if (!vk) { cfg.problems.push({ file: "config", line, level: "warn", msg: `# ボイス の「${k}」は使えません（フォルダ・形式・次の行で止める・BGMを下げる・オフラインに含める）` }); return; }
@@ -3618,7 +3774,7 @@ function parseConfig(src) {
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
-      else if (sk === "offline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
+      else if (sk === "offline" || sk === "videoOffline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
         if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
         else cfg.settings[sk] = b;
@@ -3719,6 +3875,7 @@ function cmdAssets(c, cfg, out) {
     }
     case "bgm": if (a0 && !STOP.has(a0)) push(fileOf(cfg.bgm, a0), "bgm"); break;
     case "se": push(fileOf(cfg.se, a0), "se"); break;
+    case "video": push(fileOf(cfg.videos || {}, a0), "video"); break;
     case "layer": if (c.args[1]) push(cfg.images[c.args[1]] ?? (cfg.cg && cfg.cg[c.args[1]]) ?? (looksFile(c.args[1]) ? c.args[1] : null), "img"); break;
     case "screen": screenAssets(cfg, a0).forEach(x => out.push(x)); break;
     case "scene":
@@ -3834,6 +3991,7 @@ function planPrefetch(prog, start, depth = 1, maxNodes = 1500) {
     best.set(i, cost); visited++;
     for (const a of prog.assets[i]) {
       if (a.kind === "voice" && (cost > 0 || d > 12)) continue; // ボイスは今のルートの数行先まで
+      if (a.kind === "video") continue; // 動画は丸ごと読まず、再生しながら読む（直前に冒頭だけ準備する）
       const key = cost * 1e6 + (a.kind === "bgm" ? 5e5 : 0) + d;
       const prev = found.get(a.path);
       if (!prev || key < prev.key) found.set(a.path, { ...a, key, cost });
@@ -3980,6 +4138,7 @@ class AssetLoader {
   // skip(p) が true の素材（オフラインに含めないボイスなど）は数えない
   totalBytes(skip) { return Object.keys(this.manifest).filter(p => !(skip && skip(p))).reduce((a, p) => a + this.sizeOf(p), 0); }
   isVoice(p) { const m = this.manifest[p]; return !!(m && m.k === "voice"); }
+  kindOf(p) { const m = this.manifest[p]; return (m && m.k) || null; }
   /*#if offline*/
   async cachedBytes(skip) {
     const cache = await this.cacheP; if (!cache) return 0;
@@ -4022,6 +4181,43 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 // 「共通.」「通過.」で始まる変数はブラウザに残す。「通過.ラベル名」はラベルに着くと自動で true になる
 const isGlobalVar = n => /^(共通|global|g|通過|見た)\./.test(n);
 function strHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePointAt(0)) >>> 0; return h.toString(36); }
+
+/*#if audio*/
+// ループ位置つきの BGM：Web Audio で、イントロのあとの区間を継ぎ目なく繰り返す。
+// <audio> と同じ使い方（volume・play・pause）にして、フェードや音量設定をそのまま使えるようにする
+let audioCtx = null;
+const getAudioCtx = () => audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
+const loopBufs = new Map(); // URL → 復号した音（直近の2曲だけ持つ）
+function loopBuffer(url) {
+  if (!loopBufs.has(url)) {
+    const ctx = getAudioCtx();
+    loopBufs.set(url, fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))));
+    while (loopBufs.size > 2) loopBufs.delete(loopBufs.keys().next().value);
+  }
+  return loopBufs.get(url);
+}
+class LoopBgm {
+  constructor(url, loop, onError) {
+    const ctx = getAudioCtx();
+    this.v = 1; this.stopped = false; this.gain = ctx.createGain(); this.gain.connect(ctx.destination);
+    this.ready = loopBuffer(url).then(buf => {
+      if (this.stopped) return;
+      const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
+      s.loopStart = Math.min(loop.start, buf.duration); s.loopEnd = loop.end != null ? Math.min(loop.end, buf.duration) : buf.duration;
+      s.connect(this.gain); s.start(); this.src = s;
+    }).catch(e => onError && onError(e));
+  }
+  get volume() { return this.v; }
+  set volume(v) { this.v = v; this.gain.gain.value = v; }
+  get position() { return this.src ? this.src.context.currentTime : 0; }
+  play() {
+    const ctx = getAudioCtx();
+    if (ctx.state === "running") return Promise.resolve();
+    return ctx.resume().then(() => { if (ctx.state !== "running") throw new Error("suspended"); });
+  }
+  pause() { this.stopped = true; if (this.src) { try { this.src.stop(); } catch {} this.src.disconnect(); } this.gain.disconnect(); }
+}
+/*#end*/
 
 // ---------- player ----------
 // 外から観察・操作するための口（on / snapshot / jumpTo / setTimeScale / setAuto）を持つ。
@@ -4296,6 +4492,7 @@ class Player {
   }
   prefetchFrom(i) {
     if (this.res.prefetch) this.res.prefetch(prefetchList(this.prog, this.cfg, i));
+    this.prepareVideos(i);
   }
 
   // # UI の画像・文字色・文字サイズ・フォントを画面に当てる
@@ -4340,7 +4537,7 @@ class Player {
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
-    this.stopVoice();
+    this.stopVoice(); this.stopVideo();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
     this.overlay.style.transition = "none"; this.overlay.style.opacity = 0; this.overlay.style.background = "#000";
     this.msg.classList.add("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
@@ -4561,6 +4758,7 @@ class Player {
         break;
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
       case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
+      case "video": if (!inst) await this.playVideo(a[0], o); break;
       case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
       case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
       case "flash": if (!inst && this.ts) await this.flash(o.color ?? a[0] ?? "#fff", this.T(parseMs(o.time ?? a[1], 300))); break;
@@ -5314,8 +5512,13 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const base = Math.min(1, vol) * this.volume("bgm");
-    const au = new Audio(url); au.loop = true; au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
+    const base = Math.min(1, vol) * this.volume("bgm"), loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    // ループ位置があれば Web Audio で継ぎ目なく繰り返す（全体を読んでから鳴らす）。なければ <audio> で通信しながら流す
+    const au = loop && (window.AudioContext || window.webkitAudioContext)
+      ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new Audio(url);
+    if (!loop) au.loop = true;
+    au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
+    this.emit("bgm", { name, loop: loop ? [loop.start, loop.end] : null }, true);
     au.play().catch(() => { this.pendingBgm = au; });
     if (fade) this.ramp(au, base, fade);
   }
@@ -5332,6 +5535,58 @@ class Player {
   }
   /*#else*/
   playBgm() {} stopBgm() {} async playSe() {}
+  /*#end*/
+  /*#if video*/
+  // ---- 動画：先読みせず、再生しながら読む。数ノード先に来たら冒頭だけ読ませておく ----
+  videoFile(name) { return normPath((this.cfg.videos || {})[name] ?? (looksFile(name) ? name : null)); }
+  videoUrl(p) { const peek = this.res.peek(p); return peek === undefined ? this.res.streamUrl(p) : peek; }
+  prepareVideos(i) {
+    this.videoPrep = this.videoPrep || new Map();
+    const near = new Set();
+    for (let k = i; k < Math.min(i + 8, this.prog.nodes.length); k++) for (const a of this.prog.assets[k] || []) if (a.kind === "video") near.add(a.path);
+    for (const [p, v] of this.videoPrep) if (!near.has(p)) { v.removeAttribute("src"); v.load(); this.videoPrep.delete(p); }
+    for (const p of near) {
+      if (this.videoPrep.has(p)) continue;
+      const url = this.videoUrl(p); if (!url) continue;
+      const v = document.createElement("video"); v.preload = "auto"; v.muted = true; v.playsInline = true; v.src = url;
+      this.videoPrep.set(p, v);
+    }
+  }
+  async playVideo(name, o) {
+    const path = this.videoFile(name), url = path && this.videoUrl(path);
+    this.emit("video", { name, path, line: this.pos && this.pos.line, ok: !!url });
+    if (!url) { this.toast(`動画: ${name}（動画ファイル未読み込み）`); return; }
+    /*#if comfort*/if (this.skipMode || this.forceSkip) return;/*#end*/
+    const prep = this.videoPrep && this.videoPrep.get(path); if (prep) this.videoPrep.delete(path);
+    const v = prep || document.createElement("video");
+    if (!prep) { v.preload = "auto"; v.src = url; }
+    v.playsInline = true; v.muted = false; v.volume = Math.min(1, num(o.vol, 1)) * this.volume("bgm");
+    const skippable = parseBool(o.skip, true) !== false, gen = this.tok;
+    const box = document.createElement("div"); box.className = "movie"; box.append(v); this.el.append(box);
+    this.setState("video");
+    await new Promise(done => {
+      let watch = 0;
+      const end = () => {
+        if (!box.isConnected) return;
+        clearInterval(watch); v.pause(); box.remove(); this.el.removeEventListener("keydown", key, true); this.stopVideo = () => {};
+        this.emit("video-end", { name }, true); done();
+      };
+      const skip = e => { e.stopPropagation(); e.preventDefault(); if (skippable) end(); };
+      const key = e => { if (e.key === "Enter" || e.key === " " || e.key === "Escape") skip(e); };
+      box.addEventListener("pointerdown", skip); box.addEventListener("click", e => e.stopPropagation());
+      this.el.addEventListener("keydown", key, true);
+      v.addEventListener("ended", end);
+      v.addEventListener("error", () => { this.toast(`動画: ${name}（再生できませんでした）`); end(); });
+      this.stopVideo = end;
+      // 音つきで再生できないとき（自動再生の制限）は、音を消して再生する
+      v.play().catch(() => { v.muted = true; v.play().catch(end); });
+      watch = setInterval(() => { if (gen !== this.tok /*#if comfort*/|| this.skipMode || this.forceSkip/*#end*/) end(); }, 150);
+    });
+    if (gen === this.tok) this.setState("running");
+  }
+  stopVideo() {}
+  /*#else*/
+  prepareVideos() {} async playVideo() {} stopVideo() {}
   /*#end*/
 }
 
@@ -5497,7 +5752,9 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
   /*#if offline*/
   var mb = function (n) { return (n / 1048576).toFixed(1) + "MB"; };
   // 「# ボイス」の「オフラインに含める: なし」なら、ボイスはダウンロードしない
-  var skipVoice = cfg.voice && cfg.voice.offline === false ? function (p) { return loader.isVoice(p); } : null;
+  // 「# 設定」の「動画をオフラインに含める: なし」なら、動画もダウンロードしない
+  var noVoice = cfg.voice && cfg.voice.offline === false, noVideo = cfg.settings && cfg.settings.videoOffline === false;
+  var skipVoice = noVoice || noVideo ? function (p) { var k = loader.kindOf(p); return (noVoice && k === "voice") || (noVideo && k === "video"); } : null;
   var total = loader.totalBytes(skipVoice);
   if (loader.canCache && total > 0) {
     offBtn.hidden = false;
@@ -5550,6 +5807,7 @@ function validate(prog, cfg) {
         break;
       }
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
+      case "video": if (!a0) P.push({ file, line: c.line, level: "error", msg: "動画の名前がありません" }); else if (!cfg.videos[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `動画「${a0}」が config.md の # 動画 にありません` }); break;
       case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
       case "scene": if (!cfg.scenes[a0]) P.push({ file, line: c.line, level: "error", msg: `場面「${a0 || ""}」が config.md にありません` }); break;
@@ -5932,7 +6190,7 @@ function analyzeUsage() {
   }
   const declared = new Set();
   const add = p => { p = normPath(p); if (p) declared.add(p); };
-  Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add); Object.values(cfg.cg).forEach(add);
+  Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.videos).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add); Object.values(cfg.cg).forEach(add);
   Object.keys(cfg.screens).forEach(n => screenAssets(cfg, n).forEach(a => add(a.path)));
   uiAssets(cfg).forEach(a => add(a.path));
   Object.values(cfg.chars).forEach(c => { Object.values(c.faces).forEach(add); Object.values(c.bodies).forEach(add); });
@@ -5944,7 +6202,7 @@ function analyzeUsage() {
   let bytes = 0; usedFiles.forEach(f => { bytes += f.size; });
   return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
 }
-const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス" };
+const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス", video: "動画" };
 function renderAssets() {
   const u = analyzeUsage();
   const box = $("#ed-assets");
@@ -5966,6 +6224,9 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>音声と動画</h3>
+    <p>長さと 1秒あたりのデータ量から、重すぎるものを調べます。目安は BGM 128kbps、効果音 96kbps、ボイス 48〜64kbps（モノラル）、動画 720p・2000〜3000kbps です。</p>
+    <div id="mediaInfo"></div>
     <h3>立ち絵の重ね合わせ</h3>
     <div id="partsInfo"></div>
     <h3>ボイス</h3>
@@ -5986,6 +6247,7 @@ function renderAssets() {
   renderBuildInfo();
   renderVoiceInfo();
   renderPartsInfo();
+  renderMediaInfo();
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
 }
 
@@ -6109,11 +6371,11 @@ const CMD_HELP = [
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
   ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
   ["レイヤー", "レイヤー 名前 画像 横= 縦= 拡大= 時間="], ["レイヤー消去", "レイヤー消去 名前"], ["画面", "画面 名前（# 画面）"],
-  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ボイス", "ボイス ID"],
+  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"],
 ];
 const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "終了", "でなければ", "ここまで", "タイマー停止", "回想終わり"]);
 const INLINE_HELP = [["待つ", "[待つ 500] 途中で止める"], ["v", "[v 001] この台詞のボイス"], ["効果音", "[効果音 名前]"], ["揺れ", "[揺れ]"], ["フラッシュ", "[フラッシュ]"], ["改行", "[改行]"]];
-const CONFIG_SECTIONS = ["キャラ", "背景", "BGM", "効果音", "画像", "CG", "場面", "画面", "ボイス", "UI", "文言", "設定"];
+const CONFIG_SECTIONS = ["キャラ", "背景", "BGM", "効果音", "動画", "画像", "CG", "場面", "画面", "ボイス", "UI", "文言", "設定"];
 
 const uniq = a => [...new Set(a.filter(Boolean))];
 function scenarioNames() {
@@ -6162,7 +6424,7 @@ function completionsFor(which, before) {
       bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
       chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, ...c.chars[toks[0]].costumes.filter(Boolean), "左", "中央", "右"] : ["左", "中央", "右"],
       hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
-      jump: k === 0 && N.labels, scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
+      jump: k === 0 && N.labels, video: k === 0 && Object.keys(c.videos), scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
       set: k === 0 && N.vars, if: N.vars, elseif: N.vars,
     }[name];
@@ -6446,6 +6708,7 @@ const FEATURES = {
   gallery: "CG ギャラリー",
   voice: "ボイス",
   parts: "立ち絵の重ね合わせ（体＋顔・服装）",
+  video: "動画",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -6458,6 +6721,7 @@ function detectFeatures(prog, cfg, u) {
     if (["bgm", "stopbgm", "se"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
+    if (c.name === "video") mark("video", `@${c.head}（${where}）`);
     if (c.name === "screen") {
       mark("screens", `@${c.head}（${where}）`);
       for (const a of screenAssets(cfg, c.args[0])) if (!resolveFile(a.path) && a.kind === "img") mark("placeholders", `画面「${c.args[0]}」の画像「${a.path}」がない`);
@@ -6656,7 +6920,8 @@ async function makeBuild({ hashNames }) {
       name = hashNames ? await hashName(f, p) : p;
       named.set(f, name); files.set(name, f);
     }
-    manifest[p] = u.used.get(p) === "voice" ? { f: name, s: f.size, k: "voice" } : { f: name, s: f.size };
+    const kind = u.used.get(p);
+    manifest[p] = kind === "voice" || kind === "video" ? { f: name, s: f.size, k: kind } : { f: name, s: f.size };
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
@@ -6875,8 +7140,134 @@ function writeFacePos(name, costume, xy, keepFocus) {
 }
 
 
+// ---------- 音声と動画の診断：長さ・1秒あたりのデータ量・チャンネル・解像度・すぐ再生できるか（エディタ） ----------
+const MEDIA_INFO = new WeakMap(); // File → Promise<情報>
+// 種類ごとの目安（kbps）。これを大きく超えるものは、作り直すと軽くなる
+const MEDIA_TARGET = { bgm: 128, se: 96, voice: 56, video: 2500 };
+const fmtSec = t => t == null || !isFinite(t) ? "—" : t >= 60 ? `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}` : `${t.toFixed(1)}秒`;
+const extOf = f => (f.name.match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
+
+async function audioInfo(f) {
+  const info = { ext: extOf(f) };
+  try {
+    const ctx = new OfflineAudioContext(1, 1, 44100);
+    const buf = await ctx.decodeAudioData(await f.arrayBuffer());
+    info.duration = buf.duration; info.channels = buf.numberOfChannels;
+    if (buf.numberOfChannels === 2) { // 左右がほぼ同じなら、見かけだけのステレオ
+      const l = buf.getChannelData(0), r = buf.getChannelData(1), step = Math.max(1, Math.floor(l.length / 20000));
+      let diff = 0; for (let i = 0; i < l.length; i += step) diff = Math.max(diff, Math.abs(l[i] - r[i]));
+      info.fakeStereo = diff < 0.002;
+    }
+  } catch {
+    info.duration = await new Promise(res => { const a = new Audio(); a.preload = "metadata"; a.onloadedmetadata = () => res(a.duration); a.onerror = () => res(null); a.src = URL.createObjectURL(f); });
+  }
+  return info;
+}
+
+// MP4 / MOV の箱（box）を順に読み、moov（再生に必要な情報）が mdat（中身）より前にあるか、コーデック・大きさ・長さを調べる
+async function mp4Info(f) {
+  const boxes = []; let off = 0, moov = null;
+  while (off + 8 <= f.size && boxes.length < 64) {
+    const h = new DataView(await f.slice(off, off + 16).arrayBuffer());
+    let size = h.getUint32(0); const type = String.fromCharCode(h.getUint8(4), h.getUint8(5), h.getUint8(6), h.getUint8(7));
+    if (size === 1 && h.byteLength >= 16) size = Number(h.getBigUint64(8)); else if (size === 0) size = f.size - off;
+    if (size < 8) break;
+    boxes.push(type);
+    if (type === "moov" && size < 64 * 1048576) moov = new Uint8Array(await f.slice(off, off + size).arrayBuffer());
+    off += size;
+  }
+  if (!boxes.length || !/^(ftyp|moov|mdat|free|wide|skip)$/.test(boxes[0])) return null;
+  const info = { faststart: boxes.indexOf("moov") >= 0 && (boxes.indexOf("mdat") < 0 || boxes.indexOf("moov") < boxes.indexOf("mdat")) };
+  if (moov) {
+    const dv = new DataView(moov.buffer), find = (t, from = 0) => { for (let i = from; i < moov.length - 4; i++) if (moov[i] === t.charCodeAt(0) && moov[i + 1] === t.charCodeAt(1) && moov[i + 2] === t.charCodeAt(2) && moov[i + 3] === t.charCodeAt(3)) return i; return -1; };
+    const mv = find("mvhd");
+    if (mv > 0) { const v = moov[mv + 4], ts = v ? dv.getUint32(mv + 24) : dv.getUint32(mv + 16), du = v ? Number(dv.getBigUint64(mv + 28)) : dv.getUint32(mv + 20); if (ts) info.duration = du / ts; }
+    for (let i = find("tkhd"); i > 0; i = find("tkhd", i + 4)) {
+      const size = dv.getUint32(i - 4), w = dv.getUint32(i - 4 + size - 8) / 65536, h = dv.getUint32(i - 4 + size - 4) / 65536;
+      if (w > (info.width || 0)) { info.width = Math.round(w); info.height = Math.round(h); }
+    }
+    info.codec = ["avc1", "avc3", "hvc1", "hev1", "av01", "vp09"].find(c => find(c) > 0) || null;
+  }
+  return info;
+}
+async function videoInfo(f) {
+  const info = { ext: extOf(f) };
+  if (/^(mp4|m4v|mov)$/.test(info.ext)) Object.assign(info, await mp4Info(f).catch(() => null) || {});
+  if (!info.width || !info.duration) {
+    const m = await new Promise(res => {
+      const v = document.createElement("video"); v.preload = "metadata"; v.muted = true;
+      const t = setTimeout(() => res(null), 4000);
+      v.onloadedmetadata = () => { clearTimeout(t); res({ width: v.videoWidth, height: v.videoHeight, duration: v.duration }); };
+      v.onerror = () => { clearTimeout(t); res(null); };
+      v.src = URL.createObjectURL(f);
+    });
+    if (m) { info.width = info.width || m.width; info.height = info.height || m.height; info.duration = info.duration || m.duration; }
+  }
+  if (info.ext === "webm" && !info.codec) info.codec = "webm";
+  return info;
+}
+function mediaInfo(f, kind) {
+  if (!MEDIA_INFO.has(f)) MEDIA_INFO.set(f, (kind === "video" ? videoInfo(f) : audioInfo(f)).catch(() => ({ ext: extOf(f) })));
+  return MEDIA_INFO.get(f);
+}
+
+// 気づいたことと、目安まで下げたときに減らせる容量
+function mediaAdvice(kind, f, info, loop) {
+  const tips = [], kbps = info.duration ? f.size * 8 / info.duration / 1000 : null;
+  const tip = (level, msg) => tips.push({ level, msg });
+  if (kind === "video") {
+    if (info.faststart === false) tip("warn", "再生に必要な情報がファイルの最後にあり、全部読むまで再生が始まらないことがあります。ffmpeg の <code>-movflags +faststart</code> で直せます");
+    if (info.codec === "hvc1" || info.codec === "hev1") tip("warn", "HEVC（H.265）は、パソコンの Chrome や Firefox で再生できないことがあります。H.264 にしてください");
+    if (info.codec === "av01") tip("info", "AV1 は古い iPhone や Mac では再生できません。H.264 の MP4 が無難です");
+    if (info.codec === "webm" || info.codec === "vp09") tip("info", "WebM・VP9 は古い iPhone（iOS 16 以前）で再生できないことがあります。H.264 の MP4 が無難です");
+    if (info.height > 720) tip("info", `${info.width}×${info.height} です。スマホ向けなら 1280×720 で十分で、容量は半分ほどになります`);
+    if (kbps > 4000) tip("warn", `1秒あたり ${Math.round(kbps)}kbps と重めです。720p なら 2000〜3000kbps で十分です`);
+  } else {
+    if (/^(wav|flac|aiff?)$/.test(info.ext)) tip("warn", "圧縮していない形式です。m4a（AAC）か ogg（Opus）にすると 1/5〜1/10 になります");
+    if (kind !== "bgm" && info.channels === 2) tip("warn", info.fakeStereo ? "左右が同じ音のステレオです。モノラルにすると半分になります" : `${kind === "voice" ? "ボイス" : "効果音"}はモノラルで十分なことがほとんどです`);
+    if (kind === "bgm" && info.fakeStereo) tip("info", "左右が同じ音のステレオです。モノラルにすると半分になります");
+    if (kbps && kbps > MEDIA_TARGET[kind] * 1.5 && !/^(wav|flac|aiff?)$/.test(info.ext)) tip("warn", `1秒あたり ${Math.round(kbps)}kbps です。${kind === "bgm" ? "BGM は 128kbps" : kind === "voice" ? "ボイスは 48〜64kbps" : "効果音は 96kbps"} ほどで十分です`);
+    if (kind === "bgm" && loop && loop.end != null && info.duration && loop.end > info.duration + 0.05) tip("warn", `ループの終わり（${loop.end}秒）が曲の長さ（${info.duration.toFixed(1)}秒）を超えています`);
+    if (kind === "bgm" && !loop && info.duration > 150) tip("info", "曲の中でループを何周か入れているなら、<code>ループ=始まり-終わり</code> を書いて1周分だけにすると軽くなります");
+  }
+  let save = 0;
+  if (info.duration && MEDIA_TARGET[kind]) {
+    const target = MEDIA_TARGET[kind] * (kind === "bgm" && info.fakeStereo ? 0.5 : 1) * 1000 / 8 * info.duration;
+    if (tips.some(t => t.level === "warn")) save = Math.max(0, f.size - target);
+  }
+  return { tips, kbps, save };
+}
+
+function renderMediaInfo() {
+  const box = $("#mediaInfo"); if (!box) return;
+  const u = analyzeUsage(), items = [];
+  const bgmName = {}; for (const [k, p] of Object.entries(cfg.bgm)) bgmName[normPath(p)] = k;
+  for (const [p, kind] of u.used) if (["bgm", "se", "voice", "video"].includes(kind)) { const f = resolveFile(p); if (f) items.push({ p, kind, f }); }
+  if (!items.length) { box.innerHTML = `<p class="sub">シナリオで使う音声・動画を読み込むと、ここで重さを調べます。</p>`; return; }
+  const gen = (renderMediaInfo.gen = (renderMediaInfo.gen || 0) + 1);
+  box.innerHTML = `<div class="stats"><div><span>音声と動画</span><b>${items.length}件・${mb(items.reduce((a, x) => a + x.f.size, 0))}</b></div><div class="media-save"><span>目安まで下げると</span><b>調べています…</b></div></div>
+    <div class="tw"><table class="atable mtable"><tr><th>ファイル</th><th>種類</th><th>長さ</th><th>容量</th><th>kbps</th><th>内容</th></tr>
+    ${items.map((x, i) => `<tr data-i="${i}"><td><code>${esc(x.p.split("/").pop())}</code></td><td>${KIND_JA[x.kind]}</td><td class="n m-dur">…</td><td class="n">${mb(x.f.size)}</td><td class="n m-kbps"></td><td class="m-what"></td></tr><tr class="m-tips" data-t="${i}" hidden><td colspan="6"></td></tr>`).join("")}
+    </table></div>`;
+  let saved = 0, left = items.length;
+  items.forEach((x, i) => mediaInfo(x.f, x.kind).then(info => {
+    if (gen !== renderMediaInfo.gen) return;
+    const a = mediaAdvice(x.kind, x.f, info, x.kind === "bgm" ? cfg.bgmLoop[bgmName[x.p]] : null);
+    const row = box.querySelector(`tr[data-i="${i}"]`), tr = box.querySelector(`tr[data-t="${i}"]`);
+    row.querySelector(".m-dur").textContent = fmtSec(info.duration);
+    row.querySelector(".m-kbps").textContent = a.kbps ? Math.round(a.kbps) : "—";
+    row.querySelector(".m-what").textContent = x.kind === "video"
+      ? [info.width ? `${info.width}×${info.height}` : null, { avc1: "H.264", avc3: "H.264", hvc1: "HEVC", hev1: "HEVC", av01: "AV1", vp09: "VP9", webm: "WebM" }[info.codec], info.faststart === true ? "すぐ再生できる" : null].filter(Boolean).join("・")
+      : [info.ext.toUpperCase(), info.channels ? (info.channels === 1 ? "モノラル" : info.channels === 2 ? "ステレオ" : `${info.channels}ch`) : null].filter(Boolean).join("・");
+    if (a.tips.length) { tr.hidden = false; tr.firstElementChild.innerHTML = `<ul class="flist">${a.tips.map(t => `<li class="${t.level}">${t.msg}</li>`).join("")}</ul>`; }
+    saved += a.save;
+    if (!--left) box.querySelector(".media-save b").textContent = saved > 0 ? `約 ${mb(saved)} 減` : "問題なし";
+  }));
+}
+
+
 // ---------- デバッグパネル（エンジンの「観察される口」につなぐだけ） ----------
-const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり", screen: "画面" };
+const STATE_JA = { idle: "停止中", running: "実行中", typing: "文字表示中", click: "クリック待ち", choice: "選択肢", loading: "素材待ち", end: "おわり", screen: "画面", video: "動画" };
 const POS_JA = { left: "左", center: "中央", right: "右" };
 let dockTab = "problems";
 // デバッグパネルが観察する相手。エディタのプレビューか、読み込んだリリース版

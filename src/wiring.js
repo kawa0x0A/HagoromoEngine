@@ -99,7 +99,7 @@ function analyzeUsage() {
   }
   const declared = new Set();
   const add = p => { p = normPath(p); if (p) declared.add(p); };
-  Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add); Object.values(cfg.cg).forEach(add);
+  Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.videos).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add); Object.values(cfg.cg).forEach(add);
   Object.keys(cfg.screens).forEach(n => screenAssets(cfg, n).forEach(a => add(a.path)));
   uiAssets(cfg).forEach(a => add(a.path));
   Object.values(cfg.chars).forEach(c => { Object.values(c.faces).forEach(add); Object.values(c.bodies).forEach(add); });
@@ -111,7 +111,7 @@ function analyzeUsage() {
   let bytes = 0; usedFiles.forEach(f => { bytes += f.size; });
   return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
 }
-const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス" };
+const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス", video: "動画" };
 function renderAssets() {
   const u = analyzeUsage();
   const box = $("#ed-assets");
@@ -133,6 +133,9 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>音声と動画</h3>
+    <p>長さと 1秒あたりのデータ量から、重すぎるものを調べます。目安は BGM 128kbps、効果音 96kbps、ボイス 48〜64kbps（モノラル）、動画 720p・2000〜3000kbps です。</p>
+    <div id="mediaInfo"></div>
     <h3>立ち絵の重ね合わせ</h3>
     <div id="partsInfo"></div>
     <h3>ボイス</h3>
@@ -153,6 +156,7 @@ function renderAssets() {
   renderBuildInfo();
   renderVoiceInfo();
   renderPartsInfo();
+  renderMediaInfo();
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => { showTab("scenario"); edS.goLine(+b.dataset.line); }));
 }
 
