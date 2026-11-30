@@ -1,4 +1,4 @@
-<p align="center"><img src="brand/icon.svg" width="128" height="128" alt=""></p>
+<p align="center"><img src="brand/icon-art.webp" width="160" height="160" alt=""></p>
 
 # Hagoromo Engine
 
@@ -129,7 +129,7 @@ python3 tools/assemble.py   # src/ から index.html を作り直す
 | `src/project.js` | 作業フォルダ（File System Access API） |
 | `tests/media/` | テスト用の小さな動画（WebM・faststart あり／なしの MP4） |
 | `docs/reference.md` | 命令と config.md の項目のリファレンス |
-| `brand/` | アイコン（SVG と 512・192・32 ピクセルの PNG）。`python3 brand/make_icon.py` で SVG を作り直す |
+| `brand/` | アイコン。`icon.svg` と 512・192・32 ピクセルの PNG（軽い版。32 ピクセルは小さい表示向けに単純化）、`icon-art.webp`（詳細なイラスト版） |
 | `src/head.html` `src/markup.html` | エディタの画面 |
 
 ### テスト

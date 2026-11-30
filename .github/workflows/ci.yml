@@ -50,7 +50,6 @@ jobs:
           mkdir -p _site
           cp index.html hb-subset.wasm hb-subset.LICENSE.txt _site/
           cp -r brand _site/brand
-          rm -f _site/brand/make_icon.py
       # Pages の部品は、この組み合わせで動作を確かめている（upload-pages-artifact v5 と deploy-pages v5 の
       # 組み合わせでは、アップロードしたサイトのファイルを公開の手順が見つけられなかった）
       - uses: actions/configure-pages@v5
