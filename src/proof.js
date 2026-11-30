@@ -39,14 +39,16 @@ const PROOF_MIX = [
   { id: "bang", title: "感嘆符・疑問符の全角と半角", a: { label: "全角（！？）", re: /[！？]/g }, b: { label: "半角（!?）", re: /[!?]/g } },
   { id: "num", title: "数字の全角と半角", a: { label: "全角（１２３）", re: /[０-９]/g }, b: { label: "半角（123）", re: /[0-9]/g } },
 ];
+// # 表記 で「なし」にした項目は調べない
+const proofOn = id => !cfg.proof || cfg.proof[id] !== false;
 function proofIssues() {
   const lines = proseLines(), out = [];
   const hits = re => { const r = []; for (const l of lines) { re.lastIndex = 0; const n = (l.text.match(re) || []).length; if (n) r.push({ line: l.line, n, text: l.text }); } return r; };
-  for (const rule of PROOF_RULES) for (const k of rule.kinds) {
+  for (const rule of PROOF_RULES.filter(r => proofOn(r.id))) for (const k of rule.kinds) {
     const h = hits(k.re); if (!h.length) continue;
     out.push({ id: rule.id, title: `${rule.title}：${k.label}`, note: rule.note, lines: h, count: h.reduce((a, x) => a + x.n, 0), find: k.re.source, fix: k.fix });
   }
-  for (const m of PROOF_MIX) {
+  for (const m of PROOF_MIX.filter(r => proofOn(r.id))) {
     const ha = hits(m.a.re), hb = hits(m.b.re);
     if (!ha.length || !hb.length) continue;
     const na = ha.reduce((a, x) => a + x.n, 0), nb = hb.reduce((a, x) => a + x.n, 0);
@@ -57,16 +59,38 @@ function proofIssues() {
   }
   return out;
 }
+function bindProofToggles(box) {
+  box.querySelectorAll("[data-proof]").forEach(c => c.addEventListener("change", () => setProofOption(c.dataset.proof, c.checked)));
+}
+// config.md の # 表記 に「- 名前: あり/なし」を書く（項目があれば書き換え、なければ足す。見出しがなければ作る）
+function setProofOption(id, on) {
+  const cf = parseConfig(edC.value), lines = edC.value.split("\n"), text = `- ${PROOF_NAMES[id]}: ${on ? "あり" : "なし"}`;
+  if (cf.proofLines[id]) lines[cf.proofLines[id] - 1] = lines[cf.proofLines[id] - 1].replace(/^(\s*).*$/, `$1${text}`);
+  else if (cf.proofSection != null) {
+    const after = Math.max(cf.proofSection, ...Object.values(cf.proofLines));
+    lines.splice(after, 0, text);
+  } else {
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    lines.push("", "# 表記", "<!-- 構成タブの「表記のゆれ」で調べる項目。なし にすると調べない -->", text, "");
+  }
+  edC.value = lines.join("\n");
+  edC.ta.dispatchEvent(new Event("input"));
+  compile();
+}
 function renderProof() {
   const box = $("#proofInfo"); if (!box) return;
   const issues = proofIssues();
-  if (!issues.length) { box.innerHTML = `<p class="sub">表記のゆれは見つかりませんでした。</p>`; return; }
-  box.innerHTML = issues.map((is, i) => `<div class="proof">
+  // 調べる項目の切り替え（config.md の # 表記 を書き換える）
+  const toggles = `<div class="proof-toggles" role="group" aria-label="調べる項目">${Object.entries(PROOF_NAMES).map(([id, name]) =>
+    `<label class="toggle sm"><input type="checkbox" data-proof="${id}"${proofOn(id) ? " checked" : ""}> ${esc(name)}</label>`).join("")}</div>`;
+  if (!issues.length) { box.innerHTML = toggles + `<p class="sub">表記のゆれは見つかりませんでした。</p>`; bindProofToggles(box); return; }
+  box.innerHTML = toggles + issues.map((is, i) => `<div class="proof">
     <div class="row"><b>${esc(is.title)}</b><span class="chip">${is.count}か所</span>${is.find ? `<button type="button" class="btn sm" data-fix="${i}">まとめて置換…</button>` : ""}</div>
     <p class="sub">${esc(is.note)}</p>
     <ul class="flist">${is.lines.slice(0, 8).map(l => `<li><button type="button" class="lbl" data-line="${l.line}">${esc(lineShort(l.line))}</button> ${esc(l.text.length > 40 ? l.text.slice(0, 40) + "…" : l.text)}</li>`).join("")}${is.lines.length > 8 ? `<li class="sub">ほか ${is.lines.length - 8}行</li>` : ""}</ul>
   </div>`).join("");
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
+  bindProofToggles(box);
   box.querySelectorAll("[data-fix]").forEach(b => b.addEventListener("click", () => {
     const is = issues[+b.dataset.fix];
     showTab("scenario");

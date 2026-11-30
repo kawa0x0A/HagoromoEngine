@@ -178,6 +178,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .ac-item.on { background: var(--accent-soft); color: var(--accent); }
 .otable tr.unreach td { color: var(--warn); }
 #ed-outline .cont { color: var(--warn); }
+.proof-toggles { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 10px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: 8px; }
 .proof { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin-bottom: 8px; }
 .proof .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 #ed-outline > .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
@@ -1026,7 +1027,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p><b>検索と置換</b>：Ctrl+F（置換は Ctrl+H）。Enter で次、Shift+Enter で前へ。<code>.*</code> をオンにすると正規表現で探し、置換で <code>$1</code> などが使えます。置換は Ctrl+Z で元に戻せます。</p>
       <p><b>コメント</b>：Ctrl+/ で、選んでいる行（またはカーソルの行）の先頭に <code>//</code> を付けたり外したりします。</p>
       <p><b>構成</b>：「構成」タブで、本文の文字数と読む時間の目安、ラベルごとの文字数・台詞の数・行き先、キャラごとの台詞の数と文字数を確認できます。どこからもたどり着けないラベルと、「」『』（）の数が合わない行は、チェック欄でも知らせます。</p>
-      <p><b>表記のゆれ</b>：「構成」タブで、三点リーダ（「……」と 2つ続けているか、「...」「・・・」がないか）、ダッシュ（「――」）、「！」「？」のあとの全角スペース、波ダッシュ（〜 と ～）・感嘆符と疑問符・数字の全角と半角の混在を調べます。「まとめて置換…」を押すと検索と置換の欄に入るので、見つかった箇所を確かめてから置換します（Ctrl+Z で戻せます）。</p>
+      <p><b>表記のゆれ</b>：「構成」タブで、三点リーダ（「……」と 2つ続けているか、「...」「・・・」がないか）、ダッシュ（「――」）、「！」「？」のあとの全角スペース、波ダッシュ（〜 と ～）・感嘆符と疑問符・数字の全角と半角の混在を調べます。「まとめて置換…」を押すと検索と置換の欄に入るので、見つかった箇所を確かめてから置換します（Ctrl+Z で戻せます）。調べる項目は、上のチェックボックスで項目ごとにオン・オフでき、<code>config.md</code> の <code># 表記</code> に <code>- 三点リーダ: なし</code> のように書きます。</p>
       <p><b>台本の書き出し</b>：「構成」タブの「台本を書き出す」で、読み合わせ用の台本を作ります。台詞と地の文を並べ、背景・登場・BGM・効果音などの演出はト書き（かっこ書き）に、選択肢と分岐は流れがわかる形にします。テキストと、印刷しやすい HTML（行番号・ボイス ID つき）を選べます。</p>
       <h3>作業フォルダ</h3>
       <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code>（と <code>scenario/</code> フォルダの <code>.md</code>）と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
@@ -1182,7 +1183,11 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof" };
+// # 表記 の項目（エディタの「表記のゆれ」で調べるかどうか）。左が config.md に書く名前
+const PROOF_NAMES = { dots: "三点リーダ", dash: "ダッシュ", space: "「！」「？」のあとの空き", wave: "波ダッシュの混在", bang: "感嘆符・疑問符の全角と半角", num: "数字の全角と半角" };
+const PROOFKEY = { "三点リーダ": "dots", "ダッシュ": "dash", "「！」「？」のあとの空き": "space", "！？のあとの空き": "space", "空き": "space", "波ダッシュの混在": "wave", "波ダッシュ": "wave",
+  "感嘆符・疑問符の全角と半角": "bang", "感嘆符・疑問符": "bang", "数字の全角と半角": "num", "数字": "num" };
 // # ボイス の項目
 const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
@@ -1526,7 +1531,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -1538,6 +1543,7 @@ function parseConfig(src) {
     if ((m = s.match(/^#\s+(.+)$/))) {
       sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
       if (sec === "scenarios" && cfg.scenarioSection == null) cfg.scenarioSection = line;
+      if (sec === "proof" && cfg.proofSection == null) cfg.proofSection = line;
       if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
       return;
     }
@@ -1597,6 +1603,12 @@ function parseConfig(src) {
         else cfg.bgmLoop[k] = { start: a, end: b, line };
       }
     } else if (sec === "videos") cfg.videos[k] = v;
+    else if (sec === "proof") {
+      const pk = PROOFKEY[k], b = parseBool(v, null);
+      if (!pk) cfg.problems.push({ file: "config", line, level: "warn", msg: `# 表記 の「${k}」はありません（${Object.values(PROOF_NAMES).join("・")}）` });
+      else if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
+      else { cfg.proof[pk] = b; cfg.proofLines[pk] = line; }
+    }
     else if (sec === "bg" || sec === "se" || sec === "images") cfg[sec][k] = v;
     else if (sec === "voice") {
       const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
@@ -3571,7 +3583,11 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof" };
+// # 表記 の項目（エディタの「表記のゆれ」で調べるかどうか）。左が config.md に書く名前
+const PROOF_NAMES = { dots: "三点リーダ", dash: "ダッシュ", space: "「！」「？」のあとの空き", wave: "波ダッシュの混在", bang: "感嘆符・疑問符の全角と半角", num: "数字の全角と半角" };
+const PROOFKEY = { "三点リーダ": "dots", "ダッシュ": "dash", "「！」「？」のあとの空き": "space", "！？のあとの空き": "space", "空き": "space", "波ダッシュの混在": "wave", "波ダッシュ": "wave",
+  "感嘆符・疑問符の全角と半角": "bang", "感嘆符・疑問符": "bang", "数字の全角と半角": "num", "数字": "num" };
 // # ボイス の項目
 const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", format: "ext", ext: "ext",
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
@@ -3920,7 +3936,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -3932,6 +3948,7 @@ function parseConfig(src) {
     if ((m = s.match(/^#\s+(.+)$/))) {
       sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
       if (sec === "scenarios" && cfg.scenarioSection == null) cfg.scenarioSection = line;
+      if (sec === "proof" && cfg.proofSection == null) cfg.proofSection = line;
       if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
       return;
     }
@@ -3991,6 +4008,12 @@ function parseConfig(src) {
         else cfg.bgmLoop[k] = { start: a, end: b, line };
       }
     } else if (sec === "videos") cfg.videos[k] = v;
+    else if (sec === "proof") {
+      const pk = PROOFKEY[k], b = parseBool(v, null);
+      if (!pk) cfg.problems.push({ file: "config", line, level: "warn", msg: `# 表記 の「${k}」はありません（${Object.values(PROOF_NAMES).join("・")}）` });
+      else if (b === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「あり」か「なし」で書いてください` });
+      else { cfg.proof[pk] = b; cfg.proofLines[pk] = line; }
+    }
     else if (sec === "bg" || sec === "se" || sec === "images") cfg[sec][k] = v;
     else if (sec === "voice") {
       const vk = VOICEKEY[k.toLowerCase()] || VOICEKEY[k];
@@ -7425,14 +7448,16 @@ const PROOF_MIX = [
   { id: "bang", title: "感嘆符・疑問符の全角と半角", a: { label: "全角（！？）", re: /[！？]/g }, b: { label: "半角（!?）", re: /[!?]/g } },
   { id: "num", title: "数字の全角と半角", a: { label: "全角（１２３）", re: /[０-９]/g }, b: { label: "半角（123）", re: /[0-9]/g } },
 ];
+// # 表記 で「なし」にした項目は調べない
+const proofOn = id => !cfg.proof || cfg.proof[id] !== false;
 function proofIssues() {
   const lines = proseLines(), out = [];
   const hits = re => { const r = []; for (const l of lines) { re.lastIndex = 0; const n = (l.text.match(re) || []).length; if (n) r.push({ line: l.line, n, text: l.text }); } return r; };
-  for (const rule of PROOF_RULES) for (const k of rule.kinds) {
+  for (const rule of PROOF_RULES.filter(r => proofOn(r.id))) for (const k of rule.kinds) {
     const h = hits(k.re); if (!h.length) continue;
     out.push({ id: rule.id, title: `${rule.title}：${k.label}`, note: rule.note, lines: h, count: h.reduce((a, x) => a + x.n, 0), find: k.re.source, fix: k.fix });
   }
-  for (const m of PROOF_MIX) {
+  for (const m of PROOF_MIX.filter(r => proofOn(r.id))) {
     const ha = hits(m.a.re), hb = hits(m.b.re);
     if (!ha.length || !hb.length) continue;
     const na = ha.reduce((a, x) => a + x.n, 0), nb = hb.reduce((a, x) => a + x.n, 0);
@@ -7443,16 +7468,38 @@ function proofIssues() {
   }
   return out;
 }
+function bindProofToggles(box) {
+  box.querySelectorAll("[data-proof]").forEach(c => c.addEventListener("change", () => setProofOption(c.dataset.proof, c.checked)));
+}
+// config.md の # 表記 に「- 名前: あり/なし」を書く（項目があれば書き換え、なければ足す。見出しがなければ作る）
+function setProofOption(id, on) {
+  const cf = parseConfig(edC.value), lines = edC.value.split("\n"), text = `- ${PROOF_NAMES[id]}: ${on ? "あり" : "なし"}`;
+  if (cf.proofLines[id]) lines[cf.proofLines[id] - 1] = lines[cf.proofLines[id] - 1].replace(/^(\s*).*$/, `$1${text}`);
+  else if (cf.proofSection != null) {
+    const after = Math.max(cf.proofSection, ...Object.values(cf.proofLines));
+    lines.splice(after, 0, text);
+  } else {
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    lines.push("", "# 表記", "\x3C!-- 構成タブの「表記のゆれ」で調べる項目。なし にすると調べない -->", text, "");
+  }
+  edC.value = lines.join("\n");
+  edC.ta.dispatchEvent(new Event("input"));
+  compile();
+}
 function renderProof() {
   const box = $("#proofInfo"); if (!box) return;
   const issues = proofIssues();
-  if (!issues.length) { box.innerHTML = `<p class="sub">表記のゆれは見つかりませんでした。</p>`; return; }
-  box.innerHTML = issues.map((is, i) => `<div class="proof">
+  // 調べる項目の切り替え（config.md の # 表記 を書き換える）
+  const toggles = `<div class="proof-toggles" role="group" aria-label="調べる項目">${Object.entries(PROOF_NAMES).map(([id, name]) =>
+    `<label class="toggle sm"><input type="checkbox" data-proof="${id}"${proofOn(id) ? " checked" : ""}> ${esc(name)}</label>`).join("")}</div>`;
+  if (!issues.length) { box.innerHTML = toggles + `<p class="sub">表記のゆれは見つかりませんでした。</p>`; bindProofToggles(box); return; }
+  box.innerHTML = toggles + issues.map((is, i) => `<div class="proof">
     <div class="row"><b>${esc(is.title)}</b><span class="chip">${is.count}か所</span>${is.find ? `<button type="button" class="btn sm" data-fix="${i}">まとめて置換…</button>` : ""}</div>
     <p class="sub">${esc(is.note)}</p>
     <ul class="flist">${is.lines.slice(0, 8).map(l => `<li><button type="button" class="lbl" data-line="${l.line}">${esc(lineShort(l.line))}</button> ${esc(l.text.length > 40 ? l.text.slice(0, 40) + "…" : l.text)}</li>`).join("")}${is.lines.length > 8 ? `<li class="sub">ほか ${is.lines.length - 8}行</li>` : ""}</ul>
   </div>`).join("");
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
+  bindProofToggles(box);
   box.querySelectorAll("[data-fix]").forEach(b => b.addEventListener("click", () => {
     const is = issues[+b.dataset.fix];
     showTab("scenario");

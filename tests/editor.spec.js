@@ -834,3 +834,30 @@ test("配置：スマホの横向き（高さが低い）では、操作を1行�
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test("表記のゆれ：項目ごとにオン・オフでき、config.md の # 表記 に書く", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "えっ!そうなの…\n待って〜\nちょっと～", "# 設定\n- タイトル: 表記");
+  await page.click("#tab-outline");
+  const titles = () => page.$$eval("#proofInfo .proof b", bs => bs.map(b => b.textContent));
+  await expect.poll(titles).toEqual(["三点リーダ：「…」が奇数個", "波ダッシュが混ざっています"]);
+  // 三点リーダを外す → config.md に # 表記 ができる
+  await page.uncheck('#proofInfo [data-proof="dots"]');
+  await expect.poll(titles).toEqual(["波ダッシュが混ざっています"]);
+  expect(await page.inputValue("#src-config")).toContain("# 表記\n<!-- 構成タブの「表記のゆれ」で調べる項目。なし にすると調べない -->\n- 三点リーダ: なし");
+  // 2つ目は同じ見出しの下に足し、戻すと「あり」に書き換える
+  await page.uncheck('#proofInfo [data-proof="wave"]');
+  await expect(page.locator("#proofInfo")).toContainText("表記のゆれは見つかりませんでした");
+  await page.check('#proofInfo [data-proof="dots"]');
+  await expect.poll(titles).toEqual(["三点リーダ：「…」が奇数個"]);
+  const cf = await page.inputValue("#src-config");
+  expect(cf).toContain("- 三点リーダ: あり\n- 波ダッシュの混在: なし");
+  expect(cf.match(/# 表記/g).length).toBe(1);
+  // config.md に手で書いても効く。名前の間違いはチェックで知らせる
+  await setSources(page, null, "# 表記\n- 三点リーダ: なし\n- 句読点: なし");
+  await page.click("#tab-outline");
+  await expect.poll(titles).toEqual(["波ダッシュが混ざっています"]);
+  await expect(page.locator("#problems")).toContainText("# 表記 の「句読点」はありません");
+  expect(errors).toEqual([]);
+});
