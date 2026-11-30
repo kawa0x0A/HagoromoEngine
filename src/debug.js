@@ -25,7 +25,13 @@ function setDebugTarget(t) {
   });
   fillLabels(); renderDebug(); renderLog(true);
 }
-function showDock(t) {
+// 高さの低い画面では、チェック・デバッグ欄はタブだけ出しておき、タブを押すと開く（同じタブをもう一度押すと閉じる）
+const shortScreen = matchMedia("(max-height: 560px)");
+function showDock(t, fromTab) {
+  if (fromTab && shortScreen.matches) {
+    const dock = $("#dock");
+    dock.classList.toggle("open", !(dock.classList.contains("open") && dockTab === t));
+  }
   dockTab = t;
   for (const k of ["problems", "debug"]) $("#dtab-" + k).setAttribute("aria-selected", String(k === t));
   $("#problems").hidden = t !== "problems";
@@ -34,8 +40,8 @@ function showDock(t) {
   store.set("hagoromo.dock", t);
   if (t === "debug") { renderDebug(); renderLog(true); }
 }
-$("#dtab-problems").addEventListener("click", () => showDock("problems"));
-$("#dtab-debug").addEventListener("click", () => showDock("debug"));
+$("#dtab-problems").addEventListener("click", () => showDock("problems", true));
+$("#dtab-debug").addEventListener("click", () => showDock("debug", true));
 
 function fillLabels() {
   const sel = $("#dbgLabel"), cur = sel.value, pg = dbgTarget.prog;

@@ -361,4 +361,26 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .pill.ok { color: var(--hl-cmd); } .pill.warn { color: var(--warn); }
 .relframe { border: 0; display: block; background: #000; width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16); }
 .relframe.portrait { width: min(100cqw, 100cqh * 9 / 16); height: min(100cqh, 100cqw * 16 / 9); }
+/* 高さの低い画面（スマホの横向きなど）：縦の余白を詰め、ゲーム画面とエディタに高さを回す */
+@media (max-height: 560px) {
+  .bar, .ptools { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .bar::-webkit-scrollbar, .ptools::-webkit-scrollbar { display: none; }
+  .bar > *, .ptools > * { flex: none; }
+  .bar { gap: 8px; padding-block: 5px; }
+  .brand span, .layout-sel span, .ptools .sp, .k { display: none; }
+  .brand b { font-size: 16px; }
+  .btn, .layout-sel select { height: 28px; padding-block: 0; font-size: 12.5px; }
+  .btn { padding-inline: 9px; }
+  .seg button { height: 26px; font-size: 12.5px; }
+  .ptools { gap: 6px; padding: 4px 8px; }
+  .tab { padding: 6px 10px 5px; }
+  .filebar { padding: 3px 8px; }
+  .filebar select, .filebar .btn { height: 26px; }
+  .ed pre, .ed textarea { padding-top: 6px; line-height: 1.6; }
+  /* チェック・デバッグ欄はタブだけにして、ゲーム画面を優先する（タブを押すと広がる） */
+  .dock { flex: 0 0 auto; min-height: 0; }
+  .dock:not(.open) .problems, .dock:not(.open) .debug { display: none; }
+  .dock.open { flex: 1 1 45%; }
+  .dtab { padding-block: 5px; }
+}
 </style>

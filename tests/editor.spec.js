@@ -812,3 +812,25 @@ test("配置：縦長の画面は上下に並べ、ゲーム画面の周りに�
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test("配置：スマホの横向き（高さが低い）では、操作を1行にし、チェック欄はタブだけにしてゲーム画面を広くする", async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 932, height: 400 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+  const page = await ctx.newPage();
+  const errors = await openEditor(page);
+  const h = sel => page.locator(sel).evaluate(e => e.getBoundingClientRect().height);
+  expect(await page.getAttribute("main", "data-layout")).toBe("cols");
+  expect(await h(".bar")).toBeLessThan(48); // 見出しは1行
+  expect(await h("#dock")).toBeLessThan(40); // チェック欄はタブだけ
+  expect(await h("#stage")).toBeGreaterThan(260);
+  await page.click("#dtab-problems");
+  expect(await h("#dock")).toBeGreaterThan(100); // タブを押すと開く
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#dtab-problems");
+  expect(await h("#dock")).toBeLessThan(40); // もう一度押すと閉じる
+  // スマホ表示（縦長のゲーム画面）では、エディタを広くする
+  const edW = await page.locator(".editor-pane").evaluate(e => e.getBoundingClientRect().width);
+  await page.click("#modeSP");
+  expect(await page.locator(".editor-pane").evaluate(e => e.getBoundingClientRect().width)).toBeGreaterThan(edW + 100);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
