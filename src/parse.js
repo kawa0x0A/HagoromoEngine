@@ -21,6 +21,7 @@ defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("voice", ["v", "ボイス"]);
 defCmd("video", ["動画", "ムービー", "movie"]);
+defCmd("anime", ["アニメ", "animation"]);
 defCmd("nameinput", ["名前入力", "name-input", "input-name"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
@@ -43,7 +44,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof", "アニメ": "animes", "アニメーション": "animes", animations: "animes", anime: "animes" };
 // # 表記 の項目（エディタの「表記のゆれ」で調べるかどうか）。左が config.md に書く名前
 const PROOF_NAMES = { dots: "三点リーダ", dash: "ダッシュ", space: "「！」「？」のあとの空き", wave: "波ダッシュの混在", bang: "感嘆符・疑問符の全角と半角", num: "数字の全角と半角" };
 const PROOFKEY = { "三点リーダ": "dots", "ダッシュ": "dash", "「！」「？」のあとの空き": "space", "！？のあとの空き": "space", "空き": "space", "波ダッシュの混在": "wave", "波ダッシュ": "wave",
@@ -53,32 +54,50 @@ const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", 
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery", "いつ": "when", when: "when" };
 // 設定の項目（設定画面とスライダーで使う）
 const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽": "bgm", "効果音": "se", "効果音音量": "se", se: "se",
   "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
-  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols" };
+  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols",
+  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot" };
+// 画面の動作。「;」で区切って並べられる。画面を出ずにその場で実行するもの（アニメ・変数・効果音・表示・隠す）と、
+// 画面を抜けるもの（ラベル・戻る・画面・開始・タイトル・回想・設定）がある。抜けるものは1つまで
+function parseScreenAction(src) {
+  const a = src.trim().split(/\s+/), rest = a.slice(1).join(" ");
+  if (/^(アニメ|anime|animation)$/i.test(a[0])) return { type: "anime", name: rest, inline: true };
+  if (/^(変数|代入|set)$/i.test(a[0])) { const c = parseCommand("変数 " + rest, 0); const err = prepareCmd(c); return err ? { error: `変数: ${err}` } : { type: "set", cmd: c, inline: true }; }
+  if (/^(効果音|se)$/i.test(a[0])) return { type: "se", name: rest, inline: true };
+  if (/^(表示|show)$/i.test(a[0])) return { type: "show", part: rest, inline: true };
+  if (/^(隠す|hide)$/i.test(a[0])) return { type: "hide", part: rest, inline: true };
+  if (/^(開始|start)$/i.test(a[0])) return { type: "start" };
+  if (/^(戻る|back|close)$/i.test(a[0])) return { type: "back" };
+  if (/^(タイトル|title)$/i.test(a[0])) return { type: "title" };
+  if (/^(画面|screen)$/i.test(a[0])) return { type: "screen", name: rest };
+  if (/^(回想|recall)$/i.test(a[0])) return { type: "recall", label: rest };
+  if (/^(設定|settings|config)$/i.test(a[0])) return { type: "settings" };
+  return { type: "jump", label: src.trim() };
+}
 // 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
 function parseScreenItem(kindRaw, rest, line) {
   const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
-  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー・ギャラリー）`, line };
-  const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー・ギャラリー・いつ）`, line };
+  const it = { kind, line, opts: {}, text: "", action: null, inline: [], cond: null, condSrc: null };
   let body = rest, act = null;
   const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
   if (am) { body = am[1]; act = am[2].trim(); }
+  if (kind === "when") { it.condSrc = body.trim(); body = ""; } // いつ：→ の前が条件
   if (act) {
-    const cm = act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
+    const cm = kind === "when" ? null : act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
     if (cm) { act = (cm[1] || "").trim(); it.condSrc = cm[2]; }
-    const a = act.split(/\s+/);
-    if (/^(開始|start)$/i.test(a[0])) it.action = { type: "start" };
-    else if (/^(戻る|back|close)$/i.test(a[0])) it.action = { type: "back" };
-    else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
-    else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
-    else if (/^(回想|recall)$/i.test(a[0])) it.action = { type: "recall", label: a.slice(1).join(" ") };
-    else if (/^(設定|settings|config)$/i.test(a[0])) it.action = { type: "settings" };
-    else if (act) it.action = { type: "jump", label: act };
-  } else {
+    for (const part of act.split(/[;；]/).map(x => x.trim()).filter(Boolean)) {
+      const a = parseScreenAction(part);
+      if (a.error) { it.error = a.error; continue; }
+      if (a.inline) it.inline.push(a);
+      else if (it.action) it.error = "画面を抜ける動作（ラベル・戻る・画面・開始・タイトル・回想・設定）は1つだけにしてください";
+      else it.action = a;
+    }
+  } else if (kind !== "when") {
     // 動作のない部品にも「もし」を付けられる
     const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
     if (cm) { body = cm[1]; it.condSrc = cm[2]; }
@@ -91,7 +110,17 @@ function parseScreenItem(kindRaw, rest, line) {
   }
   it.text = words.join(" ");
   if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
-  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定）を書いてください";
+  const acts = !!it.action || it.inline.length > 0;
+  if ((kind === "button" || kind === "area") && !acts && !it.error) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定、またはアニメ・変数・効果音・表示・隠す）を書いてください";
+  if (kind === "when" && (!acts || !it.condSrc) && !it.error) it.error = "「- いつ: 条件 → 動作」の形で書いてください";
+  // 画像は「名前=」か画像の名前で、アニメ・表示・隠す から呼べる。中心=x,y（部品の中の %）か 左上・中央・右下 など
+  if (kind === "image") it.part = it.opts.name || it.text;
+  if (it.opts.pivot) {
+    const P = { "左上": "0% 0%", "上": "50% 0%", "右上": "100% 0%", "左": "0% 50%", "中央": "50% 50%", "中": "50% 50%", "右": "100% 50%", "左下": "0% 100%", "下": "50% 100%", "右下": "100% 100%" };
+    const m = String(it.opts.pivot).match(/^(-?[\d.]+)\s*[,，、]\s*(-?[\d.]+)$/);
+    it.pivot = P[it.opts.pivot] || (m ? `${m[1]}% ${m[2]}%` : null);
+    if (!it.pivot) it.error = "中心は「中心=50,90」（部品の中の %）か、左上・下・中央 などで書いてください";
+  }
   if (kind === "slider") {
     it.setting = SETTING_KEYS[it.text] || SETTING_KEYS[it.text.toLowerCase()];
     if (!it.setting) it.error = "スライダーには BGM・効果音・文字の速さ・オートの速さ のどれかを書いてください";
@@ -396,7 +425,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -416,6 +445,12 @@ function parseConfig(src) {
       cur = m[1].trim(); sub = null;
       if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {} };
       if (sec === "scenes") cfg.scenes[cur] = [];
+      if (sec === "animes") {
+        // 見出しに（くりかえし）を付けると、ずっと繰り返す
+        const lm = cur.match(/^(.*?)\s*[（(](くりかえし|繰り返し|ループ|loop)[）)]$/i);
+        if (lm) cur = lm[1].trim();
+        cfg.animes[cur] = { steps: [], loop: !!lm, line };
+      }
       if (sec === "screens") cfg.screens[cur] = { items: [], line };
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
@@ -425,6 +460,22 @@ function parseConfig(src) {
     const item = m[1].trim();
     // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
     if (sec === "scenarios") { cfg.scenarioOrder.push({ name: item.replace(/\\/g, "/").split("/").pop().trim(), line }); return; }
+    // # アニメ：「- 部品: 回転=40 時間=300 同時」「- 待つ: 300」
+    if (sec === "animes") {
+      if (!cur) return;
+      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+      if (!km) { cfg.problems.push({ file: "config", line, level: "warn", msg: "「- 部品: 変えるもの=値」の形で書いてください" }); return; }
+      const target = km[1].trim(), st = { target, opts: {}, together: false, line };
+      if (/^(待つ|wait)$/i.test(target)) { st.target = null; st.wait = parseMs(km[2].trim(), 0); }
+      else for (const t of km[2].trim().split(/[\s\u3000]+/).filter(Boolean)) {
+        const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+        if (m) st.opts[m[1]] = m[2];
+        else if (/^(同時|together|with)$/i.test(t)) st.together = true;
+        else cfg.problems.push({ file: "config", line, level: "warn", msg: `アニメ「${cur}」: 「${t}」は使えません（横= 縦= 拡大= 回転= 透明度= 時間= 動き= 同時）` });
+      }
+      cfg.animes[cur].steps.push(st);
+      return;
+    }
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
       return;

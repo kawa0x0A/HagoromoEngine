@@ -740,7 +740,7 @@ class Player {
   reset() {
     this.stopBgm(0);
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null;
-    this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
+    this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
@@ -967,6 +967,7 @@ class Player {
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
       case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
       case "video": if (!inst) await this.playVideo(a[0], o); break;
+      case "anime": await this.playAnime(a.join(" "), null, inst); break;
       case "nameinput": await this.nameInput(c, inst); break;
       case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
       case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
@@ -1345,14 +1346,27 @@ class Player {
   async showScreen(name, line) {
     const def = this.cfg.screens && this.cfg.screens[name];
     if (!def) { this.emit("error", { line, msg: `画面「${name}」が config.md の # 画面 にありません` }); return { type: "back" }; }
+    // その場の動作（アニメ・表示・隠す）の結果は、同じ @画面 の間（設定や別の画面から戻ってきても）残す
+    this.scrState = this.scrState || new Map();
+    if (!this.scrState.has(name)) this.scrState.set(name, { props: {}, hidden: {}, fired: {} });
+    const state = this.scrState.get(name);
+    const ctx = { name, state, parts: {}, closed: false, refresh: () => {} };
+    for (const [k, p] of Object.entries(state.props)) ctx.parts[k] = { el: null, props: p, base: "", special: false };
+    // 不具合報告の再現：記録した操作をそのまま使う（その場の操作は画面を出さずに結果だけ当てる）
+    while (this.rp && this.rp.choices.length && this.rp.choices[0].screen === name && this.rp.choices[0].stay) {
+      const want = this.rp.choices.shift(), it = def.items.find(x => x.bi === want.bi);
+      if (!it) { this.emit("replay", { phase: "mismatch", line, want: want.text || "" }); this.endReplay("mismatch"); break; }
+      this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.text, stay: true });
+      await this.runInline(it, ctx, true);
+      const w = await this.checkWhens(def, ctx, true); if (w) return w;
+    }
     const shown = def.items.filter(it => !it.cond || !!evalExpr(it.cond, this.vars));
     const pickable = shown.filter(it => it.action);
-    // 不具合報告の再現：記録した選択をそのまま使う
     if (this.rp && this.rp.choices.length) {
       const want = this.rp.choices.shift();
       if (want.screen === name && want.label) { this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.label }); return { type: "jumpstart", label: want.label }; }
       const it = want.screen === name ? pickable.find(x => x.bi === want.bi) : null;
-      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); return it.action; }
+      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); await this.runInline(it, ctx, true); return it.action; }
       this.emit("replay", { phase: "mismatch", line, want: want.text || want.screen || "" });
       this.endReplay("mismatch");
     } else if (this.rp) this.endReplay("reached");
@@ -1374,13 +1388,31 @@ class Player {
     let picked;
     const done = new Promise(res => { picked = res; });
     this.cancelWait = () => picked({ timeout: true }); // タイマーが切れたら画面を閉じる
-    for (const it of shown) {
-      if (it.kind === "bgm") { this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+    const els = [];
+    // 押したとき：その場の動作を順に実行し（途中でもう一度押しても反応しない）、画面を抜ける動作があれば抜ける
+    const fire = async (it, el) => {
+      if (el.dataset.busy) return;
+      if (it.inline.length) {
+        el.dataset.busy = "1"; el.classList.add("busy");
+        if (!it.action) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text, stay: true }); this.emit("screen-pick", { line, name, text: it.text || it.part || "", stay: true }); }
+        try { await this.runInline(it, ctx, false); } catch (e) { if (e !== CANCEL) throw e; return; }
+        delete el.dataset.busy; el.classList.remove("busy");
+        if (ctx.closed) return;
+        const w = await this.checkWhens(def, ctx, false);
+        if (w) return picked({ when: w });
+      }
+      if (it.action && !ctx.closed) picked(it);
+    };
+    for (const it of def.items) {
+      const on = !it.cond || !!evalExpr(it.cond, this.vars);
+      if (it.kind === "bgm") { if (on) this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+      if (it.kind === "when") continue;
       let el;
+      const acts = !!it.action || it.inline.length > 0;
       if (it.kind === "bg") {
         el = document.createElement("div"); el.className = "scr-bg";
         el.style.backgroundImage = `url("${(await this.url(screenImageFile(this.cfg, it.text))) || phBg(it.text)}")`;
-      } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
+      } else if (it.kind === "image" && !acts) { el = await img(it.text); place(el, it); }
       else if (it.kind === "slider") { el = this.settingSlider(it.setting); el.classList.add("scr-slider"); if (!it.opts.w) el.style.width = "40%"; place(el, it); }
       else if (it.kind === "flow") { el = this.buildFlow(it, picked); place(el, it); }
       else if (it.kind === "gallery") { el = await this.buildGallery(it, box); place(el, it); }
@@ -1390,35 +1422,75 @@ class Player {
         if (it.opts.color) el.style.color = it.opts.color;
         place(el, it);
       } else {
+        // ボタン・領域と、押せる画像
         el = document.createElement("button"); el.type = "button";
-        el.className = it.kind === "area" ? "scr-area" : "scr-btn";
-        const label = interp(it.text, this.vars);
-        if (it.opts.image) { el.classList.add("img"); el.append(await img(it.opts.image)); el.setAttribute("aria-label", label || it.opts.image); }
+        el.className = it.kind === "area" || it.kind === "image" ? "scr-area" : "scr-btn";
+        const label = interp(it.text, this.vars), pic = it.kind === "image" ? it.text : it.opts.image;
+        if (pic) { el.classList.add("img"); el.append(await img(pic)); el.setAttribute("aria-label", it.kind === "image" ? it.part : (label || pic)); }
         else if (it.kind === "button") el.textContent = label;
         else el.setAttribute("aria-label", label || "領域");
         if (it.opts.hover) el.append(await img(it.opts.hover, "on"));
         if (it.opts.size) el.style.fontSize = `calc(var(--fs) * .95 * ${num(it.opts.size, 1)})`;
         place(el, it);
-        el.addEventListener("click", e => { e.stopPropagation(); picked(it); });
+        el.addEventListener("click", e => { e.stopPropagation(); fire(it, el).catch(err => { if (err !== CANCEL) console.error(err); }); });
       }
+      // 名前の付いた部品（画像と、名前= を付けた部品）は、アニメ・表示・隠す から動かせる
+      const pn = it.part || it.opts.name;
+      if (pn && el.classList.contains("scr-el")) {
+        const props = state.props[pn] || (state.props[pn] = { x: num(it.opts.x, 50), y: num(it.opts.y, 50), scale: 1, rotate: 0, opacity: 1, blend: "normal" });
+        ctx.parts[pn] = { el, props, base: "", special: false };
+        if (it.pivot) el.style.transformOrigin = it.pivot;
+        if (this.applyLayer) this.applyLayer(el, props, "", 0); // アニメで動かすときの基準（回転の向きをそろえる）
+      }
+      els.push({ it, el, pn });
       box.append(el);
     }
+    // 変数や 表示・隠す が変わったら、「もし」と表示を当て直す
+    ctx.refresh = () => { for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]); };
+    ctx.refresh();
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
     this.emit("screen", { line, name });
-    const first = box.querySelector("button"); if (first) first.focus({ preventScroll: true });
-    const it = this.timerHit ? { timeout: true } : await done;
+    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first) first.focus({ preventScroll: true });
+    // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
+    const w0 = await this.checkWhens(def, ctx, false);
+    const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
+    ctx.closed = true;
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
+    if (it.when) return it.when;
     this.trace.choices.push(it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
     return it.action;
+  }
+  // その場の動作を順に実行する。inst（記録の再現）のときは、時間をかけずに結果だけ当てる
+  async runInline(it, ctx, inst) {
+    for (const a of it.inline) {
+      if (ctx.closed && !inst) return;
+      if (a.type === "anime") await this.playAnime(a.name, ctx, inst);
+      else if (a.type === "set") await this.exec(a.cmd, this.tok, false);
+      else if (a.type === "se") { if (!inst) await this.playSe(a.name, 1); }
+      else if (a.type === "show" || a.type === "hide") ctx.state.hidden[a.part] = a.type === "hide";
+      ctx.refresh();
+    }
+  }
+  // 「- いつ: 条件 → 動作」：条件を満たしたとき1回だけ動作する。画面を抜ける動作ならそれを返す
+  async checkWhens(def, ctx, inst) {
+    for (const it of def.items) {
+      if (it.kind !== "when" || ctx.state.fired[it.bi] || !it.cond || !evalExpr(it.cond, this.vars)) continue;
+      ctx.state.fired[it.bi] = true;
+      this.emit("screen-when", { name: ctx.name, cond: it.condSrc }, true);
+      await this.runInline(it, ctx, inst);
+      if (it.action) return it.action;
+    }
+    return null;
   }
   // 「画面 名前」で別の画面に切り替えながら、ラベル移動・戻る・開始・タイトルのどれかが選ばれるまで出し続ける
   // 「戻る」は、ひとつ前の画面に戻る（最初の画面なら呼び出し元へ戻る）
   async runScreen(name, line) {
     const stack = [];
+    this.scrState = new Map(); // その場の動作の結果は、この @画面 の間だけ残す
     for (let k = 0; k < 200; k++) {
       const act = await this.showScreen(name, line);
       if (act.type === "screen") {
@@ -1811,6 +1883,73 @@ class Player {
   stopVideo() {}
   /*#else*/
   prepareVideos() {} async playVideo() {} stopVideo() {}
+  /*#end*/
+  /*#if anime*/
+  // ---- アニメ：# アニメ に並べた動きを、画面の部品（名前の付いた画像）やレイヤー・背景・立ち絵に順に当てる ----
+  animeTarget(name, ctx) {
+    if (ctx && ctx.parts[name]) return ctx.parts[name];
+    const sp = this.layerTarget(name);
+    if (sp) {
+      const def = () => ({ x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blend: "normal" });
+      const props = sp.kind === "chara" ? (sp.c.lp = sp.c.lp || def()) : (this[sp.key] = this[sp.key] || def());
+      return { el: sp.el, props, base: sp.base, special: true };
+    }
+    const L = this.layers.get(name);
+    return L ? { el: L.el, props: L.props, base: "", special: false } : null;
+  }
+  // 1行分の動きを当てて、かかる時間を返す（同時の行は呼んだ側でまとめて待つ）
+  animeStep(t, opts, inst) {
+    const o = {}, rel = {};
+    for (let [k, v] of Object.entries(opts)) {
+      let sign = null; const m = k.match(/^(.*?)([+\-])$/);
+      if (m) { k = m[1]; sign = m[2]; }
+      k = KEY[k.toLowerCase()] || KEY[k] || k;
+      if (sign) rel[k] = sign === "-" ? -num(v, 0) : num(v, 0); else o[k] = v;
+    }
+    const time = inst ? 0 : this.T(parseMs(o.time, 0));
+    const ease = ({ "直線": "linear", linear: "linear", "加速": "ease-in", "ease-in": "ease-in", "減速": "ease-out", "ease-out": "ease-out" })[o.ease] || "ease-in-out";
+    for (const k of ["x", "y", "scale", "rotate", "opacity"]) {
+      if (o[k] !== undefined) t.props[k] = num(o[k], t.props[k]);
+      if (rel[k] !== undefined) t.props[k] += rel[k];
+    }
+    if (o.blend) t.props.blend = ({ "通常": "normal", "乗算": "multiply", "スクリーン": "screen", "加算": "plus-lighter", "オーバーレイ": "overlay" })[o.blend] || o.blend;
+    if (t.el) this.applyLayer(t.el, t.props, t.base, time, ease, t.special);
+    return time;
+  }
+  async playAnime(name, ctx, inst) {
+    const a = this.cfg.animes && this.cfg.animes[name];
+    if (!a) { this.emit("error", { line: this.pos && this.pos.line, msg: `アニメ「${name}」が config.md の # アニメ にありません` }); return; }
+    const gen = this.tok, alive = () => gen === this.tok && !(ctx && ctx.closed);
+    // 「同時」の行は前の行とまとめて動かし、まとめた中でいちばん長い時間だけ待つ
+    const groups = [];
+    for (const st of a.steps) { if (st.together && groups.length) groups[groups.length - 1].push(st); else groups.push([st]); }
+    const once = async () => {
+      let total = 0;
+      for (const g of groups) {
+        if (!alive()) return total;
+        let wait = 0;
+        for (const st of g) {
+          if (st.wait != null) { wait = Math.max(wait, inst ? 0 : this.T(st.wait)); continue; }
+          const t = this.animeTarget(st.target, ctx);
+          if (!t) { this.emit("error", { line: this.pos && this.pos.line, msg: `アニメ「${name}」: 「${st.target}」という部品・レイヤーがありません` }); continue; }
+          wait = Math.max(wait, this.animeStep(t, st.opts, inst));
+        }
+        total += wait;
+        if (wait) await sleep(wait);
+      }
+      return total;
+    };
+    this.emit("anime", { line: this.pos && this.pos.line, name, loop: a.loop });
+    if (a.loop) {
+      // くりかえし：待たずに次へ進み、画面を閉じるか再生し直すまで続ける（動きを減らす設定と、状態の再現では動かさない）
+      if (inst || reduceMotion()) return;
+      (async () => { while (alive()) { if (!(await once())) break; } })();
+      return;
+    }
+    await once();
+  }
+  /*#else*/
+  async playAnime() {}
   /*#end*/
   /*#if nameinput*/
   // ---- 名前入力：端末のキーボードで入力し、確認してから変数に入れる ----

@@ -386,3 +386,41 @@ test("キーボードだけで遊べ、読み上げソフトに文章が伝わ�
   await expect.poll(() => game.evaluate(() => document.activeElement.id)).toBe("stage");
   expect(errors).toEqual([]);
 });
+
+test("アニメ：書き出したゲームで、押せる画像・くりかえしのアニメ・いつ が動く", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["bg.png", png(64, 36, () => [40, 40, 60, 255])], ["cat.png", png(16, 16, () => [240, 180, 80, 255])]]);
+  await setSources(page, "@画面 部屋\nおしまい。", `# 画像
+- 部屋: bg.png
+- 猫: cat.png
+# 画面
+## 部屋
+- 背景: 部屋
+- 画像: 猫 横=40 縦=60 幅=10 中心=下 → アニメ 猫が跳ねる; 変数 なでた += 1
+- ボタン: 待機 横=80 縦=85 → アニメ ゆらゆら
+- いつ: なでた >= 1 → 戻る
+# アニメ
+## 猫が跳ねる
+- 猫: 縦-=10 時間=150
+- 猫: 縦+=10 時間=150
+## ゆらゆら（くりかえし）
+- 猫: 回転=10 時間=100
+- 猫: 回転=-10 時間=100`);
+  const out = await exportGame(page, "anime");
+  expect(gameData(out.dir).features).toEqual(expect.arrayContaining(["anime", "layers", "screens", "flags"]));
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.click("#startBtn");
+  const cat = game.locator('.screen button[aria-label="猫"]');
+  await expect(cat).toBeVisible();
+  expect(await cat.evaluate(e => e.style.transformOrigin)).toBe("50% 100%");
+  // くりかえしは押したあと待たずに続く
+  await pressScreen(game, "待機", "#stage");
+  const rots = new Set();
+  for (let k = 0; k < 6; k++) { rots.add(await cat.evaluate(e => e.style.transform)); await game.waitForTimeout(60); }
+  expect(rots.size).toBeGreaterThan(1);
+  // 画像そのものを押すと跳ね、いつ で画面を抜ける
+  await cat.click({ force: true }); // くりかえしのアニメで動き続けているので、止まるのを待たずに押す
+  await expect.poll(() => stageText(game), { timeout: 5000 }).toBe("おしまい。");
+  expect(errors).toEqual([]);
+});

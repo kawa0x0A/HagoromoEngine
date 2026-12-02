@@ -141,6 +141,10 @@
 .scr-btn .on, .scr-area .on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .12s; pointer-events: none; }
 .scr-btn:hover .on, .scr-btn:focus-visible .on, .scr-area:hover .on, .scr-area:focus-visible .on { opacity: 1; }
 .scr-area:focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 2px; }
+/* 押せる画像：画像そのものを押す。アニメの途中は押せない */
+.scr-area.img { padding: 0; line-height: 0; }
+.scr-area.img > img { width: 100%; height: auto; }
+.scr-el.busy { cursor: default; }
 /* フローチャート */
 .scr-flow { overflow: auto; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
 .scr-flow .flow-svg { display: block; margin: 0 auto; height: auto; }

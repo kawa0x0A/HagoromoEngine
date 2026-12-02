@@ -529,6 +529,10 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .scr-btn .on, .scr-area .on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .12s; pointer-events: none; }
 .scr-btn:hover .on, .scr-btn:focus-visible .on, .scr-area:hover .on, .scr-area:focus-visible .on { opacity: 1; }
 .scr-area:focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 2px; }
+/* 押せる画像：画像そのものを押す。アニメの途中は押せない */
+.scr-area.img { padding: 0; line-height: 0; }
+.scr-area.img > img { width: 100%; height: auto; }
+.scr-el.busy { cursor: default; }
 /* フローチャート */
 .scr-flow { overflow: auto; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
 .scr-flow .flow-svg { display: block; margin: 0 auto; height: auto; }
@@ -743,6 +747,10 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .scr-btn .on, .scr-area .on { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity .12s; pointer-events: none; }
 .scr-btn:hover .on, .scr-btn:focus-visible .on, .scr-area:hover .on, .scr-area:focus-visible .on { opacity: 1; }
 .scr-area:focus-visible { outline: 2px solid rgba(255,255,255,.75); outline-offset: 2px; }
+/* 押せる画像：画像そのものを押す。アニメの途中は押せない */
+.scr-area.img { padding: 0; line-height: 0; }
+.scr-area.img > img { width: 100%; height: auto; }
+.scr-el.busy { cursor: default; }
 /* フローチャート */
 .scr-flow { overflow: auto; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
 .scr-flow .flow-svg { display: block; margin: 0 auto; height: auto; }
@@ -957,6 +965,20 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
         <tr><td><code>BGM</code></td><td><code>- BGM: タイトル曲</code></td></tr>
       </table></div>
       <p>横・縦は画面に対する中心の位置（%）、幅・高さは画面に対する大きさ（%）。動作は、ラベル名（そこへ移動）、<code>戻る</code>（画面を閉じて次の行へ）、<code>画面 名前</code>（別の画面へ）、<code>開始</code>（最初から始める）、<code>タイトル</code>。末尾に <code>もし 条件</code> を付けると、条件を満たすときだけ出します（例：<code>→ おまけ もし 共通.クリア</code>）。画面での選択も不具合報告の記録と再現の対象です。</p>
+      <h3>アニメとその場の動作（ミニゲーム）</h3>
+      <p>画面の画像は、<code>config.md</code> の <code># アニメ</code> に並べた動きで動かせます。ボタンの動作に <code>アニメ 名前</code> と書くと、画面を出たままその場で動き、<code>;</code> で区切って <code>変数</code>・<code>効果音</code>・<code>表示</code>・<code>隠す</code> も続けて実行できます。<code>- いつ: 条件 → 動作</code> は、条件を満たした瞬間に1回だけ動作します。アニメの途中は、同じボタンをもう一度押しても反応しません。</p>
+      <pre><code># 画面
+## 機械
+- 背景: 機械
+- 画像: レバー 横=62 縦=50 幅=6 中心=50,90
+- ボタン: 引く 横=50 縦=88 → アニメ レバーを引く; 変数 回数 += 1
+- いつ: 回数 >= 3 → クリア
+
+# アニメ
+## レバーを引く
+- レバー: 回転=40 時間=300 動き=減速
+- レバー: 回転=0 時間=300</code></pre>
+      <p>動きは上から順に再生し、行の最後に <code>同時</code> を付けると前の行と一緒に動きます。<code>回転+=360</code> のように今の値からの増減も書けます。見出しに <code>（くりかえし）</code> を付けるとずっと繰り返します。<code>中心=</code> は回転・拡大の中心（部品の中の %、または <code>下</code> <code>左上</code> など）です。画像に <code>→ 動作</code> を付けると画像そのものを押せます。シナリオからは <code>@アニメ 名前</code> で、レイヤー・背景・立ち絵を動かせます。動かす部分の画像を外部ツールで分けるときの決まりは、リポジトリの <code>docs/parts-tool.md</code> にあります。</p>
       <h3>CG ギャラリー</h3>
       <p>config.md の <code># CG</code> に CG を登録します（<code>- 夕焼け: cg/sunset.webp</code>）。<code>## 告白</code> の下に並べたものは、1枚の CG の差分としてまとめます。シナリオでは <code>@CG 告白</code>（<code>@背景</code> と同じ）や <code>@レイヤー</code> で出します。出すと変数 <code>見た.名前</code> が自動で true になり、ブラウザに残ります。画面の部品 <code>- ギャラリー: 横=50 縦=45 幅=90 高さ=70 列=4</code> で一覧を出し、見た CG はサムネイル、まだの CG は「？？？」で表示します。押すと全画面で表示し、クリックで見た差分を順に送ります（Esc で戻る）。</p>
       <h3>設定画面</h3>
@@ -1162,6 +1184,7 @@ defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("voice", ["v", "ボイス"]);
 defCmd("video", ["動画", "ムービー", "movie"]);
+defCmd("anime", ["アニメ", "animation"]);
 defCmd("nameinput", ["名前入力", "name-input", "input-name"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
@@ -1184,7 +1207,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof", "アニメ": "animes", "アニメーション": "animes", animations: "animes", anime: "animes" };
 // # 表記 の項目（エディタの「表記のゆれ」で調べるかどうか）。左が config.md に書く名前
 const PROOF_NAMES = { dots: "三点リーダ", dash: "ダッシュ", space: "「！」「？」のあとの空き", wave: "波ダッシュの混在", bang: "感嘆符・疑問符の全角と半角", num: "数字の全角と半角" };
 const PROOFKEY = { "三点リーダ": "dots", "ダッシュ": "dash", "「！」「？」のあとの空き": "space", "！？のあとの空き": "space", "空き": "space", "波ダッシュの混在": "wave", "波ダッシュ": "wave",
@@ -1194,32 +1217,50 @@ const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", 
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery", "いつ": "when", when: "when" };
 // 設定の項目（設定画面とスライダーで使う）
 const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽": "bgm", "効果音": "se", "効果音音量": "se", se: "se",
   "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
-  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols" };
+  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols",
+  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot" };
+// 画面の動作。「;」で区切って並べられる。画面を出ずにその場で実行するもの（アニメ・変数・効果音・表示・隠す）と、
+// 画面を抜けるもの（ラベル・戻る・画面・開始・タイトル・回想・設定）がある。抜けるものは1つまで
+function parseScreenAction(src) {
+  const a = src.trim().split(/\s+/), rest = a.slice(1).join(" ");
+  if (/^(アニメ|anime|animation)$/i.test(a[0])) return { type: "anime", name: rest, inline: true };
+  if (/^(変数|代入|set)$/i.test(a[0])) { const c = parseCommand("変数 " + rest, 0); const err = prepareCmd(c); return err ? { error: `変数: ${err}` } : { type: "set", cmd: c, inline: true }; }
+  if (/^(効果音|se)$/i.test(a[0])) return { type: "se", name: rest, inline: true };
+  if (/^(表示|show)$/i.test(a[0])) return { type: "show", part: rest, inline: true };
+  if (/^(隠す|hide)$/i.test(a[0])) return { type: "hide", part: rest, inline: true };
+  if (/^(開始|start)$/i.test(a[0])) return { type: "start" };
+  if (/^(戻る|back|close)$/i.test(a[0])) return { type: "back" };
+  if (/^(タイトル|title)$/i.test(a[0])) return { type: "title" };
+  if (/^(画面|screen)$/i.test(a[0])) return { type: "screen", name: rest };
+  if (/^(回想|recall)$/i.test(a[0])) return { type: "recall", label: rest };
+  if (/^(設定|settings|config)$/i.test(a[0])) return { type: "settings" };
+  return { type: "jump", label: src.trim() };
+}
 // 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
 function parseScreenItem(kindRaw, rest, line) {
   const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
-  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー・ギャラリー）`, line };
-  const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー・ギャラリー・いつ）`, line };
+  const it = { kind, line, opts: {}, text: "", action: null, inline: [], cond: null, condSrc: null };
   let body = rest, act = null;
   const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
   if (am) { body = am[1]; act = am[2].trim(); }
+  if (kind === "when") { it.condSrc = body.trim(); body = ""; } // いつ：→ の前が条件
   if (act) {
-    const cm = act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
+    const cm = kind === "when" ? null : act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
     if (cm) { act = (cm[1] || "").trim(); it.condSrc = cm[2]; }
-    const a = act.split(/\s+/);
-    if (/^(開始|start)$/i.test(a[0])) it.action = { type: "start" };
-    else if (/^(戻る|back|close)$/i.test(a[0])) it.action = { type: "back" };
-    else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
-    else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
-    else if (/^(回想|recall)$/i.test(a[0])) it.action = { type: "recall", label: a.slice(1).join(" ") };
-    else if (/^(設定|settings|config)$/i.test(a[0])) it.action = { type: "settings" };
-    else if (act) it.action = { type: "jump", label: act };
-  } else {
+    for (const part of act.split(/[;；]/).map(x => x.trim()).filter(Boolean)) {
+      const a = parseScreenAction(part);
+      if (a.error) { it.error = a.error; continue; }
+      if (a.inline) it.inline.push(a);
+      else if (it.action) it.error = "画面を抜ける動作（ラベル・戻る・画面・開始・タイトル・回想・設定）は1つだけにしてください";
+      else it.action = a;
+    }
+  } else if (kind !== "when") {
     // 動作のない部品にも「もし」を付けられる
     const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
     if (cm) { body = cm[1]; it.condSrc = cm[2]; }
@@ -1232,7 +1273,17 @@ function parseScreenItem(kindRaw, rest, line) {
   }
   it.text = words.join(" ");
   if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
-  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定）を書いてください";
+  const acts = !!it.action || it.inline.length > 0;
+  if ((kind === "button" || kind === "area") && !acts && !it.error) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定、またはアニメ・変数・効果音・表示・隠す）を書いてください";
+  if (kind === "when" && (!acts || !it.condSrc) && !it.error) it.error = "「- いつ: 条件 → 動作」の形で書いてください";
+  // 画像は「名前=」か画像の名前で、アニメ・表示・隠す から呼べる。中心=x,y（部品の中の %）か 左上・中央・右下 など
+  if (kind === "image") it.part = it.opts.name || it.text;
+  if (it.opts.pivot) {
+    const P = { "左上": "0% 0%", "上": "50% 0%", "右上": "100% 0%", "左": "0% 50%", "中央": "50% 50%", "中": "50% 50%", "右": "100% 50%", "左下": "0% 100%", "下": "50% 100%", "右下": "100% 100%" };
+    const m = String(it.opts.pivot).match(/^(-?[\d.]+)\s*[,，、]\s*(-?[\d.]+)$/);
+    it.pivot = P[it.opts.pivot] || (m ? `${m[1]}% ${m[2]}%` : null);
+    if (!it.pivot) it.error = "中心は「中心=50,90」（部品の中の %）か、左上・下・中央 などで書いてください";
+  }
   if (kind === "slider") {
     it.setting = SETTING_KEYS[it.text] || SETTING_KEYS[it.text.toLowerCase()];
     if (!it.setting) it.error = "スライダーには BGM・効果音・文字の速さ・オートの速さ のどれかを書いてください";
@@ -1532,7 +1583,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -1552,6 +1603,12 @@ function parseConfig(src) {
       cur = m[1].trim(); sub = null;
       if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {} };
       if (sec === "scenes") cfg.scenes[cur] = [];
+      if (sec === "animes") {
+        // 見出しに（くりかえし）を付けると、ずっと繰り返す
+        const lm = cur.match(/^(.*?)\s*[（(](くりかえし|繰り返し|ループ|loop)[）)]$/i);
+        if (lm) cur = lm[1].trim();
+        cfg.animes[cur] = { steps: [], loop: !!lm, line };
+      }
       if (sec === "screens") cfg.screens[cur] = { items: [], line };
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
@@ -1561,6 +1618,22 @@ function parseConfig(src) {
     const item = m[1].trim();
     // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
     if (sec === "scenarios") { cfg.scenarioOrder.push({ name: item.replace(/\\/g, "/").split("/").pop().trim(), line }); return; }
+    // # アニメ：「- 部品: 回転=40 時間=300 同時」「- 待つ: 300」
+    if (sec === "animes") {
+      if (!cur) return;
+      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+      if (!km) { cfg.problems.push({ file: "config", line, level: "warn", msg: "「- 部品: 変えるもの=値」の形で書いてください" }); return; }
+      const target = km[1].trim(), st = { target, opts: {}, together: false, line };
+      if (/^(待つ|wait)$/i.test(target)) { st.target = null; st.wait = parseMs(km[2].trim(), 0); }
+      else for (const t of km[2].trim().split(/[\s\u3000]+/).filter(Boolean)) {
+        const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+        if (m) st.opts[m[1]] = m[2];
+        else if (/^(同時|together|with)$/i.test(t)) st.together = true;
+        else cfg.problems.push({ file: "config", line, level: "warn", msg: `アニメ「${cur}」: 「${t}」は使えません（横= 縦= 拡大= 回転= 透明度= 時間= 動き= 同時）` });
+      }
+      cfg.animes[cur].steps.push(st);
+      return;
+    }
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
       return;
@@ -2428,7 +2501,7 @@ class Player {
   reset() {
     this.stopBgm(0);
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null;
-    this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
+    this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
@@ -2653,6 +2726,7 @@ class Player {
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
       case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
       case "video": if (!inst) await this.playVideo(a[0], o); break;
+      case "anime": await this.playAnime(a.join(" "), null, inst); break;
       case "nameinput": await this.nameInput(c, inst); break;
       case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
       case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
@@ -3019,14 +3093,27 @@ class Player {
   async showScreen(name, line) {
     const def = this.cfg.screens && this.cfg.screens[name];
     if (!def) { this.emit("error", { line, msg: `画面「${name}」が config.md の # 画面 にありません` }); return { type: "back" }; }
+    // その場の動作（アニメ・表示・隠す）の結果は、同じ @画面 の間（設定や別の画面から戻ってきても）残す
+    this.scrState = this.scrState || new Map();
+    if (!this.scrState.has(name)) this.scrState.set(name, { props: {}, hidden: {}, fired: {} });
+    const state = this.scrState.get(name);
+    const ctx = { name, state, parts: {}, closed: false, refresh: () => {} };
+    for (const [k, p] of Object.entries(state.props)) ctx.parts[k] = { el: null, props: p, base: "", special: false };
+    // 不具合報告の再現：記録した操作をそのまま使う（その場の操作は画面を出さずに結果だけ当てる）
+    while (this.rp && this.rp.choices.length && this.rp.choices[0].screen === name && this.rp.choices[0].stay) {
+      const want = this.rp.choices.shift(), it = def.items.find(x => x.bi === want.bi);
+      if (!it) { this.emit("replay", { phase: "mismatch", line, want: want.text || "" }); this.endReplay("mismatch"); break; }
+      this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.text, stay: true });
+      await this.runInline(it, ctx, true);
+      const w = await this.checkWhens(def, ctx, true); if (w) return w;
+    }
     const shown = def.items.filter(it => !it.cond || !!evalExpr(it.cond, this.vars));
     const pickable = shown.filter(it => it.action);
-    // 不具合報告の再現：記録した選択をそのまま使う
     if (this.rp && this.rp.choices.length) {
       const want = this.rp.choices.shift();
       if (want.screen === name && want.label) { this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.label }); return { type: "jumpstart", label: want.label }; }
       const it = want.screen === name ? pickable.find(x => x.bi === want.bi) : null;
-      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); return it.action; }
+      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); await this.runInline(it, ctx, true); return it.action; }
       this.emit("replay", { phase: "mismatch", line, want: want.text || want.screen || "" });
       this.endReplay("mismatch");
     } else if (this.rp) this.endReplay("reached");
@@ -3048,13 +3135,31 @@ class Player {
     let picked;
     const done = new Promise(res => { picked = res; });
     this.cancelWait = () => picked({ timeout: true }); // タイマーが切れたら画面を閉じる
-    for (const it of shown) {
-      if (it.kind === "bgm") { this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+    const els = [];
+    // 押したとき：その場の動作を順に実行し（途中でもう一度押しても反応しない）、画面を抜ける動作があれば抜ける
+    const fire = async (it, el) => {
+      if (el.dataset.busy) return;
+      if (it.inline.length) {
+        el.dataset.busy = "1"; el.classList.add("busy");
+        if (!it.action) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text, stay: true }); this.emit("screen-pick", { line, name, text: it.text || it.part || "", stay: true }); }
+        try { await this.runInline(it, ctx, false); } catch (e) { if (e !== CANCEL) throw e; return; }
+        delete el.dataset.busy; el.classList.remove("busy");
+        if (ctx.closed) return;
+        const w = await this.checkWhens(def, ctx, false);
+        if (w) return picked({ when: w });
+      }
+      if (it.action && !ctx.closed) picked(it);
+    };
+    for (const it of def.items) {
+      const on = !it.cond || !!evalExpr(it.cond, this.vars);
+      if (it.kind === "bgm") { if (on) this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+      if (it.kind === "when") continue;
       let el;
+      const acts = !!it.action || it.inline.length > 0;
       if (it.kind === "bg") {
         el = document.createElement("div"); el.className = "scr-bg";
         el.style.backgroundImage = `url("${(await this.url(screenImageFile(this.cfg, it.text))) || phBg(it.text)}")`;
-      } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
+      } else if (it.kind === "image" && !acts) { el = await img(it.text); place(el, it); }
       else if (it.kind === "slider") { el = this.settingSlider(it.setting); el.classList.add("scr-slider"); if (!it.opts.w) el.style.width = "40%"; place(el, it); }
       else if (it.kind === "flow") { el = this.buildFlow(it, picked); place(el, it); }
       else if (it.kind === "gallery") { el = await this.buildGallery(it, box); place(el, it); }
@@ -3064,35 +3169,75 @@ class Player {
         if (it.opts.color) el.style.color = it.opts.color;
         place(el, it);
       } else {
+        // ボタン・領域と、押せる画像
         el = document.createElement("button"); el.type = "button";
-        el.className = it.kind === "area" ? "scr-area" : "scr-btn";
-        const label = interp(it.text, this.vars);
-        if (it.opts.image) { el.classList.add("img"); el.append(await img(it.opts.image)); el.setAttribute("aria-label", label || it.opts.image); }
+        el.className = it.kind === "area" || it.kind === "image" ? "scr-area" : "scr-btn";
+        const label = interp(it.text, this.vars), pic = it.kind === "image" ? it.text : it.opts.image;
+        if (pic) { el.classList.add("img"); el.append(await img(pic)); el.setAttribute("aria-label", it.kind === "image" ? it.part : (label || pic)); }
         else if (it.kind === "button") el.textContent = label;
         else el.setAttribute("aria-label", label || "領域");
         if (it.opts.hover) el.append(await img(it.opts.hover, "on"));
         if (it.opts.size) el.style.fontSize = `calc(var(--fs) * .95 * ${num(it.opts.size, 1)})`;
         place(el, it);
-        el.addEventListener("click", e => { e.stopPropagation(); picked(it); });
+        el.addEventListener("click", e => { e.stopPropagation(); fire(it, el).catch(err => { if (err !== CANCEL) console.error(err); }); });
       }
+      // 名前の付いた部品（画像と、名前= を付けた部品）は、アニメ・表示・隠す から動かせる
+      const pn = it.part || it.opts.name;
+      if (pn && el.classList.contains("scr-el")) {
+        const props = state.props[pn] || (state.props[pn] = { x: num(it.opts.x, 50), y: num(it.opts.y, 50), scale: 1, rotate: 0, opacity: 1, blend: "normal" });
+        ctx.parts[pn] = { el, props, base: "", special: false };
+        if (it.pivot) el.style.transformOrigin = it.pivot;
+        if (this.applyLayer) this.applyLayer(el, props, "", 0); // アニメで動かすときの基準（回転の向きをそろえる）
+      }
+      els.push({ it, el, pn });
       box.append(el);
     }
+    // 変数や 表示・隠す が変わったら、「もし」と表示を当て直す
+    ctx.refresh = () => { for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]); };
+    ctx.refresh();
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
     this.emit("screen", { line, name });
-    const first = box.querySelector("button"); if (first) first.focus({ preventScroll: true });
-    const it = this.timerHit ? { timeout: true } : await done;
+    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first) first.focus({ preventScroll: true });
+    // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
+    const w0 = await this.checkWhens(def, ctx, false);
+    const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
+    ctx.closed = true;
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
+    if (it.when) return it.when;
     this.trace.choices.push(it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
     return it.action;
+  }
+  // その場の動作を順に実行する。inst（記録の再現）のときは、時間をかけずに結果だけ当てる
+  async runInline(it, ctx, inst) {
+    for (const a of it.inline) {
+      if (ctx.closed && !inst) return;
+      if (a.type === "anime") await this.playAnime(a.name, ctx, inst);
+      else if (a.type === "set") await this.exec(a.cmd, this.tok, false);
+      else if (a.type === "se") { if (!inst) await this.playSe(a.name, 1); }
+      else if (a.type === "show" || a.type === "hide") ctx.state.hidden[a.part] = a.type === "hide";
+      ctx.refresh();
+    }
+  }
+  // 「- いつ: 条件 → 動作」：条件を満たしたとき1回だけ動作する。画面を抜ける動作ならそれを返す
+  async checkWhens(def, ctx, inst) {
+    for (const it of def.items) {
+      if (it.kind !== "when" || ctx.state.fired[it.bi] || !it.cond || !evalExpr(it.cond, this.vars)) continue;
+      ctx.state.fired[it.bi] = true;
+      this.emit("screen-when", { name: ctx.name, cond: it.condSrc }, true);
+      await this.runInline(it, ctx, inst);
+      if (it.action) return it.action;
+    }
+    return null;
   }
   // 「画面 名前」で別の画面に切り替えながら、ラベル移動・戻る・開始・タイトルのどれかが選ばれるまで出し続ける
   // 「戻る」は、ひとつ前の画面に戻る（最初の画面なら呼び出し元へ戻る）
   async runScreen(name, line) {
     const stack = [];
+    this.scrState = new Map(); // その場の動作の結果は、この @画面 の間だけ残す
     for (let k = 0; k < 200; k++) {
       const act = await this.showScreen(name, line);
       if (act.type === "screen") {
@@ -3475,6 +3620,71 @@ class Player {
   stopVideo() {}
   
   
+  // ---- アニメ：# アニメ に並べた動きを、画面の部品（名前の付いた画像）やレイヤー・背景・立ち絵に順に当てる ----
+  animeTarget(name, ctx) {
+    if (ctx && ctx.parts[name]) return ctx.parts[name];
+    const sp = this.layerTarget(name);
+    if (sp) {
+      const def = () => ({ x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blend: "normal" });
+      const props = sp.kind === "chara" ? (sp.c.lp = sp.c.lp || def()) : (this[sp.key] = this[sp.key] || def());
+      return { el: sp.el, props, base: sp.base, special: true };
+    }
+    const L = this.layers.get(name);
+    return L ? { el: L.el, props: L.props, base: "", special: false } : null;
+  }
+  // 1行分の動きを当てて、かかる時間を返す（同時の行は呼んだ側でまとめて待つ）
+  animeStep(t, opts, inst) {
+    const o = {}, rel = {};
+    for (let [k, v] of Object.entries(opts)) {
+      let sign = null; const m = k.match(/^(.*?)([+\-])$/);
+      if (m) { k = m[1]; sign = m[2]; }
+      k = KEY[k.toLowerCase()] || KEY[k] || k;
+      if (sign) rel[k] = sign === "-" ? -num(v, 0) : num(v, 0); else o[k] = v;
+    }
+    const time = inst ? 0 : this.T(parseMs(o.time, 0));
+    const ease = ({ "直線": "linear", linear: "linear", "加速": "ease-in", "ease-in": "ease-in", "減速": "ease-out", "ease-out": "ease-out" })[o.ease] || "ease-in-out";
+    for (const k of ["x", "y", "scale", "rotate", "opacity"]) {
+      if (o[k] !== undefined) t.props[k] = num(o[k], t.props[k]);
+      if (rel[k] !== undefined) t.props[k] += rel[k];
+    }
+    if (o.blend) t.props.blend = ({ "通常": "normal", "乗算": "multiply", "スクリーン": "screen", "加算": "plus-lighter", "オーバーレイ": "overlay" })[o.blend] || o.blend;
+    if (t.el) this.applyLayer(t.el, t.props, t.base, time, ease, t.special);
+    return time;
+  }
+  async playAnime(name, ctx, inst) {
+    const a = this.cfg.animes && this.cfg.animes[name];
+    if (!a) { this.emit("error", { line: this.pos && this.pos.line, msg: `アニメ「${name}」が config.md の # アニメ にありません` }); return; }
+    const gen = this.tok, alive = () => gen === this.tok && !(ctx && ctx.closed);
+    // 「同時」の行は前の行とまとめて動かし、まとめた中でいちばん長い時間だけ待つ
+    const groups = [];
+    for (const st of a.steps) { if (st.together && groups.length) groups[groups.length - 1].push(st); else groups.push([st]); }
+    const once = async () => {
+      let total = 0;
+      for (const g of groups) {
+        if (!alive()) return total;
+        let wait = 0;
+        for (const st of g) {
+          if (st.wait != null) { wait = Math.max(wait, inst ? 0 : this.T(st.wait)); continue; }
+          const t = this.animeTarget(st.target, ctx);
+          if (!t) { this.emit("error", { line: this.pos && this.pos.line, msg: `アニメ「${name}」: 「${st.target}」という部品・レイヤーがありません` }); continue; }
+          wait = Math.max(wait, this.animeStep(t, st.opts, inst));
+        }
+        total += wait;
+        if (wait) await sleep(wait);
+      }
+      return total;
+    };
+    this.emit("anime", { line: this.pos && this.pos.line, name, loop: a.loop });
+    if (a.loop) {
+      // くりかえし：待たずに次へ進み、画面を閉じるか再生し直すまで続ける（動きを減らす設定と、状態の再現では動かさない）
+      if (inst || reduceMotion()) return;
+      (async () => { while (alive()) { if (!(await once())) break; } })();
+      return;
+    }
+    await once();
+  }
+  
+  
   // ---- 名前入力：端末のキーボードで入力し、確認してから変数に入れる ----
   async nameInput(c, inst) {
     const key = toHalf(c.args[0] || ""), o = c.opts;
@@ -3562,6 +3772,7 @@ defCmd("set", ["変数", "代入"]);
 defCmd("layer", ["レイヤー"]);
 defCmd("voice", ["v", "ボイス"]);
 defCmd("video", ["動画", "ムービー", "movie"]);
+defCmd("anime", ["アニメ", "animation"]);
 defCmd("nameinput", ["名前入力", "name-input", "input-name"]);
 defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
@@ -3584,7 +3795,7 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof", "アニメ": "animes", "アニメーション": "animes", animations: "animes", anime: "animes" };
 // # 表記 の項目（エディタの「表記のゆれ」で調べるかどうか）。左が config.md に書く名前
 const PROOF_NAMES = { dots: "三点リーダ", dash: "ダッシュ", space: "「！」「？」のあとの空き", wave: "波ダッシュの混在", bang: "感嘆符・疑問符の全角と半角", num: "数字の全角と半角" };
 const PROOFKEY = { "三点リーダ": "dots", "ダッシュ": "dash", "「！」「？」のあとの空き": "space", "！？のあとの空き": "space", "空き": "space", "波ダッシュの混在": "wave", "波ダッシュ": "wave",
@@ -3594,32 +3805,50 @@ const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", 
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery", "いつ": "when", when: "when" };
 // 設定の項目（設定画面とスライダーで使う）
 const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽": "bgm", "効果音": "se", "効果音音量": "se", se: "se",
   "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
-  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols" };
+  "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols",
+  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot" };
+// 画面の動作。「;」で区切って並べられる。画面を出ずにその場で実行するもの（アニメ・変数・効果音・表示・隠す）と、
+// 画面を抜けるもの（ラベル・戻る・画面・開始・タイトル・回想・設定）がある。抜けるものは1つまで
+function parseScreenAction(src) {
+  const a = src.trim().split(/\s+/), rest = a.slice(1).join(" ");
+  if (/^(アニメ|anime|animation)$/i.test(a[0])) return { type: "anime", name: rest, inline: true };
+  if (/^(変数|代入|set)$/i.test(a[0])) { const c = parseCommand("変数 " + rest, 0); const err = prepareCmd(c); return err ? { error: `変数: ${err}` } : { type: "set", cmd: c, inline: true }; }
+  if (/^(効果音|se)$/i.test(a[0])) return { type: "se", name: rest, inline: true };
+  if (/^(表示|show)$/i.test(a[0])) return { type: "show", part: rest, inline: true };
+  if (/^(隠す|hide)$/i.test(a[0])) return { type: "hide", part: rest, inline: true };
+  if (/^(開始|start)$/i.test(a[0])) return { type: "start" };
+  if (/^(戻る|back|close)$/i.test(a[0])) return { type: "back" };
+  if (/^(タイトル|title)$/i.test(a[0])) return { type: "title" };
+  if (/^(画面|screen)$/i.test(a[0])) return { type: "screen", name: rest };
+  if (/^(回想|recall)$/i.test(a[0])) return { type: "recall", label: rest };
+  if (/^(設定|settings|config)$/i.test(a[0])) return { type: "settings" };
+  return { type: "jump", label: src.trim() };
+}
 // 「- ボタン: はじめる 横=50 縦=60 → 開始 もし 条件」を読む
 function parseScreenItem(kindRaw, rest, line) {
   const kind = SCREEN_KIND[kindRaw] || SCREEN_KIND[kindRaw.toLowerCase()];
-  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー・ギャラリー）`, line };
-  const it = { kind, line, opts: {}, text: "", action: null, cond: null, condSrc: null };
+  if (!kind) return { error: `画面の部品「${kindRaw}」はありません（背景・画像・文字・ボタン・領域・BGM・フローチャート・スライダー・ギャラリー・いつ）`, line };
+  const it = { kind, line, opts: {}, text: "", action: null, inline: [], cond: null, condSrc: null };
   let body = rest, act = null;
   const am = rest.match(/^(.*?)\s*(?:→|->|=>|⇒)\s*(.*)$/);
   if (am) { body = am[1]; act = am[2].trim(); }
+  if (kind === "when") { it.condSrc = body.trim(); body = ""; } // いつ：→ の前が条件
   if (act) {
-    const cm = act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
+    const cm = kind === "when" ? null : act.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
     if (cm) { act = (cm[1] || "").trim(); it.condSrc = cm[2]; }
-    const a = act.split(/\s+/);
-    if (/^(開始|start)$/i.test(a[0])) it.action = { type: "start" };
-    else if (/^(戻る|back|close)$/i.test(a[0])) it.action = { type: "back" };
-    else if (/^(タイトル|title)$/i.test(a[0])) it.action = { type: "title" };
-    else if (/^(画面|screen)$/i.test(a[0])) it.action = { type: "screen", name: a.slice(1).join(" ") };
-    else if (/^(回想|recall)$/i.test(a[0])) it.action = { type: "recall", label: a.slice(1).join(" ") };
-    else if (/^(設定|settings|config)$/i.test(a[0])) it.action = { type: "settings" };
-    else if (act) it.action = { type: "jump", label: act };
-  } else {
+    for (const part of act.split(/[;；]/).map(x => x.trim()).filter(Boolean)) {
+      const a = parseScreenAction(part);
+      if (a.error) { it.error = a.error; continue; }
+      if (a.inline) it.inline.push(a);
+      else if (it.action) it.error = "画面を抜ける動作（ラベル・戻る・画面・開始・タイトル・回想・設定）は1つだけにしてください";
+      else it.action = a;
+    }
+  } else if (kind !== "when") {
     // 動作のない部品にも「もし」を付けられる
     const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
     if (cm) { body = cm[1]; it.condSrc = cm[2]; }
@@ -3632,7 +3861,17 @@ function parseScreenItem(kindRaw, rest, line) {
   }
   it.text = words.join(" ");
   if (it.condSrc) { try { it.cond = parseExpr(it.condSrc); } catch (e) { it.error = `条件: ${e.message}`; } }
-  if ((kind === "button" || kind === "area") && !it.action) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定）を書いてください";
+  const acts = !!it.action || it.inline.length > 0;
+  if ((kind === "button" || kind === "area") && !acts && !it.error) it.error = "→ の後に動作（ラベル名・戻る・画面 名前・開始・タイトル・回想・設定、またはアニメ・変数・効果音・表示・隠す）を書いてください";
+  if (kind === "when" && (!acts || !it.condSrc) && !it.error) it.error = "「- いつ: 条件 → 動作」の形で書いてください";
+  // 画像は「名前=」か画像の名前で、アニメ・表示・隠す から呼べる。中心=x,y（部品の中の %）か 左上・中央・右下 など
+  if (kind === "image") it.part = it.opts.name || it.text;
+  if (it.opts.pivot) {
+    const P = { "左上": "0% 0%", "上": "50% 0%", "右上": "100% 0%", "左": "0% 50%", "中央": "50% 50%", "中": "50% 50%", "右": "100% 50%", "左下": "0% 100%", "下": "50% 100%", "右下": "100% 100%" };
+    const m = String(it.opts.pivot).match(/^(-?[\d.]+)\s*[,，、]\s*(-?[\d.]+)$/);
+    it.pivot = P[it.opts.pivot] || (m ? `${m[1]}% ${m[2]}%` : null);
+    if (!it.pivot) it.error = "中心は「中心=50,90」（部品の中の %）か、左上・下・中央 などで書いてください";
+  }
   if (kind === "slider") {
     it.setting = SETTING_KEYS[it.text] || SETTING_KEYS[it.text.toLowerCase()];
     if (!it.setting) it.error = "スライダーには BGM・効果音・文字の速さ・オートの速さ のどれかを書いてください";
@@ -3937,7 +4176,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -3957,6 +4196,12 @@ function parseConfig(src) {
       cur = m[1].trim(); sub = null;
       if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {} };
       if (sec === "scenes") cfg.scenes[cur] = [];
+      if (sec === "animes") {
+        // 見出しに（くりかえし）を付けると、ずっと繰り返す
+        const lm = cur.match(/^(.*?)\s*[（(](くりかえし|繰り返し|ループ|loop)[）)]$/i);
+        if (lm) cur = lm[1].trim();
+        cfg.animes[cur] = { steps: [], loop: !!lm, line };
+      }
       if (sec === "screens") cfg.screens[cur] = { items: [], line };
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
@@ -3966,6 +4211,22 @@ function parseConfig(src) {
     const item = m[1].trim();
     // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
     if (sec === "scenarios") { cfg.scenarioOrder.push({ name: item.replace(/\\/g, "/").split("/").pop().trim(), line }); return; }
+    // # アニメ：「- 部品: 回転=40 時間=300 同時」「- 待つ: 300」
+    if (sec === "animes") {
+      if (!cur) return;
+      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+      if (!km) { cfg.problems.push({ file: "config", line, level: "warn", msg: "「- 部品: 変えるもの=値」の形で書いてください" }); return; }
+      const target = km[1].trim(), st = { target, opts: {}, together: false, line };
+      if (/^(待つ|wait)$/i.test(target)) { st.target = null; st.wait = parseMs(km[2].trim(), 0); }
+      else for (const t of km[2].trim().split(/[\s\u3000]+/).filter(Boolean)) {
+        const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+        if (m) st.opts[m[1]] = m[2];
+        else if (/^(同時|together|with)$/i.test(t)) st.together = true;
+        else cfg.problems.push({ file: "config", line, level: "warn", msg: `アニメ「${cur}」: 「${t}」は使えません（横= 縦= 拡大= 回転= 透明度= 時間= 動き= 同時）` });
+      }
+      cfg.animes[cur].steps.push(st);
+      return;
+    }
     if (sec === "scenes") {
       if (cur) cfg.scenes[cur].push({ text: item.replace(/^[@＠]/, ""), line });
       return;
@@ -4841,7 +5102,7 @@ class Player {
   reset() {
     this.stopBgm(0);
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null;
-    this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null;
+    this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
@@ -5068,6 +5329,7 @@ class Player {
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
       case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
       case "video": if (!inst) await this.playVideo(a[0], o); break;
+      case "anime": await this.playAnime(a.join(" "), null, inst); break;
       case "nameinput": await this.nameInput(c, inst); break;
       case "wait": if (!inst) await sleep(this.T(parseMs(a[0] ?? o.time, 500))); break;
       case "shake": if (!inst && this.ts) await this.shake(o.power ?? a[0], this.T(parseMs(o.time ?? a[1], 400))); break;
@@ -5446,14 +5708,27 @@ class Player {
   async showScreen(name, line) {
     const def = this.cfg.screens && this.cfg.screens[name];
     if (!def) { this.emit("error", { line, msg: `画面「${name}」が config.md の # 画面 にありません` }); return { type: "back" }; }
+    // その場の動作（アニメ・表示・隠す）の結果は、同じ @画面 の間（設定や別の画面から戻ってきても）残す
+    this.scrState = this.scrState || new Map();
+    if (!this.scrState.has(name)) this.scrState.set(name, { props: {}, hidden: {}, fired: {} });
+    const state = this.scrState.get(name);
+    const ctx = { name, state, parts: {}, closed: false, refresh: () => {} };
+    for (const [k, p] of Object.entries(state.props)) ctx.parts[k] = { el: null, props: p, base: "", special: false };
+    // 不具合報告の再現：記録した操作をそのまま使う（その場の操作は画面を出さずに結果だけ当てる）
+    while (this.rp && this.rp.choices.length && this.rp.choices[0].screen === name && this.rp.choices[0].stay) {
+      const want = this.rp.choices.shift(), it = def.items.find(x => x.bi === want.bi);
+      if (!it) { this.emit("replay", { phase: "mismatch", line, want: want.text || "" }); this.endReplay("mismatch"); break; }
+      this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.text, stay: true });
+      await this.runInline(it, ctx, true);
+      const w = await this.checkWhens(def, ctx, true); if (w) return w;
+    }
     const shown = def.items.filter(it => !it.cond || !!evalExpr(it.cond, this.vars));
     const pickable = shown.filter(it => it.action);
-    // 不具合報告の再現：記録した選択をそのまま使う
     if (this.rp && this.rp.choices.length) {
       const want = this.rp.choices.shift();
       if (want.screen === name && want.label) { this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.label }); return { type: "jumpstart", label: want.label }; }
       const it = want.screen === name ? pickable.find(x => x.bi === want.bi) : null;
-      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); return it.action; }
+      if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); await this.runInline(it, ctx, true); return it.action; }
       this.emit("replay", { phase: "mismatch", line, want: want.text || want.screen || "" });
       this.endReplay("mismatch");
     } else if (this.rp) this.endReplay("reached");
@@ -5475,13 +5750,31 @@ class Player {
     let picked;
     const done = new Promise(res => { picked = res; });
     this.cancelWait = () => picked({ timeout: true }); // タイマーが切れたら画面を閉じる
-    for (const it of shown) {
-      if (it.kind === "bgm") { this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+    const els = [];
+    // 押したとき：その場の動作を順に実行し（途中でもう一度押しても反応しない）、画面を抜ける動作があれば抜ける
+    const fire = async (it, el) => {
+      if (el.dataset.busy) return;
+      if (it.inline.length) {
+        el.dataset.busy = "1"; el.classList.add("busy");
+        if (!it.action) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text, stay: true }); this.emit("screen-pick", { line, name, text: it.text || it.part || "", stay: true }); }
+        try { await this.runInline(it, ctx, false); } catch (e) { if (e !== CANCEL) throw e; return; }
+        delete el.dataset.busy; el.classList.remove("busy");
+        if (ctx.closed) return;
+        const w = await this.checkWhens(def, ctx, false);
+        if (w) return picked({ when: w });
+      }
+      if (it.action && !ctx.closed) picked(it);
+    };
+    for (const it of def.items) {
+      const on = !it.cond || !!evalExpr(it.cond, this.vars);
+      if (it.kind === "bgm") { if (on) this.playBgm(it.text, num(it.opts.vol, 0.8), 0); continue; }
+      if (it.kind === "when") continue;
       let el;
+      const acts = !!it.action || it.inline.length > 0;
       if (it.kind === "bg") {
         el = document.createElement("div"); el.className = "scr-bg";
         el.style.backgroundImage = `url("${(await this.url(screenImageFile(this.cfg, it.text))) || phBg(it.text)}")`;
-      } else if (it.kind === "image") { el = await img(it.text); place(el, it); }
+      } else if (it.kind === "image" && !acts) { el = await img(it.text); place(el, it); }
       else if (it.kind === "slider") { el = this.settingSlider(it.setting); el.classList.add("scr-slider"); if (!it.opts.w) el.style.width = "40%"; place(el, it); }
       else if (it.kind === "flow") { el = this.buildFlow(it, picked); place(el, it); }
       else if (it.kind === "gallery") { el = await this.buildGallery(it, box); place(el, it); }
@@ -5491,35 +5784,75 @@ class Player {
         if (it.opts.color) el.style.color = it.opts.color;
         place(el, it);
       } else {
+        // ボタン・領域と、押せる画像
         el = document.createElement("button"); el.type = "button";
-        el.className = it.kind === "area" ? "scr-area" : "scr-btn";
-        const label = interp(it.text, this.vars);
-        if (it.opts.image) { el.classList.add("img"); el.append(await img(it.opts.image)); el.setAttribute("aria-label", label || it.opts.image); }
+        el.className = it.kind === "area" || it.kind === "image" ? "scr-area" : "scr-btn";
+        const label = interp(it.text, this.vars), pic = it.kind === "image" ? it.text : it.opts.image;
+        if (pic) { el.classList.add("img"); el.append(await img(pic)); el.setAttribute("aria-label", it.kind === "image" ? it.part : (label || pic)); }
         else if (it.kind === "button") el.textContent = label;
         else el.setAttribute("aria-label", label || "領域");
         if (it.opts.hover) el.append(await img(it.opts.hover, "on"));
         if (it.opts.size) el.style.fontSize = `calc(var(--fs) * .95 * ${num(it.opts.size, 1)})`;
         place(el, it);
-        el.addEventListener("click", e => { e.stopPropagation(); picked(it); });
+        el.addEventListener("click", e => { e.stopPropagation(); fire(it, el).catch(err => { if (err !== CANCEL) console.error(err); }); });
       }
+      // 名前の付いた部品（画像と、名前= を付けた部品）は、アニメ・表示・隠す から動かせる
+      const pn = it.part || it.opts.name;
+      if (pn && el.classList.contains("scr-el")) {
+        const props = state.props[pn] || (state.props[pn] = { x: num(it.opts.x, 50), y: num(it.opts.y, 50), scale: 1, rotate: 0, opacity: 1, blend: "normal" });
+        ctx.parts[pn] = { el, props, base: "", special: false };
+        if (it.pivot) el.style.transformOrigin = it.pivot;
+        if (this.applyLayer) this.applyLayer(el, props, "", 0); // アニメで動かすときの基準（回転の向きをそろえる）
+      }
+      els.push({ it, el, pn });
       box.append(el);
     }
+    // 変数や 表示・隠す が変わったら、「もし」と表示を当て直す
+    ctx.refresh = () => { for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]); };
+    ctx.refresh();
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
     this.emit("screen", { line, name });
-    const first = box.querySelector("button"); if (first) first.focus({ preventScroll: true });
-    const it = this.timerHit ? { timeout: true } : await done;
+    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first) first.focus({ preventScroll: true });
+    // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
+    const w0 = await this.checkWhens(def, ctx, false);
+    const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
+    ctx.closed = true;
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
+    if (it.when) return it.when;
     this.trace.choices.push(it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
     return it.action;
+  }
+  // その場の動作を順に実行する。inst（記録の再現）のときは、時間をかけずに結果だけ当てる
+  async runInline(it, ctx, inst) {
+    for (const a of it.inline) {
+      if (ctx.closed && !inst) return;
+      if (a.type === "anime") await this.playAnime(a.name, ctx, inst);
+      else if (a.type === "set") await this.exec(a.cmd, this.tok, false);
+      else if (a.type === "se") { if (!inst) await this.playSe(a.name, 1); }
+      else if (a.type === "show" || a.type === "hide") ctx.state.hidden[a.part] = a.type === "hide";
+      ctx.refresh();
+    }
+  }
+  // 「- いつ: 条件 → 動作」：条件を満たしたとき1回だけ動作する。画面を抜ける動作ならそれを返す
+  async checkWhens(def, ctx, inst) {
+    for (const it of def.items) {
+      if (it.kind !== "when" || ctx.state.fired[it.bi] || !it.cond || !evalExpr(it.cond, this.vars)) continue;
+      ctx.state.fired[it.bi] = true;
+      this.emit("screen-when", { name: ctx.name, cond: it.condSrc }, true);
+      await this.runInline(it, ctx, inst);
+      if (it.action) return it.action;
+    }
+    return null;
   }
   // 「画面 名前」で別の画面に切り替えながら、ラベル移動・戻る・開始・タイトルのどれかが選ばれるまで出し続ける
   // 「戻る」は、ひとつ前の画面に戻る（最初の画面なら呼び出し元へ戻る）
   async runScreen(name, line) {
     const stack = [];
+    this.scrState = new Map(); // その場の動作の結果は、この @画面 の間だけ残す
     for (let k = 0; k < 200; k++) {
       const act = await this.showScreen(name, line);
       if (act.type === "screen") {
@@ -5913,6 +6246,73 @@ class Player {
   /*#else*/
   prepareVideos() {} async playVideo() {} stopVideo() {}
   /*#end*/
+  /*#if anime*/
+  // ---- アニメ：# アニメ に並べた動きを、画面の部品（名前の付いた画像）やレイヤー・背景・立ち絵に順に当てる ----
+  animeTarget(name, ctx) {
+    if (ctx && ctx.parts[name]) return ctx.parts[name];
+    const sp = this.layerTarget(name);
+    if (sp) {
+      const def = () => ({ x: 0, y: 0, scale: 1, rotate: 0, opacity: 1, blend: "normal" });
+      const props = sp.kind === "chara" ? (sp.c.lp = sp.c.lp || def()) : (this[sp.key] = this[sp.key] || def());
+      return { el: sp.el, props, base: sp.base, special: true };
+    }
+    const L = this.layers.get(name);
+    return L ? { el: L.el, props: L.props, base: "", special: false } : null;
+  }
+  // 1行分の動きを当てて、かかる時間を返す（同時の行は呼んだ側でまとめて待つ）
+  animeStep(t, opts, inst) {
+    const o = {}, rel = {};
+    for (let [k, v] of Object.entries(opts)) {
+      let sign = null; const m = k.match(/^(.*?)([+\-])$/);
+      if (m) { k = m[1]; sign = m[2]; }
+      k = KEY[k.toLowerCase()] || KEY[k] || k;
+      if (sign) rel[k] = sign === "-" ? -num(v, 0) : num(v, 0); else o[k] = v;
+    }
+    const time = inst ? 0 : this.T(parseMs(o.time, 0));
+    const ease = ({ "直線": "linear", linear: "linear", "加速": "ease-in", "ease-in": "ease-in", "減速": "ease-out", "ease-out": "ease-out" })[o.ease] || "ease-in-out";
+    for (const k of ["x", "y", "scale", "rotate", "opacity"]) {
+      if (o[k] !== undefined) t.props[k] = num(o[k], t.props[k]);
+      if (rel[k] !== undefined) t.props[k] += rel[k];
+    }
+    if (o.blend) t.props.blend = ({ "通常": "normal", "乗算": "multiply", "スクリーン": "screen", "加算": "plus-lighter", "オーバーレイ": "overlay" })[o.blend] || o.blend;
+    if (t.el) this.applyLayer(t.el, t.props, t.base, time, ease, t.special);
+    return time;
+  }
+  async playAnime(name, ctx, inst) {
+    const a = this.cfg.animes && this.cfg.animes[name];
+    if (!a) { this.emit("error", { line: this.pos && this.pos.line, msg: `アニメ「${name}」が config.md の # アニメ にありません` }); return; }
+    const gen = this.tok, alive = () => gen === this.tok && !(ctx && ctx.closed);
+    // 「同時」の行は前の行とまとめて動かし、まとめた中でいちばん長い時間だけ待つ
+    const groups = [];
+    for (const st of a.steps) { if (st.together && groups.length) groups[groups.length - 1].push(st); else groups.push([st]); }
+    const once = async () => {
+      let total = 0;
+      for (const g of groups) {
+        if (!alive()) return total;
+        let wait = 0;
+        for (const st of g) {
+          if (st.wait != null) { wait = Math.max(wait, inst ? 0 : this.T(st.wait)); continue; }
+          const t = this.animeTarget(st.target, ctx);
+          if (!t) { this.emit("error", { line: this.pos && this.pos.line, msg: `アニメ「${name}」: 「${st.target}」という部品・レイヤーがありません` }); continue; }
+          wait = Math.max(wait, this.animeStep(t, st.opts, inst));
+        }
+        total += wait;
+        if (wait) await sleep(wait);
+      }
+      return total;
+    };
+    this.emit("anime", { line: this.pos && this.pos.line, name, loop: a.loop });
+    if (a.loop) {
+      // くりかえし：待たずに次へ進み、画面を閉じるか再生し直すまで続ける（動きを減らす設定と、状態の再現では動かさない）
+      if (inst || reduceMotion()) return;
+      (async () => { while (alive()) { if (!(await once())) break; } })();
+      return;
+    }
+    await once();
+  }
+  /*#else*/
+  async playAnime() {}
+  /*#end*/
   /*#if nameinput*/
   // ---- 名前入力：端末のキーボードで入力し、確認してから変数に入れる ----
   async nameInput(c, inst) {
@@ -6194,6 +6594,7 @@ function validate(prog, cfg) {
       }
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "video": if (!a0) P.push({ file, line: c.line, level: "error", msg: "動画の名前がありません" }); else if (!cfg.videos[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `動画「${a0}」が config.md の # 動画 にありません` }); break;
+      case "anime": if (!a0) P.push({ file, line: c.line, level: "error", msg: "アニメの名前がありません" }); else if (!cfg.animes[c.args.join(" ")]) P.push({ file, line: c.line, level: "warn", msg: `アニメ「${c.args.join(" ")}」が config.md の # アニメ にありません` }); break;
       case "nameinput":
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "名前を入れる変数がありません（例：@名前入力 主人公 既定=ユウ）" });
         else if (c.opts.max != null && !(num(c.opts.max, 0) >= 1)) P.push({ file, line: c.line, level: "warn", msg: "最大は 1 以上の数で書いてください" });
@@ -6258,6 +6659,21 @@ function validate(prog, cfg) {
       if (!f) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${nm}」が # 画像 にありません（仮の画像で表示します）` });
       else if (!resolveFile(f)) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${f}」が読み込まれていません` });
     }
+  }
+  // 画面のその場の動作（アニメ・表示・隠す）と、# アニメ で動かす部品の名前
+  const known = new Set(["背景", "bg", "画面", "screen", ...Object.keys(cfg.chars)]);
+  for (const n of prog.nodes) if (n.type === "cmd" && n.name === "layer" && n.args[0]) known.add(n.args[0]);
+  for (const sc of Object.values(cfg.screens)) for (const it of sc.items) { if (it.part) known.add(it.part); if (it.opts.name) known.add(it.opts.name); }
+  for (const [name, sc] of Object.entries(cfg.screens)) {
+    const parts = new Set(sc.items.flatMap(it => [it.part, it.opts.name].filter(Boolean)));
+    for (const it of sc.items) for (const a of it.inline || []) {
+      if (a.type === "anime" && !cfg.animes[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: アニメ「${a.name}」が # アニメ にありません` });
+      if ((a.type === "show" || a.type === "hide") && !parts.has(a.part)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 部品「${a.part}」がこの画面にありません（画像の名前か 名前= を書きます）` });
+    }
+  }
+  for (const [name, an] of Object.entries(cfg.animes)) {
+    if (!an.steps.length) P.push({ file: "config", line: an.line, level: "warn", msg: `アニメ「${name}」に動きがありません` });
+    for (const st of an.steps) if (st.target && !known.has(st.target)) P.push({ file: "config", line: st.line, level: "warn", msg: `アニメ「${name}」: 「${st.target}」という部品・レイヤーが見つかりません（画面の画像の名前、名前=、@レイヤー の名前、背景・画面・キャラ）` });
   }
   // # UI の画像・フォント
   for (const k of UI_IMAGE_KEYS) {
@@ -7061,11 +7477,11 @@ const CMD_HELP = [
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
   ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
   ["レイヤー", "レイヤー 名前 画像 横= 縦= 拡大= 時間="], ["レイヤー消去", "レイヤー消去 名前"], ["画面", "画面 名前（# 画面）"],
-  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"], ["名前入力", "名前入力 変数 既定=名前 最大=8（確認=なし で確認を省く）"],
+  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"], ["名前入力", "名前入力 変数 既定=名前 最大=8（確認=なし で確認を省く）"], ["アニメ", "アニメ 名前（# アニメ）"],
 ];
 const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "終了", "でなければ", "ここまで", "タイマー停止", "回想終わり"]);
 const INLINE_HELP = [["待つ", "[待つ 500] 途中で止める"], ["v", "[v 001] この台詞のボイス"], ["効果音", "[効果音 名前]"], ["揺れ", "[揺れ]"], ["フラッシュ", "[フラッシュ]"], ["改行", "[改行]"]];
-const CONFIG_SECTIONS = ["キャラ", "背景", "BGM", "効果音", "動画", "画像", "CG", "場面", "画面", "ボイス", "UI", "文言", "設定"];
+const CONFIG_SECTIONS = ["キャラ", "背景", "BGM", "効果音", "動画", "アニメ", "画像", "CG", "場面", "画面", "ボイス", "UI", "文言", "設定"];
 
 const uniq = a => [...new Set(a.filter(Boolean))];
 function scenarioNames() {
@@ -7114,7 +7530,7 @@ function completionsFor(which, before) {
       bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
       chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, ...c.chars[toks[0]].costumes.filter(Boolean), "左", "中央", "右"] : ["左", "中央", "右"],
       hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
-      jump: k === 0 && N.labels, video: k === 0 && Object.keys(c.videos), scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
+      jump: k === 0 && N.labels, video: k === 0 && Object.keys(c.videos), anime: k === 0 && Object.keys(c.animes), scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
       set: k === 0 && N.vars, nameinput: k === 0 && N.vars, if: N.vars, elseif: N.vars,
     }[name];
@@ -7626,6 +8042,7 @@ const FEATURES = {
   parts: "立ち絵の重ね合わせ（体＋顔・服装）",
   video: "動画",
   nameinput: "名前入力",
+  anime: "アニメ（# アニメ）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -7639,6 +8056,7 @@ function detectFeatures(prog, cfg, u) {
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
+    if (c.name === "anime") { mark("anime", `@${c.head}（${where}）`); mark("layers", `@${c.head}（${where}。動きの仕組みを使う）`); }
     if (c.name === "nameinput") { mark("nameinput", `@${c.head}（${where}）`); mark("flags", `@${c.head}（${where}。入力した名前を変数に入れる）`); }
     if (c.name === "screen") {
       mark("screens", `@${c.head}（${where}）`);
@@ -7679,6 +8097,14 @@ function detectFeatures(prog, cfg, u) {
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
   if (cfg.settings.settingsScreen) mark("settings", "config.md の「設定画面」（初期値: あり）");
   for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
+    // 画面のその場の動作
+    for (const a of it.inline || []) {
+      const w = `画面「${nm}」の動作（config.md:${it.line}）`;
+      if (a.type === "anime") { mark("anime", w); mark("layers", `${w}。動きの仕組みを使う`); }
+      if (a.type === "set") mark("flags", w);
+      if (a.type === "se") mark("audio", w);
+    }
+    if (it.kind === "when") mark("flags", `画面「${nm}」の「いつ」（config.md:${it.line}）`);
     if (it.kind === "gallery") { mark("gallery", `画面「${nm}」のギャラリー`); if (on.has("screens")) mark("flags", `画面「${nm}」のギャラリー（見た CG の記録に使う）`); }
     if (it.kind === "slider" || (it.action && it.action.type === "settings")) mark("settings", `画面「${nm}」の${it.kind === "slider" ? "スライダー" : "設定ボタン"}`);
   }

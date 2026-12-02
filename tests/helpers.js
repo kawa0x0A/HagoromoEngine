@@ -91,10 +91,11 @@ async function advanceUntil(page, pred, { max = 30, scope = "#stage" } = {}) {
 }
 // 画面定義のボタンを押す（文言か aria-label で探す）
 const pressScreen = (page, text, scope = "#stage") => page.evaluate(([t, s]) => {
-  const b = [...document.querySelectorAll(`${s} .screen button`)].find(x => (x.textContent || x.getAttribute("aria-label")) === t);
+  const b = [...document.querySelectorAll(`${s} .screen button`)].find(x => !x.closest("[hidden]") && (x.textContent || x.getAttribute("aria-label")) === t);
   if (!b) throw new Error("button not found: " + t); b.click();
 }, [text, scope]);
-const screenButtons = (page, scope = "#stage") => page.$$eval(`${scope} .screen button`, bs => bs.map(x => x.textContent || x.getAttribute("aria-label")));
+// 画面の（見えている）ボタン。「もし」を満たさない部品は、隠したまま置いてある
+const screenButtons = (page, scope = "#stage") => page.$$eval(`${scope} .screen button`, bs => bs.filter(x => !x.closest("[hidden]")).map(x => x.textContent || x.getAttribute("aria-label")));
 const debugState = async page => (await page.innerText("#dbgState")).replace(/\s+/g, " ");
 
 module.exports = { ROOT, OUT, openEditor, setSources, png, wav, media, framePng, dummyPng, addAssets, exportGame, gameData,

@@ -861,3 +861,91 @@ test("表記のゆれ：項目ごとにオン・オフでき、config.md の # �
   await expect(page.locator("#problems")).toContainText("# 表記 の「句読点」はありません");
   expect(errors).toEqual([]);
 });
+
+test("アニメ：画面のボタンで部品を動かす・途中の連打は無視・いつ で抜ける・記録から再現・@アニメ", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["machine.png", png(64, 36, () => [40, 40, 60, 255])], ["lever.png", png(8, 24, () => [200, 60, 60, 255])],
+    ["gear.png", png(12, 12, () => [220, 200, 80, 255])], ["star.png", png(8, 8, () => [255, 255, 200, 255])]]);
+  await setSources(page, "@画面 機械\n戻った。\n@終了\n# クリア\nクリア！\n@終了\n# 星\n@レイヤー 星 star.png\n@アニメ ふわっと\n星が浮かんだ。",
+    `# 画像
+- 機械: machine.png
+- レバー: lever.png
+- 歯車: gear.png
+# 画面
+## 機械
+- 背景: 機械
+- 画像: レバー 横=60 縦=50 幅=5 中心=50,90
+- 画像: 歯車 横=30 縦=50 幅=8
+- ボタン: 引く 横=50 縦=88 → アニメ レバーを引く; 変数 回数 += 1
+- ボタン: 隠す 横=20 縦=88 → 隠す 歯車
+- いつ: 回数 >= 2 → クリア
+- ボタン: やめる 横=90 縦=10 → 戻る
+- ボタン: 星へ 横=90 縦=20 → 星
+# アニメ
+## レバーを引く
+- レバー: 回転=40 時間=500
+- 歯車: 回転+=90 時間=500 同時
+- レバー: 回転=0 時間=300
+## ふわっと
+- 星: 縦=30 時間=200
+## ゆらゆら（くりかえし）
+- レバー: 拡大=1.1 時間=200`);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop");
+  const lever = page.locator('#stage .screen img.scr-el').nth(0), gear = page.locator('#stage .screen img.scr-el').nth(1);
+  await expect(lever).toBeVisible();
+  expect(await lever.evaluate(e => e.style.transformOrigin)).toBe("50% 90%");
+  const rot = loc => loc.evaluate(e => (e.style.transform.match(/rotate\(([-\d.]+)deg\)/) || [])[1]);
+  await page.evaluate(() => { window.__ev = []; player.on(e => { if (e.type === "anime" || e.type === "screen-pick") window.__ev.push(e.type + ":" + (e.type === "anime" ? e.name : e.text)); }); });
+  await pressScreen(page, "引く");
+  await page.waitForTimeout(100);
+  expect(await rot(lever)).toBe("40");
+  await pressScreen(page, "引く"); // アニメの途中は、もう一度押しても反応しない
+  await expect.poll(() => rot(lever)).toBe("0");
+  expect(await rot(gear)).toBe("90");
+  expect(await page.evaluate(() => player.vars["回数"])).toBe(1);
+  // 隠す：画面を出ずにその場で
+  await pressScreen(page, "隠す");
+  await expect(gear).toBeHidden();
+  expect(await screenButtons(page)).toEqual(["引く", "隠す", "やめる", "星へ"]);
+  // 2回目でいつ（回数 >= 2）を満たし、クリアへ
+  await pressScreen(page, "引く");
+  await expect.poll(() => stageText(page), { timeout: 5000 }).toBe("クリア！");
+  expect(await page.evaluate(() => window.__ev)).toEqual(["screen-pick:引く", "anime:レバーを引く", "screen-pick:隠す", "screen-pick:引く", "anime:レバーを引く"]);
+  // 記録から再現：その場の操作もたどって同じ場所へ
+  const rec = await page.evaluate(() => player.report());
+  expect(rec.choices.filter(c => c.stay).length).toBe(3);
+  await page.evaluate(r => { compile(); player.replay(r, prog, cfg); }, rec);
+  await expect.poll(() => stageText(page), { timeout: 8000 }).toBe("クリア！");
+  expect(await page.evaluate(() => player.vars["回数"])).toBe(2);
+  // シナリオから @アニメ でレイヤーを動かす
+  await page.evaluate(() => player.jumpTo("星"));
+  await expect.poll(() => stageText(page), { timeout: 5000 }).toBe("星が浮かんだ。");
+  expect(await page.evaluate(() => player.layers.get("星").props.y)).toBe(30);
+  expect(errors).toEqual([]);
+});
+
+// docs/parts-tool.md の計算式：キャンバス W×H 上の部品の位置 (x, y, w, h) → 横・縦・幅、回転の中心 (px, py) → 中心
+test("部品の配置：外部ツールの計算式どおりに、元の絵と同じ位置・大きさに重なる", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  const W = 1920, H = 1080, x = 1150, y = 420, w = 80, h = 200, px = 1190, py = 600;
+  const r2 = v => Math.round(v * 100) / 100;
+  const 横 = r2((x + w / 2) / W * 100), 縦 = r2((y + h / 2) / H * 100), 幅 = r2(w / W * 100);
+  const 中心 = `${r2((px - x) / w * 100)},${r2((py - y) / h * 100)}`;
+  expect([横, 縦, 幅, 中心]).toEqual([61.98, 48.15, 4.17, "50,90"]);
+  await addAssets(page, [["bg.png", png(192, 108, () => [30, 30, 50, 255])], ["lever.png", png(8, 20, () => [200, 60, 60, 255])]]);
+  await setSources(page, "@画面 機械", `# 画像\n- 機械_背景: bg.png\n- 機械_レバー: lever.png\n# 画面\n## 機械\n- 背景: 機械_背景\n- 画像: 機械_レバー 名前=レバー 横=${横} 縦=${縦} 幅=${幅} 中心=${中心}\n- ボタン: 戻る 横=90 縦=90 → 戻る`);
+  await page.click("#playTop");
+  const lever = page.locator('#stage .screen img.scr-el');
+  await expect(lever).toBeVisible();
+  const [st, lv] = await Promise.all([page.locator("#stage").boundingBox(), lever.boundingBox()]);
+  const k = st.width / W; // 画面の 1px あたり
+  expect(Math.abs(lv.x - (st.x + x * k))).toBeLessThan(1.5);
+  expect(Math.abs(lv.y - (st.y + y * k))).toBeLessThan(1.5);
+  expect(Math.abs(lv.width - w * k)).toBeLessThan(1.5);
+  expect(Math.abs(lv.height - h * k)).toBeLessThan(1.5); // 高さは画像の縦横比から決まる（8:20 = 80:200）
+  expect(await lever.evaluate(e => e.style.transformOrigin)).toBe("50% 90%");
+  expect(errors).toEqual([]);
+});

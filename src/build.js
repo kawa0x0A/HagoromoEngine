@@ -21,6 +21,7 @@ const FEATURES = {
   parts: "立ち絵の重ね合わせ（体＋顔・服装）",
   video: "動画",
   nameinput: "名前入力",
+  anime: "アニメ（# アニメ）",
 };
 
 // どの機能を使っているかと、その理由（最初に見つかった場所）
@@ -34,6 +35,7 @@ function detectFeatures(prog, cfg, u) {
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
+    if (c.name === "anime") { mark("anime", `@${c.head}（${where}）`); mark("layers", `@${c.head}（${where}。動きの仕組みを使う）`); }
     if (c.name === "nameinput") { mark("nameinput", `@${c.head}（${where}）`); mark("flags", `@${c.head}（${where}。入力した名前を変数に入れる）`); }
     if (c.name === "screen") {
       mark("screens", `@${c.head}（${where}）`);
@@ -74,6 +76,14 @@ function detectFeatures(prog, cfg, u) {
   if (cfg.screens && cfg.screens["タイトル"]) mark("screens", `## タイトル の画面（config.md:${cfg.screens["タイトル"].line}）`);
   if (cfg.settings.settingsScreen) mark("settings", "config.md の「設定画面」（初期値: あり）");
   for (const [nm, sc] of Object.entries(cfg.screens || {})) for (const it of sc.items) {
+    // 画面のその場の動作
+    for (const a of it.inline || []) {
+      const w = `画面「${nm}」の動作（config.md:${it.line}）`;
+      if (a.type === "anime") { mark("anime", w); mark("layers", `${w}。動きの仕組みを使う`); }
+      if (a.type === "set") mark("flags", w);
+      if (a.type === "se") mark("audio", w);
+    }
+    if (it.kind === "when") mark("flags", `画面「${nm}」の「いつ」（config.md:${it.line}）`);
     if (it.kind === "gallery") { mark("gallery", `画面「${nm}」のギャラリー`); if (on.has("screens")) mark("flags", `画面「${nm}」のギャラリー（見た CG の記録に使う）`); }
     if (it.kind === "slider" || (it.action && it.action.type === "settings")) mark("settings", `画面「${nm}」の${it.kind === "slider" ? "スライダー" : "設定ボタン"}`);
   }

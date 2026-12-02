@@ -30,6 +30,7 @@ function validate(prog, cfg) {
       }
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "video": if (!a0) P.push({ file, line: c.line, level: "error", msg: "動画の名前がありません" }); else if (!cfg.videos[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `動画「${a0}」が config.md の # 動画 にありません` }); break;
+      case "anime": if (!a0) P.push({ file, line: c.line, level: "error", msg: "アニメの名前がありません" }); else if (!cfg.animes[c.args.join(" ")]) P.push({ file, line: c.line, level: "warn", msg: `アニメ「${c.args.join(" ")}」が config.md の # アニメ にありません` }); break;
       case "nameinput":
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "名前を入れる変数がありません（例：@名前入力 主人公 既定=ユウ）" });
         else if (c.opts.max != null && !(num(c.opts.max, 0) >= 1)) P.push({ file, line: c.line, level: "warn", msg: "最大は 1 以上の数で書いてください" });
@@ -94,6 +95,21 @@ function validate(prog, cfg) {
       if (!f) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${nm}」が # 画像 にありません（仮の画像で表示します）` });
       else if (!resolveFile(f)) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${f}」が読み込まれていません` });
     }
+  }
+  // 画面のその場の動作（アニメ・表示・隠す）と、# アニメ で動かす部品の名前
+  const known = new Set(["背景", "bg", "画面", "screen", ...Object.keys(cfg.chars)]);
+  for (const n of prog.nodes) if (n.type === "cmd" && n.name === "layer" && n.args[0]) known.add(n.args[0]);
+  for (const sc of Object.values(cfg.screens)) for (const it of sc.items) { if (it.part) known.add(it.part); if (it.opts.name) known.add(it.opts.name); }
+  for (const [name, sc] of Object.entries(cfg.screens)) {
+    const parts = new Set(sc.items.flatMap(it => [it.part, it.opts.name].filter(Boolean)));
+    for (const it of sc.items) for (const a of it.inline || []) {
+      if (a.type === "anime" && !cfg.animes[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: アニメ「${a.name}」が # アニメ にありません` });
+      if ((a.type === "show" || a.type === "hide") && !parts.has(a.part)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 部品「${a.part}」がこの画面にありません（画像の名前か 名前= を書きます）` });
+    }
+  }
+  for (const [name, an] of Object.entries(cfg.animes)) {
+    if (!an.steps.length) P.push({ file: "config", line: an.line, level: "warn", msg: `アニメ「${name}」に動きがありません` });
+    for (const st of an.steps) if (st.target && !known.has(st.target)) P.push({ file: "config", line: st.line, level: "warn", msg: `アニメ「${name}」: 「${st.target}」という部品・レイヤーが見つかりません（画面の画像の名前、名前=、@レイヤー の名前、背景・画面・キャラ）` });
   }
   // # UI の画像・フォント
   for (const k of UI_IMAGE_KEYS) {
