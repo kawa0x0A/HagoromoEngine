@@ -879,12 +879,13 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
         <tr><td>普通の行</td><td>地の文。1行で1クリック</td></tr>
         <tr><td><code>名前「台詞」</code></td><td>台詞。設定にいるキャラなら立ち絵も自動で表示し、話していないキャラは少し暗くなります</td></tr>
         <tr><td><code>名前(表情)「台詞」</code></td><td>表情を切り替えて台詞を表示</td></tr>
-        <tr><td><code>- 文言 → ラベル</code></td><td>選択肢。<code>-&gt;</code> や <code>[文言](#ラベル)</code> でも書けます。飛び先を省くと次の行へ進みます</td></tr>
+        <tr><td><code>- 文言 → ラベル</code><br><code>- 文言 -&gt; ラベル</code></td><td>選択肢。矢印は <code>→</code> <code>-&gt;</code> <code>=&gt;</code> <code>⇒</code> のどれでもよく、前後の空白はあってもなくても構いません。<code>[文言](#ラベル)</code> でも書けます。飛び先を省くと次の行へ進みます</td></tr>
         <tr><td><code>@場面 名前</code></td><td>config.md に登録したまとめ演出を実行</td></tr>
         <tr><td><code>// メモ</code>、<code>&lt;!-- メモ --&gt;</code></td><td>コメント</td></tr>
         <tr><td><code>｜漢字《かんじ》</code>、<code>漢字《かんじ》</code></td><td>ルビ。<code>｜</code>を省くと、直前に続く漢字に振ります</td></tr>
         <tr><td><code>[wait 500]</code> など</td><td>台詞の途中に入れる演出。<code>[揺れ]</code> <code>[flash]</code> <code>[改行]</code></td></tr>
       </table></div>
+      <p>矢印は、選択肢のほか <code>@もし 条件 -&gt; ラベル</code>、<code>@タイマー 10秒 -&gt; ラベル</code>、画面定義の <code>- ボタン: はじめる -&gt; 開始</code> でも、<code>→</code> <code>-&gt;</code> <code>=&gt;</code> <code>⇒</code> のどれを使っても同じです。</p>
       <h3>シナリオを複数のファイルに分ける</h3>
       <p>長い作品は、章ごとなどにファイルを分けられます。エディタの上の「＋ 追加」でファイルを足し、一覧から切り替えます。ファイルは <code>config.md</code> の <code># シナリオ</code> に書いた順につなげて、1本のシナリオとして動きます（ファイルを足すと自動で書き足します。書いていないファイルは最後につなげます）。</p>
       <pre><code># シナリオ
