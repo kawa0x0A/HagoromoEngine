@@ -196,7 +196,9 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .parts-box img.face:focus-visible { outline: 2px solid var(--accent); }
 .otable .lbl { margin-right: 4px; }
 
-.ref { overflow: auto; padding: 18px 20px 40px; line-height: 1.75; }
+/* 構成・素材・書き方：残りの高さに収めてスクロールする（中身が長くても、タブやファイルの欄を押し縮めない） */
+.ref { flex: 1 1 0; min-height: 0; overflow: auto; padding: 18px 20px 40px; line-height: 1.75; }
+.tabs, .filebar, .findbar { flex: none; }
 .ref h3 { font-size: 15px; margin: 22px 0 8px; }
 .ref h3:first-child { margin-top: 0; }
 .ref .ref-link { margin-bottom: 16px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-soft); color: var(--fg); max-width: none; }

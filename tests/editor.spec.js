@@ -899,8 +899,7 @@ test("アニメ：画面のボタンで部品を動かす・途中の連打は�
   const rot = loc => loc.evaluate(e => (e.style.transform.match(/rotate\(([-\d.]+)deg\)/) || [])[1]);
   await page.evaluate(() => { window.__ev = []; player.on(e => { if (e.type === "anime" || e.type === "screen-pick") window.__ev.push(e.type + ":" + (e.type === "anime" ? e.name : e.text)); }); });
   await pressScreen(page, "引く");
-  await page.waitForTimeout(100);
-  expect(await rot(lever)).toBe("40");
+  await expect.poll(() => rot(lever), { intervals: [20] }).toBe("40"); // 1行目の動き（500ms のあいだ 40 度へ）
   await pressScreen(page, "引く"); // アニメの途中は、もう一度押しても反応しない
   await expect.poll(() => rot(lever)).toBe("0");
   expect(await rot(gear)).toBe("90");
@@ -947,5 +946,20 @@ test("部品の配置：外部ツールの計算式どおりに、元の絵と�
   expect(Math.abs(lv.width - w * k)).toBeLessThan(1.5);
   expect(Math.abs(lv.height - h * k)).toBeLessThan(1.5); // 高さは画像の縦横比から決まる（8:20 = 80:200）
   expect(await lever.evaluate(e => e.style.transformOrigin)).toBe("50% 90%");
+  expect(errors).toEqual([]);
+});
+
+test("タブを切り替えても、タブの行は縮まず、構成・素材・書き方は欄の中でスクロールする", async ({ page }) => {
+  const errors = await openEditor(page);
+  const h = sel => page.locator(sel).evaluate(e => e.getBoundingClientRect().height);
+  const tabsH = await h(".tabs");
+  for (let k = 0; k < 2; k++) for (const t of ["outline", "assets", "ref", "scenario", "config"]) {
+    await page.click("#tab-" + t);
+    expect(Math.abs(await h(".tabs") - tabsH)).toBeLessThan(1);
+  }
+  await page.click("#tab-ref");
+  const ref = await page.locator("#ed-ref").evaluate(e => ({ sh: e.scrollHeight, ch: e.clientHeight, bottom: e.getBoundingClientRect().bottom }));
+  expect(ref.sh).toBeGreaterThan(ref.ch); // 長い中身は欄の中でスクロール
+  expect(ref.bottom).toBeLessThanOrEqual(await page.locator(".editor-pane").evaluate(e => e.getBoundingClientRect().bottom) + 1);
   expect(errors).toEqual([]);
 });
