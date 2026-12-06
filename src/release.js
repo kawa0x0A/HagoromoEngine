@@ -1,7 +1,8 @@
 
 // ---------- リリース版の検証（書き出したzipを読み込み、中のコードをそのまま動かす） ----------
 const MIME = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", avif: "image/avif", svg: "image/svg+xml",
-  mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac" };
+  mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac",
+  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime", ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2" };
 const mimeOf = name => MIME[(name.split(".").pop() || "").toLowerCase()] || "";
 const relTarget = {
   name: "リリース版",

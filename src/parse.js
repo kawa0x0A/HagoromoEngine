@@ -164,7 +164,7 @@ function parseXY(v) {
 }
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
   "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen",
-  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline" };
+  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline", "公開先": "host", host: "host" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -426,7 +426,7 @@ function parseScript(src) {
 
 function parseConfig(src) {
   const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
-    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -560,6 +560,12 @@ function parseConfig(src) {
       if (sk === "speed") cfg.settings.speed = Math.max(0, num(v, 35));
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
+      else if (sk === "host") {
+        // 公開先：書き出しで、その場所のファイル数・大きさの上限を確かめる
+        const h = /^(itch|itch\.io|イッチ)$/i.test(v) ? "itch" : /^(cloudflare|cloudflare\s*pages|クラウドフレア)$/i.test(v) ? "cloudflare" : /^(なし|指定なし|none|その他|github|github\s*pages)$/i.test(v) ? "" : null;
+        if (h === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `公開先「${v}」はわかりません（itch・cloudflare のどちらか）` });
+        else cfg.settings.host = h;
+      }
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
       else if (sk === "offline" || sk === "videoOffline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);

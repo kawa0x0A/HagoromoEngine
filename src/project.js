@@ -9,8 +9,9 @@ const SCN_DIR = "scenario";
 // ---- IndexedDB（フォルダの記憶） ----
 function idbOpen() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open("hagoromo-editor", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    const r = indexedDB.open("hagoromo-editor", 2);
+    // kv：作業フォルダの記憶など。assets：作業フォルダを使わないときに読み込んだ素材（パス → { path, file }）
+    r.onupgradeneeded = () => { for (const n of ["kv", "assets"]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
@@ -25,6 +26,36 @@ async function kvGet(k) {
     const db = await idbOpen();
     return await new Promise((res, rej) => { const r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   } catch { return undefined; }
+}
+
+// ---- ブラウザに保存した素材（スマホなど、作業フォルダを使えないとき） ----
+async function idbStore(mode, fn) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const t = db.transaction("assets", mode), st = t.objectStore("assets"); let out;
+    Promise.resolve(fn(st)).then(v => { out = v; });
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+async function saveBrowserAssets(list) {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 消されにくくする（ブラウザが認めたときだけ）
+    await idbStore("readwrite", st => { for (const { path, file } of list) st.put({ path, file }, path.toLowerCase()); });
+  } catch (e) { notify(`素材をブラウザに保存できませんでした（${e.message}）。容量が足りない可能性があります。`, "err"); }
+}
+async function loadBrowserAssets() {
+  try {
+    return await idbStore("readonly", st => new Promise((res, rej) => { const r = st.getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); }));
+  } catch { return []; }
+}
+async function clearBrowserAssets() { try { await idbStore("readwrite", st => { st.clear(); }); } catch {} }
+// 開いたとき：作業フォルダを開かなかったら、ブラウザに保存した素材を戻す
+async function restoreBrowserAssets() {
+  if (proj) return;
+  const list = (await loadBrowserAssets()).filter(x => x && x.file && x.path);
+  if (!list.length || proj) return;
+  addAssetEntries(list, { persist: false });
+  notify(`ブラウザに保存した素材 ${list.length}件を読み込みました。`);
 }
 
 // ---- ファイル操作 ----
@@ -88,7 +119,7 @@ async function rescanAssets(force) {
   new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
   assets.clear();
   for (const { path, file } of list) {
-    const entry = { url: URL.createObjectURL(file), file };
+    const entry = { url: URL.createObjectURL(file), file, path };
     assets.set(path.toLowerCase(), entry);
     const base = path.split("/").pop().toLowerCase();
     if (!assets.has(base)) assets.set(base, entry);
@@ -277,4 +308,90 @@ $("#openFolder").addEventListener("click", async () => {
   await openProject(dir);
 });
 $("#closeFolder").addEventListener("click", closeProject);
-if (fsSupported) kvGet("project").then(dir => { if (dir && dir.kind === "directory") openProject(dir, { ask: false }); });
+(fsSupported ? kvGet("project") : Promise.resolve(null)).then(async dir => {
+  if (dir && dir.kind === "directory" && await openProject(dir, { ask: false })) return;
+  await restoreBrowserAssets();
+});
+
+// ---- プロジェクトの zip：シナリオ・config.md・素材を、作業フォルダと同じ構成で1つにまとめる ----
+// スマホで作ったものをパソコンへ（またはその逆へ）持ち運ぶのに使う。パソコンでは展開すればそのまま作業フォルダになる
+function projectFiles() {
+  scnSave();
+  const out = [{ path: "config.md", data: edC.value }];
+  // シナリオ：scenario.md は直下、ほかは scenario/ フォルダ（作業フォルダと同じ）
+  for (const fi of scnOrdered()) { const f = SCN.files[fi]; out.push({ path: f.name === "scenario.md" ? "scenario.md" : `${SCN_DIR}/${f.name}`, data: f.text }); }
+  const seen = new Set();
+  for (const a of assets.values()) {
+    if (seen.has(a.file)) continue; seen.add(a.file);
+    out.push({ path: a.path || a.file.name, data: a.file });
+  }
+  return out;
+}
+async function saveProjectZip() {
+  if (typeof JSZip === "undefined") { notify("zip を作る部品を読み込めませんでした。ページを開き直してください。", "err"); return; }
+  const btn = $("#projSave"); btn.disabled = true;
+  try {
+    const zip = new JSZip(), files = projectFiles();
+    for (const f of files) zip.file(f.path, f.data, { compression: typeof f.data === "string" ? "DEFLATE" : "STORE" });
+    const blob = await zip.generateAsync({ type: "blob" });
+    const fname = (cfg.settings.title || "novel").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) + "_project.zip";
+    const dl = await getDownloads();
+    if (dl) await dl.save({ filename: fname, data: blob });
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.append(a); a.click(); a.remove(); }
+    notify(`プロジェクトを保存しました：${fname}（${mb(blob.size)}・シナリオ ${SCN.files.length}ファイル・素材 ${files.length - 1 - SCN.files.length}件）。別の端末では「プロジェクトを開く」で開けます。`);
+  } catch (e) {
+    if (e && e.code === "declined") notify("保存をキャンセルしました。");
+    else notify(`保存できませんでした（${(e && (e.code || e.message)) || "不明なエラー"}）`, "err");
+  } finally { btn.disabled = false; }
+}
+async function openProjectZip(file) {
+  if (typeof JSZip === "undefined") { notify("zip を読む部品を読み込めませんでした。ページを開き直してください。", "err"); return; }
+  let zip;
+  try { zip = await JSZip.loadAsync(file); } catch (e) { notify(`zip を開けませんでした（${e.message}）`, "err"); return; }
+  let names = Object.keys(zip.files).filter(n => !zip.files[n].dir && !n.split("/").some(p => p.startsWith(".") || p === "__MACOSX"));
+  // フォルダごと圧縮した zip は、いちばん上のフォルダを外して読む
+  const tops = new Set(names.map(n => n.split("/")[0]));
+  const strip = tops.size === 1 && names.every(n => n.includes("/")) ? [...tops][0] + "/" : "";
+  const rel = n => n.slice(strip.length);
+  const get = p => names.find(n => rel(n) === p);
+  const scnNames = names.filter(n => rel(n) === "scenario.md" || new RegExp(`^${SCN_DIR}/[^/]+\\.md$`, "i").test(rel(n)));
+  if (!get("config.md") && !scnNames.length) {
+    notify(get("index.html") ? "これは書き出したゲームの zip です。プロジェクトとして開くには「プロジェクトを保存」で作った zip を選んでください（書き出したゲームは「zip を検証」から読み込めます）。" : "プロジェクトの zip ではありません（config.md や scenario.md が入っていません）。", "err");
+    return;
+  }
+  if (proj) closeProject(); // 作業フォルダを開いていたら閉じて、ブラウザの中で続ける
+  const scn = [];
+  for (const n of scnNames) scn.push({ name: rel(n).split("/").pop(), text: await zip.files[n].async("string") });
+  scnSetFiles(scn.length ? scn : [{ name: "scenario.md", text: "" }]);
+  scnSave();
+  if (get("config.md")) { edC.value = await zip.files[get("config.md")].async("string"); store.set("hagoromo.config", edC.value); }
+  // 素材は入れ替える（ブラウザに保存した素材も、この zip の中身にする）
+  const list = [];
+  for (const n of names) {
+    const p = rel(n);
+    if (/\.(md|zip)$/i.test(p)) continue;
+    const blob = await zip.files[n].async("blob");
+    list.push({ path: p, file: new File([blob], p.split("/").pop(), { type: mimeOf(p) || "application/octet-stream" }) });
+  }
+  new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
+  assets.clear();
+  await clearBrowserAssets();
+  addAssetEntries(list, { persist: true, replay: false });
+  compile(); play(1, false);
+  notify(`プロジェクトを開きました：シナリオ ${scn.length}ファイル・素材 ${list.length}件。`);
+}
+$("#projSave").addEventListener("click", saveProjectZip);
+// 開くと今の内容が置き換わるので、2回押したときだけファイルを選ぶ
+let projOpenArmed = false;
+$("#projOpen").addEventListener("click", e => {
+  const b = e.currentTarget;
+  if (!projOpenArmed) {
+    projOpenArmed = true; b.textContent = "もう一度押すと開く（今の内容は置き換わります）";
+    setTimeout(() => { projOpenArmed = false; b.textContent = "プロジェクトを開く"; }, 3000);
+    return;
+  }
+  projOpenArmed = false; b.textContent = "プロジェクトを開く";
+  $("#projZip").click();
+});
+$("#projZip").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) openProjectZip(f); });
+

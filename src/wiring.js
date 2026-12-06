@@ -128,6 +128,7 @@ function renderAssets() {
     <p>シナリオと config.md から使っている機能を調べ、使わない機能はエンジンから外して書き出します。</p>
     <div id="buildInfo"></div>
     <h3>素材</h3>
+    ${typeof proj !== "undefined" && proj ? "" : `<p class="sub">読み込んだ素材は、このブラウザの中にも保存しています（開き直しても残ります）。別の端末へは「プロジェクトを保存」で持ち運べます。 <button type="button" class="btn sm" id="clearBrowserAssets">ブラウザに保存した素材を消す</button></p>`}
     <div class="stats">
       <div><span>使う素材</span><b>${u.used.size}件</b></div>
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
@@ -154,6 +155,15 @@ function renderAssets() {
     ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>`)}
   `;
   renderBuildInfo();
+  const cb = $("#clearBrowserAssets");
+  if (cb) cb.addEventListener("click", async () => {
+    if (!cb.dataset.armed) { cb.dataset.armed = "1"; cb.textContent = "もう一度押すと消す"; setTimeout(() => { delete cb.dataset.armed; cb.textContent = "ブラウザに保存した素材を消す"; }, 3000); return; }
+    await clearBrowserAssets();
+    new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
+    assets.clear(); updateAssetCount(); editorRes.clear();
+    notify("ブラウザに保存した素材を消しました。");
+    play(lastStartLine, true);
+  });
   renderVoiceInfo();
   renderPartsInfo();
   renderMediaInfo();
@@ -299,20 +309,31 @@ $("#fullscreen").addEventListener("click", async () => {
   $("#stage").focus();
 });
 
-function addAssets(files) {
-  for (const f of files) {
-    const entry = { url: URL.createObjectURL(f), file: f };
-    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/").toLowerCase();
-    const inner = rel.split("/").slice(1).join("/");
-    if (inner) assets.set(inner, entry);
-    assets.set(rel, entry);
-    assets.set(f.name.toLowerCase(), entry);
+// 素材を登録する。path は作業フォルダからの相対パス（フォルダごと読み込んだときは、いちばん上のフォルダを除いたもの）
+function addAssetEntries(list, { persist = true, replay = true } = {}) {
+  for (const { path, file } of list) {
+    const p = path.replace(/\\/g, "/"), entry = { url: URL.createObjectURL(file), file, path: p };
+    assets.set(p.toLowerCase(), entry);
+    const base = p.split("/").pop().toLowerCase();
+    if (!assets.has(base) || base === p.toLowerCase()) assets.set(base, entry);
   }
+  updateAssetCount();
+  // 作業フォルダを使っていないときは、ブラウザの中にも保存して、開き直しても残す（スマホ向け）
+  if (persist && !(typeof proj !== "undefined" && proj) && typeof saveBrowserAssets === "function") saveBrowserAssets(list);
+  editorRes.clear();
+  if (replay) play(lastStartLine, true);
+}
+function updateAssetCount() {
   const uniq = new Set([...assets.values()].map(a => a.file));
   let size = 0; uniq.forEach(f => { size += f.size; });
   $("#assetCount").textContent = `素材 ${uniq.size}件・${mb(size)}`;
-  editorRes.clear();
-  play(lastStartLine, true);
+}
+function addAssets(files) {
+  addAssetEntries([...files].map(f => {
+    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
+    const parts = rel.split("/");
+    return { path: parts.length > 1 ? parts.slice(1).join("/") : rel, file: f };
+  }));
 }
 $("#assetDir").addEventListener("change", e => addAssets(e.target.files));
 $("#assetFiles").addEventListener("change", e => addAssets(e.target.files));

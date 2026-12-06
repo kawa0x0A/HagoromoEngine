@@ -424,3 +424,34 @@ test("アニメ：書き出したゲームで、押せる画像・くりかえ�
   await expect.poll(() => stageText(game), { timeout: 5000 }).toBe("おしまい。");
   expect(errors).toEqual([]);
 });
+
+test("公開先：Cloudflare 向けにキャッシュの設定を入れ、上限を超える素材を知らせる。書き出した zip はプロジェクトとしては開けない", async ({ page }) => {
+  await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["road.png", dummyPng(1000)]]);
+  await setSources(page, "@背景 road.png\nおしまい。", "# 設定\n- タイトル: 公開先\n- 公開先: cloudflare");
+  await page.click("#tab-assets");
+  await expect(page.locator("#buildInfo")).toContainText("公開先：Cloudflare Pages（3ファイル");
+  await expect(page.locator("#buildInfo")).toContainText("上限の内に収まっています");
+  const out = await exportGame(page, "host-cf");
+  expect(Object.keys(out.zip.files).filter(n => !out.zip.files[n].dir).sort()).toEqual(expect.arrayContaining(["_headers", "index.html"]));
+  expect(await out.zip.files["_headers"].async("string")).toContain("/assets/*\n  Cache-Control: public, max-age=31536000, immutable");
+  expect(out.notice).toContain("公開先：Cloudflare Pages");
+  // 1ファイル 25MiB を超える素材
+  await addAssets(page, [["big.png", dummyPng(26 * 1048576)]]);
+  await setSources(page, "@背景 big.png\nおしまい。", null);
+  await page.click("#tab-assets");
+  await expect(page.locator("#buildInfo .host-ng")).toContainText("「big.png」が");
+  const out2 = await exportGame(page, "host-cf-big");
+  expect(out2.notice).toContain("Cloudflare Pages にはこのままでは上げられません");
+  // itch.io では _headers を入れない
+  await setSources(page, "@背景 road.png\nおしまい。", "# 設定\n- タイトル: 公開先\n- 公開先: itch");
+  const out3 = await exportGame(page, "host-itch");
+  expect(out3.zip.files["_headers"]).toBeUndefined();
+  expect(out3.notice).toContain("公開先：itch.io");
+  // 書き出したゲームの zip は、プロジェクトとしては開けないと知らせる
+  await page.click("#projOpen");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click("#projOpen")]);
+  await chooser.setFiles(out3.zipPath);
+  await expect(page.locator("#notice")).toContainText("これは書き出したゲームの zip です");
+});

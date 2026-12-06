@@ -963,3 +963,39 @@ test("タブを切り替えても、タブの行は縮まず、構成・素材�
   expect(ref.bottom).toBeLessThanOrEqual(await page.locator(".editor-pane").evaluate(e => e.getBoundingClientRect().bottom) + 1);
   expect(errors).toEqual([]);
 });
+
+test("スマホ作業：読み込んだ素材はブラウザに残り、プロジェクトを zip で保存して別の端末で開ける", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["road.png", png(8, 8, () => [120, 160, 200, 255])]]);
+  await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
+  // 開き直しても素材が残る
+  await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached();
+  await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
+  await expect(page.locator("#notice")).toContainText("ブラウザに保存した素材 1件");
+  // シナリオを2ファイルにして、プロジェクトを保存
+  await setSources(page, "# はじまり\n@背景 road.png\n一つ目。", "# 設定\n- タイトル: 持ち運び");
+  await page.click("#scnAdd"); await page.fill("#scnName", "02_続き.md"); await page.press("#scnName", "Enter");
+  await setSources(page, "二つ目。\n@終了");
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#projSave")]);
+  const zipPath = await dl.path();
+  const zip = await require("jszip").loadAsync(require("fs").readFileSync(zipPath));
+  expect(Object.keys(zip.files).filter(n => !zip.files[n].dir).sort()).toEqual(["config.md", "road.png", "scenario.md", "scenario/02_続き.md"]);
+  expect(await zip.files["scenario/02_続き.md"].async("string")).toBe("二つ目。\n@終了");
+  // 別の端末のつもりで、中身を消してから開く（2回押すとファイルを選ぶ）
+  await page.click("#resetSample"); await page.click("#resetSample");
+  await page.click("#tab-assets"); await page.click("#clearBrowserAssets"); await page.click("#clearBrowserAssets");
+  await expect(page.locator("#assetCount")).toHaveText(/素材 0件/);
+  await page.click("#projOpen");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click("#projOpen")]);
+  await chooser.setFiles(zipPath);
+  await expect(page.locator("#notice")).toContainText("プロジェクトを開きました：シナリオ 2ファイル・素材 1件");
+  expect(await page.$$eval("#scnFile option", os => os.map(o => o.textContent))).toEqual(["scenario.md", "02_続き.md"]);
+  expect(await page.inputValue("#src-config")).toContain("タイトル: 持ち運び");
+  await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
+  await expect.poll(() => page.evaluate(() => document.querySelector("#stage .bgimg") && document.querySelector("#stage .bgimg").style.backgroundImage)).toContain("blob:");
+  // 開いた素材もブラウザに残る
+  await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached();
+  await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
+  expect(errors).toEqual([]);
+});

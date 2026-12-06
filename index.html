@@ -279,6 +279,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .stats span { font-size: 12px; color: var(--muted); }
 .stats b { font-size: 20px; font-variant-numeric: tabular-nums; }
 .stats .warn b { color: var(--warn); }
+.host-ng { color: var(--err); font-size: 13px; }
 .ref h4 { font-size: 13px; margin: 14px 0 6px; color: var(--muted); font-weight: 500; }
 .atable th, .atable td:first-child { white-space: nowrap; }
 .atable td.n { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -838,6 +839,9 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
   <label class="layout-sel" title="エディタとプレビューの並べ方"><span>配置</span><select id="layoutSel" aria-label="画面の配置">
     <option value="auto">自動</option><option value="cols">左右</option><option value="rows">上下</option><option value="editor">エディタだけ</option><option value="preview">プレビューだけ</option>
   </select></label>
+  <button class="btn" id="projSave" type="button" title="シナリオ・config.md・素材を1つの zip に保存します（スマホとパソコンの間で持ち運べます）">プロジェクトを保存</button>
+  <button class="btn" id="projOpen" type="button" title="「プロジェクトを保存」で作った zip を開きます（今の内容は置き換わります）">プロジェクトを開く</button>
+  <input class="file-in" type="file" id="projZip" accept=".zip,application/zip">
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
@@ -1056,11 +1060,15 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p><b>台本の書き出し</b>：「構成」タブの「台本を書き出す」で、読み合わせ用の台本を作ります。台詞と地の文を並べ、背景・登場・BGM・効果音などの演出はト書き（かっこ書き）に、選択肢と分岐は流れがわかる形にします。テキストと、印刷しやすい HTML（行番号・ボイス ID つき）を選べます。</p>
       <h3>作業フォルダ</h3>
       <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code>（と <code>scenario/</code> フォルダの <code>.md</code>）と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
-      <p>Firefox や Safari、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込み、シナリオはブラウザの中に保存されます。</p>
+      <p>Firefox や Safari、スマホ、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込みます。シナリオ・config.md・読み込んだ素材はブラウザの中に保存され、開き直しても残ります（素材は「素材」タブの「ブラウザに保存した素材を消す」で消せます）。</p>
+      <h3>プロジェクトの保存と読み込み（スマホとパソコンの持ち運び）</h3>
+      <p>「プロジェクトを保存」で、シナリオのすべてのファイル・<code>config.md</code>・素材を、作業フォルダと同じ構成で1つの zip にします。別の端末で「プロジェクトを開く」を2回押して zip を選ぶと、続きから作れます（今の内容は置き換わります）。パソコンでは、zip を展開したフォルダを「作業フォルダを開く」で選んでも続けられます。</p>
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
       <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
+      <h3>公開先</h3>
+      <p><code># 設定</code> に <code>- 公開先: itch</code>（itch.io）か <code>- 公開先: cloudflare</code>（Cloudflare Pages）と書くと、書き出すときと「素材」タブで、その場所のファイル数・1ファイルの大きさの上限に収まっているかを確かめます。<code>cloudflare</code> では、素材を長くキャッシュする設定ファイル <code>_headers</code> も zip に入れます。公開の手順はリポジトリの <code>docs/publishing.md</code> にあります。</p>
       <h3>リリース版の検証</h3>
       <p>「zipを検証」で書き出したzipを読み込むと、その中のゲームをそのままのコードでプレビュー欄で動かします。デバッグパネルはリリース版につながり、状態・ログ・ジャンプ・通信の再現が使えます。エディタの内容が書き出し時と同じなら、実行中の行もハイライトされます。</p>
       <h3>プレビュー</h3>
@@ -1329,7 +1337,7 @@ function parseXY(v) {
 }
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
   "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen",
-  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline" };
+  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline", "公開先": "host", host: "host" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -1586,7 +1594,7 @@ function parseScript(src) {
 
 function parseConfig(src) {
   const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
-    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -1720,6 +1728,12 @@ function parseConfig(src) {
       if (sk === "speed") cfg.settings.speed = Math.max(0, num(v, 35));
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
+      else if (sk === "host") {
+        // 公開先：書き出しで、その場所のファイル数・大きさの上限を確かめる
+        const h = /^(itch|itch\.io|イッチ)$/i.test(v) ? "itch" : /^(cloudflare|cloudflare\s*pages|クラウドフレア)$/i.test(v) ? "cloudflare" : /^(なし|指定なし|none|その他|github|github\s*pages)$/i.test(v) ? "" : null;
+        if (h === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `公開先「${v}」はわかりません（itch・cloudflare のどちらか）` });
+        else cfg.settings.host = h;
+      }
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
       else if (sk === "offline" || sk === "videoOffline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
@@ -3917,7 +3931,7 @@ function parseXY(v) {
 }
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
   "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen",
-  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline" };
+  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline", "公開先": "host", host: "host" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -4179,7 +4193,7 @@ function parseScript(src) {
 
 function parseConfig(src) {
   const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
-    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -4313,6 +4327,12 @@ function parseConfig(src) {
       if (sk === "speed") cfg.settings.speed = Math.max(0, num(v, 35));
       else if (sk === "title") cfg.settings.title = v;
       else if (sk === "lang") cfg.settings.lang = v || "ja";
+      else if (sk === "host") {
+        // 公開先：書き出しで、その場所のファイル数・大きさの上限を確かめる
+        const h = /^(itch|itch\.io|イッチ)$/i.test(v) ? "itch" : /^(cloudflare|cloudflare\s*pages|クラウドフレア)$/i.test(v) ? "cloudflare" : /^(なし|指定なし|none|その他|github|github\s*pages)$/i.test(v) ? "" : null;
+        if (h === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `公開先「${v}」はわかりません（itch・cloudflare のどちらか）` });
+        else cfg.settings.host = h;
+      }
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
       else if (sk === "offline" || sk === "videoOffline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {
         const b = parseBool(v, null);
@@ -7053,6 +7073,7 @@ function renderAssets() {
     <p>シナリオと config.md から使っている機能を調べ、使わない機能はエンジンから外して書き出します。</p>
     <div id="buildInfo"></div>
     <h3>素材</h3>
+    ${typeof proj !== "undefined" && proj ? "" : `<p class="sub">読み込んだ素材は、このブラウザの中にも保存しています（開き直しても残ります）。別の端末へは「プロジェクトを保存」で持ち運べます。 <button type="button" class="btn sm" id="clearBrowserAssets">ブラウザに保存した素材を消す</button></p>`}
     <div class="stats">
       <div><span>使う素材</span><b>${u.used.size}件</b></div>
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
@@ -7079,6 +7100,15 @@ function renderAssets() {
     ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>`)}
   `;
   renderBuildInfo();
+  const cb = $("#clearBrowserAssets");
+  if (cb) cb.addEventListener("click", async () => {
+    if (!cb.dataset.armed) { cb.dataset.armed = "1"; cb.textContent = "もう一度押すと消す"; setTimeout(() => { delete cb.dataset.armed; cb.textContent = "ブラウザに保存した素材を消す"; }, 3000); return; }
+    await clearBrowserAssets();
+    new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
+    assets.clear(); updateAssetCount(); editorRes.clear();
+    notify("ブラウザに保存した素材を消しました。");
+    play(lastStartLine, true);
+  });
   renderVoiceInfo();
   renderPartsInfo();
   renderMediaInfo();
@@ -7224,20 +7254,31 @@ $("#fullscreen").addEventListener("click", async () => {
   $("#stage").focus();
 });
 
-function addAssets(files) {
-  for (const f of files) {
-    const entry = { url: URL.createObjectURL(f), file: f };
-    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/").toLowerCase();
-    const inner = rel.split("/").slice(1).join("/");
-    if (inner) assets.set(inner, entry);
-    assets.set(rel, entry);
-    assets.set(f.name.toLowerCase(), entry);
+// 素材を登録する。path は作業フォルダからの相対パス（フォルダごと読み込んだときは、いちばん上のフォルダを除いたもの）
+function addAssetEntries(list, { persist = true, replay = true } = {}) {
+  for (const { path, file } of list) {
+    const p = path.replace(/\\/g, "/"), entry = { url: URL.createObjectURL(file), file, path: p };
+    assets.set(p.toLowerCase(), entry);
+    const base = p.split("/").pop().toLowerCase();
+    if (!assets.has(base) || base === p.toLowerCase()) assets.set(base, entry);
   }
+  updateAssetCount();
+  // 作業フォルダを使っていないときは、ブラウザの中にも保存して、開き直しても残す（スマホ向け）
+  if (persist && !(typeof proj !== "undefined" && proj) && typeof saveBrowserAssets === "function") saveBrowserAssets(list);
+  editorRes.clear();
+  if (replay) play(lastStartLine, true);
+}
+function updateAssetCount() {
   const uniq = new Set([...assets.values()].map(a => a.file));
   let size = 0; uniq.forEach(f => { size += f.size; });
   $("#assetCount").textContent = `素材 ${uniq.size}件・${mb(size)}`;
-  editorRes.clear();
-  play(lastStartLine, true);
+}
+function addAssets(files) {
+  addAssetEntries([...files].map(f => {
+    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
+    const parts = rel.split("/");
+    return { path: parts.length > 1 ? parts.slice(1).join("/") : rel, file: f };
+  }));
 }
 $("#assetDir").addEventListener("change", e => addAssets(e.target.files));
 $("#assetFiles").addEventListener("change", e => addAssets(e.target.files));
@@ -8047,6 +8088,37 @@ const FEATURES = {
   anime: "アニメ（# アニメ）",
 };
 
+// ---- 公開先：ファイル数・大きさの上限（2026年12月時点の案内。変わることがあるので、公開前に各サービスの案内も確かめる） ----
+const MiB = 1048576;
+const HOSTS = {
+  itch: { name: "itch.io", maxFiles: 1000, maxFile: 200 * MiB, maxTotal: 500 * MiB,
+    note: "HTML5 のゲームとして zip をそのまま上げます。全画面ボタンは、ページの設定の「Embed options」で「Fullscreen button」をオンにします" },
+  cloudflare: { name: "Cloudflare Pages", maxFiles: 20000, maxFile: 25 * MiB, maxTotal: Infinity,
+    note: "zip を展開したフォルダを上げます（ブラウザからのドラッグ＆ドロップは 1,000 ファイルまで。多いときは Wrangler を使います）。素材を長くキャッシュする設定ファイル _headers を入れます" },
+};
+// 書き出す素材（同じ中身は1つにまとまる）を公開先の上限と比べる
+function hostCheck(host, u) {
+  const H = HOSTS[host]; if (!H) return null;
+  const files = new Map();
+  for (const p of u.used.keys()) { const f = resolveFile(p); if (f) files.set(f, p); }
+  const count = files.size + 1 + (host === "cloudflare" ? 1 : 0); // + index.html（と _headers）
+  let total = 0; const big = [];
+  for (const [f, p] of files) { total += f.size; if (f.size > H.maxFile) big.push({ path: p, size: f.size }); }
+  const problems = [];
+  if (count > H.maxFiles) problems.push(`ファイルが ${count.toLocaleString()}個あり、${H.name} の上限（${H.maxFiles.toLocaleString()}個）を超えます`);
+  for (const b of big) problems.push(`「${b.path}」が ${mb(b.size)} あり、1ファイルの上限（${mb(H.maxFile)}）を超えます`);
+  if (total > H.maxTotal) problems.push(`素材が合わせて ${mb(total)} あり、${H.name} の目安（${mb(H.maxTotal)}）を超えます`);
+  return { host: H, count, total, problems };
+}
+// Cloudflare Pages：素材は中身から作った名前なので長くキャッシュし、index.html は毎回確かめる
+const CF_HEADERS = `/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+`;
+
 // どの機能を使っているかと、その理由（最初に見つかった場所）
 function detectFeatures(prog, cfg, u) {
   const on = new Set(), why = {};
@@ -8287,6 +8359,7 @@ async function exportGame() {
     const zip = new JSZip();
     for (const [name, f] of b.files) zip.file("assets/" + name, f, { compression: "STORE" });
     zip.file("index.html", b.html);
+    if (cfg.settings.host === "cloudflare") zip.file("_headers", CF_HEADERS);
     const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
     const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + ".zip";
     const dl = await getDownloads();
@@ -8298,7 +8371,9 @@ async function exportGame() {
     const feats = [...b.det.on].map(f => FEATURES[f]).join("・") || "基本機能のみ";
     const fi = b.fontInfo;
     const fontNote = !fi ? "" : fi.error ? `。フォントを絞り込めなかったため、そのまま入れました（${fi.error}）` : `。フォントは ${fi.chars}文字に絞って ${mb(fi.orig)} → ${mb(fi.size)}`;
-    notify(`書き出しました：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
+    const hc = hostCheck(cfg.settings.host, b.u);
+    if (hc && hc.problems.length) { notify(`書き出しましたが、${hc.host.name} にはこのままでは上げられません：${hc.problems.join("。")}`, "err"); return; }
+    notify(`書き出しました${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
       (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote);
   } catch (e) {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
@@ -8318,6 +8393,11 @@ async function renderBuildInfo() {
     const [full, cut] = [stripFeatures($("#hagoromo-engine-src").textContent, all), stripFeatures($("#hagoromo-engine-src").textContent, det.on)];
     const rows = Object.entries(FEATURES).map(([k, name]) => `<tr class="${det.on.has(k) ? "" : "off"}"><td>${det.on.has(k) ? "入れる" : "外す"}</td><td>${esc(name)}</td><td class="sub2">${det.on.has(k) ? esc(det.why[k]) : "使っていません"}</td></tr>`).join("");
     box.innerHTML = `<div class="tw"><table class="ftable"><tr><th></th><th>機能</th><th>理由</th></tr>${rows}</table></div>
+      ${(() => {
+        const hc = hostCheck(cfg.settings.host, u);
+        if (!hc) return `<p class="sub">公開先は決めていません。<code># 設定</code> に <code>- 公開先: itch</code> か <code>- 公開先: cloudflare</code> と書くと、その場所のファイル数・大きさの上限を確かめます。</p>`;
+        return `<p class="${hc.problems.length ? "host-ng" : "sub"}">公開先：${hc.host.name}（${hc.count.toLocaleString()}ファイル・素材 ${mb(hc.total)}）。${hc.problems.length ? "上限を超えています：" + hc.problems.map(esc).join("。") : "上限の内に収まっています。"}${esc(hc.host.note)}。</p>`;
+      })()}
       <p class="sub" id="buildSize">エンジン本体（スクリプト）: ${mb(byteLen(cut))}（全機能では ${mb(byteLen(full))}）${cfg.settings.minify ? "・書き出し時にさらに圧縮します" : ""}</p>`;
     const [gc, gf] = await Promise.all([gzipLen(cut), gzipLen(full)]);
     if (seq === buildInfoSeq && gc != null) $("#buildSize").textContent += `。通信時の圧縮後はおよそ ${mb(gc)}（全機能では ${mb(gf)}）`;
@@ -8845,7 +8925,8 @@ showDock(store.get("hagoromo.dock") === "debug" ? "debug" : "problems");
 
 // ---------- リリース版の検証（書き出したzipを読み込み、中のコードをそのまま動かす） ----------
 const MIME = { webp: "image/webp", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", avif: "image/avif", svg: "image/svg+xml",
-  mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac" };
+  mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", ogg: "audio/ogg", oga: "audio/ogg", opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac",
+  mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mov: "video/quicktime", ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2" };
 const mimeOf = name => MIME[(name.split(".").pop() || "").toLowerCase()] || "";
 const relTarget = {
   name: "リリース版",
@@ -9009,8 +9090,9 @@ const SCN_DIR = "scenario";
 // ---- IndexedDB（フォルダの記憶） ----
 function idbOpen() {
   return new Promise((res, rej) => {
-    const r = indexedDB.open("hagoromo-editor", 1);
-    r.onupgradeneeded = () => r.result.createObjectStore("kv");
+    const r = indexedDB.open("hagoromo-editor", 2);
+    // kv：作業フォルダの記憶など。assets：作業フォルダを使わないときに読み込んだ素材（パス → { path, file }）
+    r.onupgradeneeded = () => { for (const n of ["kv", "assets"]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); };
     r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
   });
 }
@@ -9025,6 +9107,36 @@ async function kvGet(k) {
     const db = await idbOpen();
     return await new Promise((res, rej) => { const r = db.transaction("kv").objectStore("kv").get(k); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
   } catch { return undefined; }
+}
+
+// ---- ブラウザに保存した素材（スマホなど、作業フォルダを使えないとき） ----
+async function idbStore(mode, fn) {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const t = db.transaction("assets", mode), st = t.objectStore("assets"); let out;
+    Promise.resolve(fn(st)).then(v => { out = v; });
+    t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+async function saveBrowserAssets(list) {
+  try {
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); // 消されにくくする（ブラウザが認めたときだけ）
+    await idbStore("readwrite", st => { for (const { path, file } of list) st.put({ path, file }, path.toLowerCase()); });
+  } catch (e) { notify(`素材をブラウザに保存できませんでした（${e.message}）。容量が足りない可能性があります。`, "err"); }
+}
+async function loadBrowserAssets() {
+  try {
+    return await idbStore("readonly", st => new Promise((res, rej) => { const r = st.getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); }));
+  } catch { return []; }
+}
+async function clearBrowserAssets() { try { await idbStore("readwrite", st => { st.clear(); }); } catch {} }
+// 開いたとき：作業フォルダを開かなかったら、ブラウザに保存した素材を戻す
+async function restoreBrowserAssets() {
+  if (proj) return;
+  const list = (await loadBrowserAssets()).filter(x => x && x.file && x.path);
+  if (!list.length || proj) return;
+  addAssetEntries(list, { persist: false });
+  notify(`ブラウザに保存した素材 ${list.length}件を読み込みました。`);
 }
 
 // ---- ファイル操作 ----
@@ -9088,7 +9200,7 @@ async function rescanAssets(force) {
   new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
   assets.clear();
   for (const { path, file } of list) {
-    const entry = { url: URL.createObjectURL(file), file };
+    const entry = { url: URL.createObjectURL(file), file, path };
     assets.set(path.toLowerCase(), entry);
     const base = path.split("/").pop().toLowerCase();
     if (!assets.has(base)) assets.set(base, entry);
@@ -9277,7 +9389,93 @@ $("#openFolder").addEventListener("click", async () => {
   await openProject(dir);
 });
 $("#closeFolder").addEventListener("click", closeProject);
-if (fsSupported) kvGet("project").then(dir => { if (dir && dir.kind === "directory") openProject(dir, { ask: false }); });
+(fsSupported ? kvGet("project") : Promise.resolve(null)).then(async dir => {
+  if (dir && dir.kind === "directory" && await openProject(dir, { ask: false })) return;
+  await restoreBrowserAssets();
+});
+
+// ---- プロジェクトの zip：シナリオ・config.md・素材を、作業フォルダと同じ構成で1つにまとめる ----
+// スマホで作ったものをパソコンへ（またはその逆へ）持ち運ぶのに使う。パソコンでは展開すればそのまま作業フォルダになる
+function projectFiles() {
+  scnSave();
+  const out = [{ path: "config.md", data: edC.value }];
+  // シナリオ：scenario.md は直下、ほかは scenario/ フォルダ（作業フォルダと同じ）
+  for (const fi of scnOrdered()) { const f = SCN.files[fi]; out.push({ path: f.name === "scenario.md" ? "scenario.md" : `${SCN_DIR}/${f.name}`, data: f.text }); }
+  const seen = new Set();
+  for (const a of assets.values()) {
+    if (seen.has(a.file)) continue; seen.add(a.file);
+    out.push({ path: a.path || a.file.name, data: a.file });
+  }
+  return out;
+}
+async function saveProjectZip() {
+  if (typeof JSZip === "undefined") { notify("zip を作る部品を読み込めませんでした。ページを開き直してください。", "err"); return; }
+  const btn = $("#projSave"); btn.disabled = true;
+  try {
+    const zip = new JSZip(), files = projectFiles();
+    for (const f of files) zip.file(f.path, f.data, { compression: typeof f.data === "string" ? "DEFLATE" : "STORE" });
+    const blob = await zip.generateAsync({ type: "blob" });
+    const fname = (cfg.settings.title || "novel").replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) + "_project.zip";
+    const dl = await getDownloads();
+    if (dl) await dl.save({ filename: fname, data: blob });
+    else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = fname; document.body.append(a); a.click(); a.remove(); }
+    notify(`プロジェクトを保存しました：${fname}（${mb(blob.size)}・シナリオ ${SCN.files.length}ファイル・素材 ${files.length - 1 - SCN.files.length}件）。別の端末では「プロジェクトを開く」で開けます。`);
+  } catch (e) {
+    if (e && e.code === "declined") notify("保存をキャンセルしました。");
+    else notify(`保存できませんでした（${(e && (e.code || e.message)) || "不明なエラー"}）`, "err");
+  } finally { btn.disabled = false; }
+}
+async function openProjectZip(file) {
+  if (typeof JSZip === "undefined") { notify("zip を読む部品を読み込めませんでした。ページを開き直してください。", "err"); return; }
+  let zip;
+  try { zip = await JSZip.loadAsync(file); } catch (e) { notify(`zip を開けませんでした（${e.message}）`, "err"); return; }
+  let names = Object.keys(zip.files).filter(n => !zip.files[n].dir && !n.split("/").some(p => p.startsWith(".") || p === "__MACOSX"));
+  // フォルダごと圧縮した zip は、いちばん上のフォルダを外して読む
+  const tops = new Set(names.map(n => n.split("/")[0]));
+  const strip = tops.size === 1 && names.every(n => n.includes("/")) ? [...tops][0] + "/" : "";
+  const rel = n => n.slice(strip.length);
+  const get = p => names.find(n => rel(n) === p);
+  const scnNames = names.filter(n => rel(n) === "scenario.md" || new RegExp(`^${SCN_DIR}/[^/]+\\.md$`, "i").test(rel(n)));
+  if (!get("config.md") && !scnNames.length) {
+    notify(get("index.html") ? "これは書き出したゲームの zip です。プロジェクトとして開くには「プロジェクトを保存」で作った zip を選んでください（書き出したゲームは「zip を検証」から読み込めます）。" : "プロジェクトの zip ではありません（config.md や scenario.md が入っていません）。", "err");
+    return;
+  }
+  if (proj) closeProject(); // 作業フォルダを開いていたら閉じて、ブラウザの中で続ける
+  const scn = [];
+  for (const n of scnNames) scn.push({ name: rel(n).split("/").pop(), text: await zip.files[n].async("string") });
+  scnSetFiles(scn.length ? scn : [{ name: "scenario.md", text: "" }]);
+  scnSave();
+  if (get("config.md")) { edC.value = await zip.files[get("config.md")].async("string"); store.set("hagoromo.config", edC.value); }
+  // 素材は入れ替える（ブラウザに保存した素材も、この zip の中身にする）
+  const list = [];
+  for (const n of names) {
+    const p = rel(n);
+    if (/\.(md|zip)$/i.test(p)) continue;
+    const blob = await zip.files[n].async("blob");
+    list.push({ path: p, file: new File([blob], p.split("/").pop(), { type: mimeOf(p) || "application/octet-stream" }) });
+  }
+  new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
+  assets.clear();
+  await clearBrowserAssets();
+  addAssetEntries(list, { persist: true, replay: false });
+  compile(); play(1, false);
+  notify(`プロジェクトを開きました：シナリオ ${scn.length}ファイル・素材 ${list.length}件。`);
+}
+$("#projSave").addEventListener("click", saveProjectZip);
+// 開くと今の内容が置き換わるので、2回押したときだけファイルを選ぶ
+let projOpenArmed = false;
+$("#projOpen").addEventListener("click", e => {
+  const b = e.currentTarget;
+  if (!projOpenArmed) {
+    projOpenArmed = true; b.textContent = "もう一度押すと開く（今の内容は置き換わります）";
+    setTimeout(() => { projOpenArmed = false; b.textContent = "プロジェクトを開く"; }, 3000);
+    return;
+  }
+  projOpenArmed = false; b.textContent = "プロジェクトを開く";
+  $("#projZip").click();
+});
+$("#projZip").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) openProjectZip(f); });
+
 
 showTab("scenario");
 play(1, false);

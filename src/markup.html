@@ -11,6 +11,9 @@
   <label class="layout-sel" title="エディタとプレビューの並べ方"><span>配置</span><select id="layoutSel" aria-label="画面の配置">
     <option value="auto">自動</option><option value="cols">左右</option><option value="rows">上下</option><option value="editor">エディタだけ</option><option value="preview">プレビューだけ</option>
   </select></label>
+  <button class="btn" id="projSave" type="button" title="シナリオ・config.md・素材を1つの zip に保存します（スマホとパソコンの間で持ち運べます）">プロジェクトを保存</button>
+  <button class="btn" id="projOpen" type="button" title="「プロジェクトを保存」で作った zip を開きます（今の内容は置き換わります）">プロジェクトを開く</button>
+  <input class="file-in" type="file" id="projZip" accept=".zip,application/zip">
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
@@ -229,11 +232,15 @@
       <p><b>台本の書き出し</b>：「構成」タブの「台本を書き出す」で、読み合わせ用の台本を作ります。台詞と地の文を並べ、背景・登場・BGM・効果音などの演出はト書き（かっこ書き）に、選択肢と分岐は流れがわかる形にします。テキストと、印刷しやすい HTML（行番号・ボイス ID つき）を選べます。</p>
       <h3>作業フォルダ</h3>
       <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code>（と <code>scenario/</code> フォルダの <code>.md</code>）と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
-      <p>Firefox や Safari、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込み、シナリオはブラウザの中に保存されます。</p>
+      <p>Firefox や Safari、スマホ、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込みます。シナリオ・config.md・読み込んだ素材はブラウザの中に保存され、開き直しても残ります（素材は「素材」タブの「ブラウザに保存した素材を消す」で消せます）。</p>
+      <h3>プロジェクトの保存と読み込み（スマホとパソコンの持ち運び）</h3>
+      <p>「プロジェクトを保存」で、シナリオのすべてのファイル・<code>config.md</code>・素材を、作業フォルダと同じ構成で1つの zip にします。別の端末で「プロジェクトを開く」を2回押して zip を選ぶと、続きから作れます（今の内容は置き換わります）。パソコンでは、zip を展開したフォルダを「作業フォルダを開く」で選んでも続けられます。</p>
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
       <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
+      <h3>公開先</h3>
+      <p><code># 設定</code> に <code>- 公開先: itch</code>（itch.io）か <code>- 公開先: cloudflare</code>（Cloudflare Pages）と書くと、書き出すときと「素材」タブで、その場所のファイル数・1ファイルの大きさの上限に収まっているかを確かめます。<code>cloudflare</code> では、素材を長くキャッシュする設定ファイル <code>_headers</code> も zip に入れます。公開の手順はリポジトリの <code>docs/publishing.md</code> にあります。</p>
       <h3>リリース版の検証</h3>
       <p>「zipを検証」で書き出したzipを読み込むと、その中のゲームをそのままのコードでプレビュー欄で動かします。デバッグパネルはリリース版につながり、状態・ログ・ジャンプ・通信の再現が使えます。エディタの内容が書き出し時と同じなら、実行中の行もハイライトされます。</p>
       <h3>プレビュー</h3>

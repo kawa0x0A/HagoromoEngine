@@ -24,6 +24,37 @@ const FEATURES = {
   anime: "アニメ（# アニメ）",
 };
 
+// ---- 公開先：ファイル数・大きさの上限（2026年12月時点の案内。変わることがあるので、公開前に各サービスの案内も確かめる） ----
+const MiB = 1048576;
+const HOSTS = {
+  itch: { name: "itch.io", maxFiles: 1000, maxFile: 200 * MiB, maxTotal: 500 * MiB,
+    note: "HTML5 のゲームとして zip をそのまま上げます。全画面ボタンは、ページの設定の「Embed options」で「Fullscreen button」をオンにします" },
+  cloudflare: { name: "Cloudflare Pages", maxFiles: 20000, maxFile: 25 * MiB, maxTotal: Infinity,
+    note: "zip を展開したフォルダを上げます（ブラウザからのドラッグ＆ドロップは 1,000 ファイルまで。多いときは Wrangler を使います）。素材を長くキャッシュする設定ファイル _headers を入れます" },
+};
+// 書き出す素材（同じ中身は1つにまとまる）を公開先の上限と比べる
+function hostCheck(host, u) {
+  const H = HOSTS[host]; if (!H) return null;
+  const files = new Map();
+  for (const p of u.used.keys()) { const f = resolveFile(p); if (f) files.set(f, p); }
+  const count = files.size + 1 + (host === "cloudflare" ? 1 : 0); // + index.html（と _headers）
+  let total = 0; const big = [];
+  for (const [f, p] of files) { total += f.size; if (f.size > H.maxFile) big.push({ path: p, size: f.size }); }
+  const problems = [];
+  if (count > H.maxFiles) problems.push(`ファイルが ${count.toLocaleString()}個あり、${H.name} の上限（${H.maxFiles.toLocaleString()}個）を超えます`);
+  for (const b of big) problems.push(`「${b.path}」が ${mb(b.size)} あり、1ファイルの上限（${mb(H.maxFile)}）を超えます`);
+  if (total > H.maxTotal) problems.push(`素材が合わせて ${mb(total)} あり、${H.name} の目安（${mb(H.maxTotal)}）を超えます`);
+  return { host: H, count, total, problems };
+}
+// Cloudflare Pages：素材は中身から作った名前なので長くキャッシュし、index.html は毎回確かめる
+const CF_HEADERS = `/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+`;
+
 // どの機能を使っているかと、その理由（最初に見つかった場所）
 function detectFeatures(prog, cfg, u) {
   const on = new Set(), why = {};
@@ -264,6 +295,7 @@ async function exportGame() {
     const zip = new JSZip();
     for (const [name, f] of b.files) zip.file("assets/" + name, f, { compression: "STORE" });
     zip.file("index.html", b.html);
+    if (cfg.settings.host === "cloudflare") zip.file("_headers", CF_HEADERS);
     const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
     const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + ".zip";
     const dl = await getDownloads();
@@ -275,7 +307,9 @@ async function exportGame() {
     const feats = [...b.det.on].map(f => FEATURES[f]).join("・") || "基本機能のみ";
     const fi = b.fontInfo;
     const fontNote = !fi ? "" : fi.error ? `。フォントを絞り込めなかったため、そのまま入れました（${fi.error}）` : `。フォントは ${fi.chars}文字に絞って ${mb(fi.orig)} → ${mb(fi.size)}`;
-    notify(`書き出しました：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
+    const hc = hostCheck(cfg.settings.host, b.u);
+    if (hc && hc.problems.length) { notify(`書き出しましたが、${hc.host.name} にはこのままでは上げられません：${hc.problems.join("。")}`, "err"); return; }
+    notify(`書き出しました${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
       (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote);
   } catch (e) {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
@@ -295,6 +329,11 @@ async function renderBuildInfo() {
     const [full, cut] = [stripFeatures($("#hagoromo-engine-src").textContent, all), stripFeatures($("#hagoromo-engine-src").textContent, det.on)];
     const rows = Object.entries(FEATURES).map(([k, name]) => `<tr class="${det.on.has(k) ? "" : "off"}"><td>${det.on.has(k) ? "入れる" : "外す"}</td><td>${esc(name)}</td><td class="sub2">${det.on.has(k) ? esc(det.why[k]) : "使っていません"}</td></tr>`).join("");
     box.innerHTML = `<div class="tw"><table class="ftable"><tr><th></th><th>機能</th><th>理由</th></tr>${rows}</table></div>
+      ${(() => {
+        const hc = hostCheck(cfg.settings.host, u);
+        if (!hc) return `<p class="sub">公開先は決めていません。<code># 設定</code> に <code>- 公開先: itch</code> か <code>- 公開先: cloudflare</code> と書くと、その場所のファイル数・大きさの上限を確かめます。</p>`;
+        return `<p class="${hc.problems.length ? "host-ng" : "sub"}">公開先：${hc.host.name}（${hc.count.toLocaleString()}ファイル・素材 ${mb(hc.total)}）。${hc.problems.length ? "上限を超えています：" + hc.problems.map(esc).join("。") : "上限の内に収まっています。"}${esc(hc.host.note)}。</p>`;
+      })()}
       <p class="sub" id="buildSize">エンジン本体（スクリプト）: ${mb(byteLen(cut))}（全機能では ${mb(byteLen(full))}）${cfg.settings.minify ? "・書き出し時にさらに圧縮します" : ""}</p>`;
     const [gc, gf] = await Promise.all([gzipLen(cut), gzipLen(full)]);
     if (seq === buildInfoSeq && gc != null) $("#buildSize").textContent += `。通信時の圧縮後はおよそ ${mb(gc)}（全機能では ${mb(gf)}）`;
