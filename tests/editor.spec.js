@@ -414,7 +414,19 @@ test("書く人の補助：入力補完・コメント・検索と置換・構�
   expect((await val()).endsWith("\n@背景 教室")).toBe(true);
   // 話す人の名前 → 「」の中にカーソル
   await page.keyboard.press("Enter"); await page.keyboard.type("あ");
-  expect(await items()).toEqual(["あかね"]);
+  expect(await items()).toEqual(["あかね", "あかね(通常)", "あかね(笑)"]); // 名前のあとに、表情つきの候補も並べる
+  // 候補は、打っている行のすぐ下に出す（エディタの欄を基準に位置を決める）
+  const [acBox, lineBox] = await Promise.all([page.locator(".ac:not([hidden])").boundingBox(), page.evaluate(() => {
+    const t = document.querySelector("#src-scenario"), n = t.value.slice(0, t.selectionStart).split("\n").length;
+    const r = document.querySelectorAll("#ed-scenario pre:not(.marks) .ln")[n - 1].getBoundingClientRect(); return { top: r.top, bottom: r.bottom };
+  })]);
+  expect(acBox.y).toBeGreaterThanOrEqual(lineBox.bottom - 2);
+  expect(acBox.y).toBeLessThan(lineBox.bottom + 12);
+  // 表情つきの候補を選ぶと、かっこと「」まで入る
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+  await page.keyboard.type("ふふん");
+  expect((await val()).endsWith("\nあかね(笑)「ふふん」")).toBe(true);
+  await page.keyboard.press("End"); await page.keyboard.type("\nあ");
   await page.keyboard.press("Tab"); await page.keyboard.type("やあ");
   expect((await val()).endsWith("\nあかね「やあ」")).toBe(true);
   // 表情
@@ -443,14 +455,14 @@ test("書く人の補助：入力補完・コメント・検索と置換・構�
   await page.keyboard.press("Control+f");
   await expect(page.locator("#findBar")).toBeVisible();
   await page.locator("#findQ").fill("あかね");
-  await expect(page.locator("#findCount")).toHaveText(/\d \/ 3/);
-  await expect(page.locator("#ed-scenario .marks mark")).toHaveCount(3);
+  await expect(page.locator("#findCount")).toHaveText(/\d \/ 4/);
+  await expect(page.locator("#ed-scenario .marks mark")).toHaveCount(4);
   await page.locator("#findR").fill("アカネ");
   await page.click("#findRepAll");
-  expect((await val()).match(/アカネ/g).length).toBe(3);
+  expect((await val()).match(/アカネ/g).length).toBe(4);
   await expect(page.locator("#findCount")).toHaveText("見つかりません");
   await ta.focus(); await page.keyboard.press("Control+z");
-  expect((await val()).match(/あかね/g).length).toBe(3);
+  expect((await val()).match(/あかね/g).length).toBe(4);
   await page.click("#findClose");
   await expect(page.locator("#ed-scenario .marks")).toHaveCount(0);
 

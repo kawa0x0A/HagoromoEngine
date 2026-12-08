@@ -79,7 +79,12 @@ function completionsFor(which, before) {
   }
   if ((m = before.match(/^\s*([^\s「『（(@＠#\-\[{*+][^「『（(\s]{0,23})$/))) {
     const t = m[1];
-    const items = N.speakers.filter(s => s.startsWith(t)).map(s => ({ label: s, insert: s + "「」", back: 1, hint: c.chars[s] ? "台詞" : "台詞（立ち絵なし）" }));
+    // 名前だけの候補のあとに、登録してある表情の候補も並べる（かっこを打たずに表情まで選べる）
+    const items = [];
+    for (const s of N.speakers.filter(s => s.startsWith(t))) {
+      items.push({ label: s, insert: s + "「」", back: 1, hint: c.chars[s] ? "台詞" : "台詞（立ち絵なし）" });
+      if (c.chars[s]) for (const f of c.chars[s].order) items.push({ label: `${s}(${f})`, insert: `${s}(${f})「」`, back: 1, hint: "台詞・表情" });
+    }
     return at(t, items);
   }
   return null;
@@ -103,14 +108,26 @@ function acRender() {
   if (!AC.el) {
     AC.el = document.createElement("div"); AC.el.className = "ac"; AC.el.setAttribute("role", "listbox"); AC.el.hidden = true;
     AC.el.addEventListener("mousedown", e => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) acAccept(+li.dataset.i); });
-    document.body.append(AC.el);
   }
+  // 候補は入力欄（エディタの欄）の中に置き、欄を基準に位置を決める。画面全体を基準にすると、
+  // スマホでキーボードが出て見える範囲がずれたときに、入力位置から離れてしまう
+  const root = AC.ed.root;
+  if (AC.el.parentNode !== root) root.append(AC.el);
   AC.el.innerHTML = AC.items.slice(0, 40).map((it, i) => `<div class="ac-item${i === AC.sel ? " on" : ""}" role="option" data-i="${i}" aria-selected="${i === AC.sel}"><b>${esc(it.label)}</b>${it.hint ? `<span>${esc(it.hint)}</span>` : ""}</div>`).join("");
   AC.el.hidden = false;
-  const r = caretRect(AC.ed), h = AC.el.offsetHeight, w = AC.el.offsetWidth;
-  const top = r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4;
-  AC.el.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left)) + "px"; AC.el.style.top = Math.max(4, top) + "px";
-  const on = AC.el.querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
+  const box = root.getBoundingClientRect(), r = caretRect(AC.ed);
+  const cy = r.top - box.top, cb = r.bottom - box.top, cx = r.left - box.left;
+  // 下に入ればカーソルの下、入らなければ広いほう（上か下）に、入る高さまで縮めて出す
+  const below = box.height - cb - 8, above = cy - 8;
+  AC.el.style.maxHeight = "";
+  const want = AC.el.offsetHeight, down = want <= below || below >= above;
+  AC.el.style.maxHeight = Math.max(60, Math.min(want, down ? below : above)) + "px";
+  const h = AC.el.offsetHeight, w = AC.el.offsetWidth;
+  AC.el.style.top = (down ? cb + 4 : Math.max(4, cy - h - 4)) + "px";
+  AC.el.style.left = Math.max(4, Math.min(box.width - w - 4, cx)) + "px";
+  // 選んでいる候補が見えるように、一覧の中だけをスクロールする（ページは動かさない）
+  const on = AC.el.querySelector(".on");
+  if (on) { if (on.offsetTop < AC.el.scrollTop) AC.el.scrollTop = on.offsetTop; else if (on.offsetTop + on.offsetHeight > AC.el.scrollTop + AC.el.clientHeight) AC.el.scrollTop = on.offsetTop + on.offsetHeight - AC.el.clientHeight; }
 }
 function acUpdate(ed, which, force) {
   const ta = ed.ta;

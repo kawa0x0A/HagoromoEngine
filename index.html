@@ -171,7 +171,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .findbar input[type=search], .findbar input[type=text] { flex: 1 1 120px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
 .findbar input.bad { border-color: var(--err); }
-.ac { position: fixed; z-index: 50; min-width: 180px; max-width: min(420px, 90vw); max-height: 50vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 13px; }
+.ac { position: absolute; z-index: 50; min-width: 180px; max-width: min(420px, 90%); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 13px; }
 .ac-item { display: flex; gap: 10px; align-items: baseline; padding: 4px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
 .ac-item b { font-weight: 500; font-family: var(--font-code); }
 .ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
@@ -1052,7 +1052,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
       <h3>書く人の補助</h3>
-      <p><b>入力補完</b>：<code>@</code> のあとに命令の名前、命令のあとに背景・キャラ・表情・BGM・効果音・ラベル・場面・画面・変数の名前、<code>→</code> のあとにラベル、<code>[</code> のあとに台詞の途中の命令、<code>{</code> のあとに変数の名前を出します。行の先頭でキャラの名前を打ちはじめると、名前と「」を入れてカーソルをかっこの中に置きます。<code>名前(</code> のあとには表情を出します。config.md では、<code>#</code> のあとに見出し、<code>- 名前:</code> のあとに読み込んだ素材のパスを出します。↑↓ で選び、Enter か Tab で入れ、Esc で閉じます。Ctrl+Space でいつでも呼び出せます。</p>
+      <p><b>入力補完</b>：<code>@</code> のあとに命令の名前、命令のあとに背景・キャラ・表情・BGM・効果音・ラベル・場面・画面・変数の名前、<code>→</code> のあとにラベル、<code>[</code> のあとに台詞の途中の命令、<code>{</code> のあとに変数の名前を出します。行の先頭でキャラの名前を打ちはじめると、名前と「」を入れてカーソルをかっこの中に置きます。名前のあとには <code>あかね(笑)</code> のような表情つきの候補も並ぶので、かっこを打たずに表情まで選べます。<code>名前(</code> のあとには表情を出します。config.md では、<code>#</code> のあとに見出し、<code>- 名前:</code> のあとに読み込んだ素材のパスを出します。↑↓ で選び、Enter か Tab で入れ、Esc で閉じます。Ctrl+Space でいつでも呼び出せます。</p>
       <p><b>検索と置換</b>：Ctrl+F（置換は Ctrl+H）。Enter で次、Shift+Enter で前へ。<code>.*</code> をオンにすると正規表現で探し、置換で <code>$1</code> などが使えます。置換は Ctrl+Z で元に戻せます。</p>
       <p><b>コメント</b>：Ctrl+/ で、選んでいる行（またはカーソルの行）の先頭に <code>//</code> を付けたり外したりします。</p>
       <p><b>構成</b>：「構成」タブで、本文の文字数と読む時間の目安、ラベルごとの文字数・台詞の数・行き先、キャラごとの台詞の数と文字数を確認できます。どこからもたどり着けないラベルと、「」『』（）の数が合わない行は、チェック欄でも知らせます。</p>
@@ -7591,7 +7591,12 @@ function completionsFor(which, before) {
   }
   if ((m = before.match(/^\s*([^\s「『（(@＠#\-\[{*+][^「『（(\s]{0,23})$/))) {
     const t = m[1];
-    const items = N.speakers.filter(s => s.startsWith(t)).map(s => ({ label: s, insert: s + "「」", back: 1, hint: c.chars[s] ? "台詞" : "台詞（立ち絵なし）" }));
+    // 名前だけの候補のあとに、登録してある表情の候補も並べる（かっこを打たずに表情まで選べる）
+    const items = [];
+    for (const s of N.speakers.filter(s => s.startsWith(t))) {
+      items.push({ label: s, insert: s + "「」", back: 1, hint: c.chars[s] ? "台詞" : "台詞（立ち絵なし）" });
+      if (c.chars[s]) for (const f of c.chars[s].order) items.push({ label: `${s}(${f})`, insert: `${s}(${f})「」`, back: 1, hint: "台詞・表情" });
+    }
     return at(t, items);
   }
   return null;
@@ -7615,14 +7620,26 @@ function acRender() {
   if (!AC.el) {
     AC.el = document.createElement("div"); AC.el.className = "ac"; AC.el.setAttribute("role", "listbox"); AC.el.hidden = true;
     AC.el.addEventListener("mousedown", e => { e.preventDefault(); const li = e.target.closest("[data-i]"); if (li) acAccept(+li.dataset.i); });
-    document.body.append(AC.el);
   }
+  // 候補は入力欄（エディタの欄）の中に置き、欄を基準に位置を決める。画面全体を基準にすると、
+  // スマホでキーボードが出て見える範囲がずれたときに、入力位置から離れてしまう
+  const root = AC.ed.root;
+  if (AC.el.parentNode !== root) root.append(AC.el);
   AC.el.innerHTML = AC.items.slice(0, 40).map((it, i) => `<div class="ac-item${i === AC.sel ? " on" : ""}" role="option" data-i="${i}" aria-selected="${i === AC.sel}"><b>${esc(it.label)}</b>${it.hint ? `<span>${esc(it.hint)}</span>` : ""}</div>`).join("");
   AC.el.hidden = false;
-  const r = caretRect(AC.ed), h = AC.el.offsetHeight, w = AC.el.offsetWidth;
-  const top = r.bottom + 4 + h > innerHeight ? r.top - h - 4 : r.bottom + 4;
-  AC.el.style.left = Math.max(4, Math.min(innerWidth - w - 4, r.left)) + "px"; AC.el.style.top = Math.max(4, top) + "px";
-  const on = AC.el.querySelector(".on"); if (on) on.scrollIntoView({ block: "nearest" });
+  const box = root.getBoundingClientRect(), r = caretRect(AC.ed);
+  const cy = r.top - box.top, cb = r.bottom - box.top, cx = r.left - box.left;
+  // 下に入ればカーソルの下、入らなければ広いほう（上か下）に、入る高さまで縮めて出す
+  const below = box.height - cb - 8, above = cy - 8;
+  AC.el.style.maxHeight = "";
+  const want = AC.el.offsetHeight, down = want <= below || below >= above;
+  AC.el.style.maxHeight = Math.max(60, Math.min(want, down ? below : above)) + "px";
+  const h = AC.el.offsetHeight, w = AC.el.offsetWidth;
+  AC.el.style.top = (down ? cb + 4 : Math.max(4, cy - h - 4)) + "px";
+  AC.el.style.left = Math.max(4, Math.min(box.width - w - 4, cx)) + "px";
+  // 選んでいる候補が見えるように、一覧の中だけをスクロールする（ページは動かさない）
+  const on = AC.el.querySelector(".on");
+  if (on) { if (on.offsetTop < AC.el.scrollTop) AC.el.scrollTop = on.offsetTop; else if (on.offsetTop + on.offsetHeight > AC.el.scrollTop + AC.el.clientHeight) AC.el.scrollTop = on.offsetTop + on.offsetHeight - AC.el.clientHeight; }
 }
 function acUpdate(ed, which, force) {
   const ta = ed.ta;

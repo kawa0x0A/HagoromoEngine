@@ -171,7 +171,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .findbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 .findbar input[type=search], .findbar input[type=text] { flex: 1 1 120px; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); font-family: var(--font-code); }
 .findbar input.bad { border-color: var(--err); }
-.ac { position: fixed; z-index: 50; min-width: 180px; max-width: min(420px, 90vw); max-height: 50vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 13px; }
+.ac { position: absolute; z-index: 50; min-width: 180px; max-width: min(420px, 90%); overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .18); padding: 4px; font-size: 13px; }
 .ac-item { display: flex; gap: 10px; align-items: baseline; padding: 4px 8px; border-radius: 5px; cursor: pointer; white-space: nowrap; }
 .ac-item b { font-weight: 500; font-family: var(--font-code); }
 .ac-item span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
