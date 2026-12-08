@@ -8,6 +8,7 @@ const editorTarget = {
   name: "プレビュー",
   get player() { return player; },
   get prog() { return prog; },
+  get cfg() { return cfg; },
   jump(l) { compile(); player.start(prog, cfg, prog.labels[l]); lastStartLine = prog.labelLines[l] || 1; },
   clearCache() { editorRes.clear(); play(lastStartLine, false); },
   replay(rec) { compile(); player.replay(rec, prog, cfg); },
@@ -83,12 +84,24 @@ function renderDebug() {
 }
 
 // 変数の一覧。入力中は描き直さない（打っている途中の値を消さないように）
+// シナリオと config.md の条件で使っている、ブラウザに残る変数（共通.・通過.・見た.）。まだ値がなくても一覧に出す
+function referencedGlobals() {
+  const out = new Set(), pg = dbgTarget.prog, cf = dbgTarget.cfg;
+  const add = e => { for (const v of exprVars(e)) if (isGlobalVar(v)) out.add(v); };
+  if (pg) for (const n of pg.nodes) {
+    if (n.expr) add(n.expr);
+    if (n.type === "choice") n.options.forEach(o => o.cond && add(o.cond));
+  }
+  if (cf) for (const sc of Object.values(cf.screens || {})) for (const it of sc.items) if (it.cond) add(it.cond);
+  return out;
+}
 function renderVars(vars) {
   const box = $("#dbgVars");
   if (box.contains(document.activeElement)) return;
-  const names = Object.keys(vars).sort();
+  const unset = [...referencedGlobals()].filter(n => !hasVar(vars, n));
+  const names = [...Object.keys(vars), ...unset].sort();
   if (!names.length) { box.innerHTML = '<p class="sub">まだ変数はありません。</p>'; return; }
-  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}</td><td><input data-var="${esc(n)}" value="${esc(fmtVal(vars[n]))}" aria-label="${esc(n)} の値" autocomplete="off"></td></tr>`).join("")}</table>`;
+  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}${isGlobalVar(n) ? ' <span class="sub" style="display:inline">ブラウザに残る</span>' : ""}</td><td><input data-var="${esc(n)}" value="${hasVar(vars, n) ? esc(fmtVal(vars[n])) : ""}" placeholder="${hasVar(vars, n) ? "" : "未設定（true などを入れる）"}" aria-label="${esc(n)} の値" autocomplete="off"></td></tr>`).join("")}</table>`;
   box.querySelectorAll("input[data-var]").forEach(inp => {
     inp.addEventListener("change", () => { dbgTarget.player.setVar(inp.dataset.var, parseVal(inp.value)); inp.blur(); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });

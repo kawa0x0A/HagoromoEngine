@@ -1049,6 +1049,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p>メッセージ枠の右上に「履歴・オート・スキップ・隠す」のボタンが出ます。スキップは既読の文章だけを飛ばし、未読の文章か選択肢で止まります。既読はブラウザに残ります。PC では Ctrl を押している間は未読も飛ばし、ホイールを上に回すと履歴、A（オート）・S（スキップ）・H（隠す）・L（履歴）のキーも使えます。スマホでは下にスワイプで履歴、長押しで枠を隠します。<code># 設定</code> の <code>- 遊びやすさ機能: なし</code> で外せます。</p>
       <p>キーボードだけでも遊べます。Enter・スペースで進み、選択肢が出ると最初の選択肢にフォーカスが移ります（↑↓で移動、Enter で決定、数字キーでその番号を選択）。履歴や設定を閉じると、ゲーム画面にフォーカスが戻ります。表示した文章と名前は、画面には出ない形で読み上げソフトにも伝えます。端末で「視差効果を減らす（動きを減らす）」を選んでいる人には、画面の揺れを止め、フラッシュを弱くします。エディタで入力しているときは、プレビューがフォーカスを奪いません。</p>
       <p><code>共通.</code> で始まる変数（例：<code>@変数 共通.クリア = true</code>）は、ブラウザを閉じても残ります。クリア後の特典や、最初の画面の切り替えに使えます。</p>
+      <p>クリア後のタイトル画面などを確かめるときは、プレビューの下の「デバッグ」の「変数」で値を変えます。条件で使っている <code>共通.</code>・<code>通過.</code>・<code>見た.</code> の変数は、まだ値がなくても一覧に出るので、<code>true</code> などを入れて Enter を押すと、表示中の画面にすぐ反映されます（ブラウザに残るので、元に戻すときは <code>false</code> を入れるか「既読と共通変数を消す」を押します）。</p>
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
       <h3>書く人の補助</h3>
@@ -2309,6 +2310,7 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     
     this.emit("var", { name, from, to: value, line, by: line == null ? "外部" : null });
+    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
   }
 
   // ----- 不具合報告用の記録と、その再現 -----
@@ -3214,11 +3216,13 @@ class Player {
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
     this.emit("screen", { line, name });
-    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first) first.focus({ preventScroll: true });
+    // フォーカスがゲームの中にあるときだけ、最初のボタンに移す（エディタで入力中にプレビューが出し直しても、入力を邪魔しない）
+    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first && this.ownsFocus()) first.focus({ preventScroll: true });
+    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、「もし」をその場で当て直す
     // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
     const w0 = await this.checkWhens(def, ctx, false);
     const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
-    ctx.closed = true;
+    ctx.closed = true; if (this.screenCtx === ctx) this.screenCtx = null;
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
@@ -3737,9 +3741,10 @@ class Player {
     return new Promise(done => {
       let asking = null;
       const count = () => { note.textContent = `${chars(input.value).length} / ${max}`; };
+      const own = this.ownsFocus(); // エディタで入力中なら、名前の欄にフォーカスを移さない
       const edit = () => {
         asking = null; title.textContent = T("名前を入力してください"); input.hidden = false; ok.textContent = T("決定"); sub.textContent = T("元に戻す");
-        count(); input.focus(); input.select();
+        count(); if (own || box.contains(this.el.ownerDocument.activeElement)) { input.focus(); input.select(); }
       };
       const finish = v => { box.remove(); if (gen === this.tok) this.setState(prev === "input" ? "running" : prev); done(v); };
       // 上限を超えたら、使えない文字を除いたうえで上限までにする（変換中は待つ）
@@ -4914,6 +4919,7 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     /*#end*/
     this.emit("var", { name, from, to: value, line, by: line == null ? "外部" : null });
+    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
   }
 
   // ----- 不具合報告用の記録と、その再現 -----
@@ -5835,11 +5841,13 @@ class Player {
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
     this.emit("screen", { line, name });
-    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first) first.focus({ preventScroll: true });
+    // フォーカスがゲームの中にあるときだけ、最初のボタンに移す（エディタで入力中にプレビューが出し直しても、入力を邪魔しない）
+    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first && this.ownsFocus()) first.focus({ preventScroll: true });
+    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、「もし」をその場で当て直す
     // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
     const w0 = await this.checkWhens(def, ctx, false);
     const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
-    ctx.closed = true;
+    ctx.closed = true; if (this.screenCtx === ctx) this.screenCtx = null;
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
@@ -6372,9 +6380,10 @@ class Player {
     return new Promise(done => {
       let asking = null;
       const count = () => { note.textContent = `${chars(input.value).length} / ${max}`; };
+      const own = this.ownsFocus(); // エディタで入力中なら、名前の欄にフォーカスを移さない
       const edit = () => {
         asking = null; title.textContent = T("名前を入力してください"); input.hidden = false; ok.textContent = T("決定"); sub.textContent = T("元に戻す");
-        count(); input.focus(); input.select();
+        count(); if (own || box.contains(this.el.ownerDocument.activeElement)) { input.focus(); input.select(); }
       };
       const finish = v => { box.remove(); if (gen === this.tok) this.setState(prev === "input" ? "running" : prev); done(v); };
       // 上限を超えたら、使えない文字を除いたうえで上限までにする（変換中は待つ）
@@ -8711,6 +8720,7 @@ const editorTarget = {
   name: "プレビュー",
   get player() { return player; },
   get prog() { return prog; },
+  get cfg() { return cfg; },
   jump(l) { compile(); player.start(prog, cfg, prog.labels[l]); lastStartLine = prog.labelLines[l] || 1; },
   clearCache() { editorRes.clear(); play(lastStartLine, false); },
   replay(rec) { compile(); player.replay(rec, prog, cfg); },
@@ -8786,12 +8796,24 @@ function renderDebug() {
 }
 
 // 変数の一覧。入力中は描き直さない（打っている途中の値を消さないように）
+// シナリオと config.md の条件で使っている、ブラウザに残る変数（共通.・通過.・見た.）。まだ値がなくても一覧に出す
+function referencedGlobals() {
+  const out = new Set(), pg = dbgTarget.prog, cf = dbgTarget.cfg;
+  const add = e => { for (const v of exprVars(e)) if (isGlobalVar(v)) out.add(v); };
+  if (pg) for (const n of pg.nodes) {
+    if (n.expr) add(n.expr);
+    if (n.type === "choice") n.options.forEach(o => o.cond && add(o.cond));
+  }
+  if (cf) for (const sc of Object.values(cf.screens || {})) for (const it of sc.items) if (it.cond) add(it.cond);
+  return out;
+}
 function renderVars(vars) {
   const box = $("#dbgVars");
   if (box.contains(document.activeElement)) return;
-  const names = Object.keys(vars).sort();
+  const unset = [...referencedGlobals()].filter(n => !hasVar(vars, n));
+  const names = [...Object.keys(vars), ...unset].sort();
   if (!names.length) { box.innerHTML = '<p class="sub">まだ変数はありません。</p>'; return; }
-  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}</td><td><input data-var="${esc(n)}" value="${esc(fmtVal(vars[n]))}" aria-label="${esc(n)} の値" autocomplete="off"></td></tr>`).join("")}</table>`;
+  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}${isGlobalVar(n) ? ' <span class="sub" style="display:inline">ブラウザに残る</span>' : ""}</td><td><input data-var="${esc(n)}" value="${hasVar(vars, n) ? esc(fmtVal(vars[n])) : ""}" placeholder="${hasVar(vars, n) ? "" : "未設定（true などを入れる）"}" aria-label="${esc(n)} の値" autocomplete="off"></td></tr>`).join("")}</table>`;
   box.querySelectorAll("input[data-var]").forEach(inp => {
     inp.addEventListener("change", () => { dbgTarget.player.setVar(inp.dataset.var, parseVal(inp.value)); inp.blur(); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
@@ -8949,6 +8971,7 @@ const relTarget = {
   name: "リリース版",
   get player() { return rel.ctx.player; },
   get prog() { return rel.ctx.prog; },
+  get cfg() { return rel.ctx.cfg; },
   jump(l) { rel.ctx.title.hidden = true; rel.ctx.player.jumpTo(l); },
   clearCache() { rel.ctx.loader.clear(); relReload(); },
   replay(rec) { rel.ctx.title.hidden = true; rel.ctx.player.replay(rec, rel.ctx.prog, rel.ctx.cfg); },

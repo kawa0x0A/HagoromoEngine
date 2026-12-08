@@ -8,6 +8,7 @@ const relTarget = {
   name: "リリース版",
   get player() { return rel.ctx.player; },
   get prog() { return rel.ctx.prog; },
+  get cfg() { return rel.ctx.cfg; },
   jump(l) { rel.ctx.title.hidden = true; rel.ctx.player.jumpTo(l); },
   clearCache() { rel.ctx.loader.clear(); relReload(); },
   replay(rec) { rel.ctx.title.hidden = true; rel.ctx.player.replay(rec, rel.ctx.prog, rel.ctx.cfg); },

@@ -530,6 +530,7 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     /*#end*/
     this.emit("var", { name, from, to: value, line, by: line == null ? "外部" : null });
+    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
   }
 
   // ----- 不具合報告用の記録と、その再現 -----
@@ -1451,11 +1452,13 @@ class Player {
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
     this.emit("screen", { line, name });
-    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first) first.focus({ preventScroll: true });
+    // フォーカスがゲームの中にあるときだけ、最初のボタンに移す（エディタで入力中にプレビューが出し直しても、入力を邪魔しない）
+    const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first && this.ownsFocus()) first.focus({ preventScroll: true });
+    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、「もし」をその場で当て直す
     // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
     const w0 = await this.checkWhens(def, ctx, false);
     const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
-    ctx.closed = true;
+    ctx.closed = true; if (this.screenCtx === ctx) this.screenCtx = null;
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
@@ -1988,9 +1991,10 @@ class Player {
     return new Promise(done => {
       let asking = null;
       const count = () => { note.textContent = `${chars(input.value).length} / ${max}`; };
+      const own = this.ownsFocus(); // エディタで入力中なら、名前の欄にフォーカスを移さない
       const edit = () => {
         asking = null; title.textContent = T("名前を入力してください"); input.hidden = false; ok.textContent = T("決定"); sub.textContent = T("元に戻す");
-        count(); input.focus(); input.select();
+        count(); if (own || box.contains(this.el.ownerDocument.activeElement)) { input.focus(); input.select(); }
       };
       const finish = v => { box.remove(); if (gen === this.tok) this.setState(prev === "input" ? "running" : prev); done(v); };
       // 上限を超えたら、使えない文字を除いたうえで上限までにする（変換中は待つ）

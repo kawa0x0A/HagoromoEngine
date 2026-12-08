@@ -1011,3 +1011,30 @@ test("スマホ作業：読み込んだ素材はブラウザに残り、プロ�
   await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
   expect(errors).toEqual([]);
 });
+
+test("タイトル画面を自動プレビューしながら入力してもフォーカスが外れず、クリア後の状態をデバッグパネルで試せる", async ({ page }) => {
+  const errors = await openEditor(page);
+  await setSources(page, "# はじまり\n本編。\n@終了\n# おまけ\nおまけの話。", "# 画面\n## タイトル\n- ボタン: はじめる 縦=50 → 開始\n- ボタン: おまけ 縦=70 → おまけ もし 共通.クリア\n");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  expect(await screenButtons(page)).toEqual(["はじめる"]);
+  // config.md を打っている間、自動プレビューでタイトル画面が出し直されても、入力欄からフォーカスが外れない（スマホではキーボードが閉じない）
+  await page.click("#tab-config");
+  await page.locator("#src-config").focus(); await page.keyboard.press("Control+End");
+  await page.keyboard.type("- 文字: 試作 縦=20");
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => document.activeElement.id)).toBe("src-config");
+  await page.keyboard.type("版");
+  await page.waitForTimeout(900);
+  expect(await page.evaluate(() => document.activeElement.id)).toBe("src-config");
+  expect(await page.inputValue("#src-config")).toContain("- 文字: 試作 縦=20版");
+  // デバッグパネル：条件で使っている 共通. の変数は、まだ値がなくても一覧に出る。変えるとタイトル画面にすぐ反映
+  await page.click("#dtab-debug");
+  const input = page.locator('#dbgVars input[data-var="共通.クリア"]');
+  await expect(input).toHaveValue("");
+  await input.fill("true"); await input.press("Enter");
+  await expect.poll(() => screenButtons(page)).toEqual(["はじめる", "おまけ"]);
+  // ブラウザに残るので、開き直してもクリア後のまま
+  await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached(); await page.waitForTimeout(500);
+  expect(await screenButtons(page)).toEqual(["はじめる", "おまけ"]);
+  expect(errors).toEqual([]);
+});
