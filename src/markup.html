@@ -237,7 +237,7 @@
       <p>キーボードだけでも遊べます。Enter・スペースで進み、選択肢が出ると最初の選択肢にフォーカスが移ります（↑↓で移動、Enter で決定、数字キーでその番号を選択）。履歴や設定を閉じると、ゲーム画面にフォーカスが戻ります。表示した文章と名前は、画面には出ない形で読み上げソフトにも伝えます。端末で「視差効果を減らす（動きを減らす）」を選んでいる人には、画面の揺れを止め、フラッシュを弱くします。エディタで入力しているときは、プレビューがフォーカスを奪いません。</p>
       <p><code>共通.</code> で始まる変数（例：<code>@変数 共通.クリア = true</code>）は、ブラウザを閉じても残ります。クリア後の特典や、最初の画面の切り替えに使えます。</p>
       <p>クリア後のタイトル画面などを確かめるときは、プレビューの下の「デバッグ」の「変数」で値を変えます。条件で使っている <code>共通.</code>・<code>通過.</code>・<code>見た.</code> の変数は、まだ値がなくても一覧に出ます。値を変えると、表示中の画面にすぐ反映されます。<code>通過.</code>・<code>見た.</code> と、条件で「はい・いいえ」として使っている変数（<code>もし 共通.クリア</code> など）は、「未設定・true・false」から選びます。ブラウザに残るので、元に戻すときは「未設定」を選ぶか「既読と共通変数を消す」を押します。</p>
-      <p>CG モードや回想を確かめるときは、デバッグの「閲覧フラグを一括で」を使います。「CG をすべて見たことに」は <code># CG</code> のすべての CG の <code>見た.</code> を、「ラベルをすべて通過したことに」はすべてのラベルの <code>通過.</code> を、まとめて true にします（「未閲覧に」「未設定に」で消します）。表示中のタイトル画面やギャラリーはその場で描き直されます。最初に一括で変えたときの状態を覚えているので、確かめ終わったら「一括で変える前に戻す」で元に戻せます。</p>
+      <p>CG モードや回想を確かめるときは、デバッグの「閲覧フラグ」を使います。「CG をすべて見たことに」は <code># CG</code> のすべての CG の <code>見た.</code> を、「ラベルをすべて通過したことに」はすべてのラベルの <code>通過.</code> を、まとめて true にします（「未閲覧に」「未設定に」で消します）。表示中のタイトル画面やギャラリーはその場で描き直されます。「1つずつ見る・変える」を開くと、CG とラベルの一覧がチェックボックスで出て、今の状態の確認と1つずつの切り替えができます（回想の始まりのラベルには回想の名前が添えてあり、名前でしぼりこめます）。エンディング1だけ通ったことにして、回想で選択肢2が「？？？」になるかを確かめる、といった使い方ができます。最初に変えたときの状態を覚えているので、確かめ終わったら「閲覧フラグを変える前に戻す」で元に戻せます。</p>
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
       <h3>書く人の補助</h3>
@@ -323,7 +323,7 @@
             </div>
             <div class="row"><button class="btn sm" id="dbgForget" type="button">既読と共通変数を消す</button></div>
             <div class="flagbulk">
-              <span class="sub">閲覧フラグを一括で（CG モード・回想の確認用）</span>
+              <span class="sub">閲覧フラグ（CG モード・回想の確認用）</span>
               <div class="row">
                 <button class="btn sm" type="button" data-bulk="cg-on">CG をすべて見たことに</button>
                 <button class="btn sm" type="button" data-bulk="cg-off">CG を未閲覧に</button>
@@ -332,7 +332,12 @@
                 <button class="btn sm" type="button" data-bulk="pass-on">ラベルをすべて通過したことに</button>
                 <button class="btn sm" type="button" data-bulk="pass-off">通過を未設定に</button>
               </div>
-              <div class="row"><button class="btn sm" type="button" id="dbgBulkUndo" hidden>一括で変える前に戻す</button></div>
+              <div class="row"><button class="btn sm" type="button" id="dbgBulkUndo" hidden>閲覧フラグを変える前に戻す</button></div>
+              <details id="dbgFlags">
+                <summary>1つずつ見る・変える</summary>
+                <input id="dbgFlagFilter" type="search" placeholder="名前でしぼりこむ" aria-label="閲覧フラグを名前でしぼりこむ" autocomplete="off">
+                <div id="dbgFlagList"></div>
+              </details>
             </div>
           </section>
           <section>

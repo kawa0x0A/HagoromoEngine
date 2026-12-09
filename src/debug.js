@@ -72,6 +72,7 @@ function renderDebug() {
     <dt>レイヤー</dt><dd>${s.layers && s.layers.length ? s.layers.map(esc).join("、") : "なし"}</dd>`;
   bindLineLinks($("#dbgState"));
   renderVars(s.vars);
+  if (typeof renderFlags === "function") renderFlags();
   const a = s.assets;
   if (a) {
     const total = a.done + a.loading.length + a.queued.length + a.missing || 1;
@@ -302,20 +303,45 @@ function flagNames(kind) {
   if (kind === "cg") return Object.keys((cf && cf.cg) || {}).map(n => "見た." + n);
   return Object.keys((pg && pg.labels) || {}).map(l => "通過." + l);
 }
+// 一括でも1つずつでも、最初に変えるときだけ 見た.・通過. の今の値を覚える（何度変えても、最初の状態に戻せる）
+function backupFlags() {
+  if (store.get(bulkKey())) return;
+  const p = dbgTarget.player, snap = {};
+  for (const n of [...flagNames("cg"), ...flagNames("pass")]) snap[n] = hasVar(p.vars, n) ? p.vars[n] : null;
+  store.set(bulkKey(), JSON.stringify(snap));
+}
+// 閲覧フラグを1つずつ：# CG の CG と、すべてのラベル。回想の始まりのラベルには回想の名前を添える
+function renderFlags() {
+  const box = $("#dbgFlagList");
+  if (!$("#dbgFlags").open || box.contains(document.activeElement) && document.activeElement.type !== "checkbox") return;
+  const vars = dbgTarget.player.vars || {}, cf = dbgTarget.cfg || {}, q = $("#dbgFlagFilter").value.trim().toLowerCase();
+  const recallOf = {}; for (const r of cf.recalls || []) (recallOf[r.label] = recallOf[r.label] || []).push(r.name);
+  const group = (title, kind, rows) => {
+    const shown = rows.filter(r => !q || (r.name + " " + (r.note || "")).toLowerCase().includes(q));
+    const on = rows.filter(r => vars[r.v] === true).length;
+    return `<div class="flaggroup"><span class="sub">${title}（${on} / ${rows.length}）</span>${shown.length ? `<ul>${shown.map(r =>
+      `<li><label><input type="checkbox" data-flag="${esc(r.v)}"${vars[r.v] === true ? " checked" : ""}> ${esc(r.name)}${r.note ? ` <span class="sub" style="display:inline">${esc(r.note)}</span>` : ""}</label></li>`).join("")}</ul>` : `<p class="sub">${rows.length ? "当てはまるものはありません。" : kind === "cg" ? "# CG に登録した CG がありません。" : "ラベルがありません。"}</p>`}</div>`;
+  };
+  box.innerHTML = group("CG（見た.）", "cg", flagNames("cg").map(v => ({ v, name: v.slice(3) })))
+    + group("ラベル（通過.）", "pass", flagNames("pass").map(v => ({ v, name: v.slice(3), note: recallOf[v.slice(3)] ? "回想: " + recallOf[v.slice(3)].join("・") : "" })));
+  box.querySelectorAll("input[data-flag]").forEach(c => c.addEventListener("change", () => {
+    const p = dbgTarget.player, n = c.dataset.flag;
+    backupFlags();
+    if (c.checked) p.setVar(n, true); else if (p.unsetVar) p.unsetVar(n); else p.setVar(n, false);
+    renderBulkUndo(); renderDebug();
+  }));
+}
+$("#dbgFlags").addEventListener("toggle", () => renderFlags());
+$("#dbgFlagFilter").addEventListener("input", () => renderFlags());
 function renderBulkUndo() { $("#dbgBulkUndo").hidden = !store.get(bulkKey()); }
 function bulkFlags(kind, on) {
   const p = dbgTarget.player, names = flagNames(kind);
   if (!names.length) { notify(kind === "cg" ? "# CG に登録した CG がありません。" : "ラベルがありません。"); return; }
-  // 初めて一括で変えるときだけ、見た.・通過. の今の値を覚える（何度変えても、最初の状態に戻せる）
-  if (!store.get(bulkKey())) {
-    const snap = {};
-    for (const n of [...flagNames("cg"), ...flagNames("pass")]) snap[n] = hasVar(p.vars, n) ? p.vars[n] : null;
-    store.set(bulkKey(), JSON.stringify(snap));
-  }
+  backupFlags();
   const map = {}; for (const n of names) map[n] = on ? true : undefined;
   if (p.setVars) p.setVars(map); else for (const n of names) on ? p.setVar(n, true) : (p.unsetVar ? p.unsetVar(n) : p.setVar(n, false));
   renderBulkUndo(); renderDebug();
-  notify(`${kind === "cg" ? "CG" : "ラベル"} ${names.length}件を${on ? (kind === "cg" ? "見たこと" : "通過したこと") : "未設定"}にしました。「一括で変える前に戻す」で元に戻せます。`);
+  notify(`${kind === "cg" ? "CG" : "ラベル"} ${names.length}件を${on ? (kind === "cg" ? "見たこと" : "通過したこと") : "未設定"}にしました。「閲覧フラグを変える前に戻す」で元に戻せます。`);
 }
 document.querySelectorAll("[data-bulk]").forEach(b => b.addEventListener("click", () => {
   const [kind, mode] = b.dataset.bulk.split("-");
@@ -329,7 +355,7 @@ $("#dbgBulkUndo").addEventListener("click", () => {
   if (p.setVars) p.setVars(map); else for (const [n, v] of Object.entries(map)) v === undefined ? (p.unsetVar && p.unsetVar(n)) : p.setVar(n, v);
   store.set(bulkKey(), "");
   renderBulkUndo(); renderDebug();
-  notify("閲覧フラグを、一括で変える前の状態に戻しました。");
+  notify("閲覧フラグを、変える前の状態に戻しました。");
 });
 renderBulkUndo();
 

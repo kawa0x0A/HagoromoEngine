@@ -1294,3 +1294,41 @@ ${extra}# 画面
   await expect.poll(choices).toEqual(["右へ", "左へ"]);
   expect(errors).toEqual([]);
 });
+
+test("デバッグ：閲覧フラグを1つずつ見て変えられ、回想の名前も出る。しぼりこみ・変える前に戻す", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n本編。\n@終了\n# 秘密\n秘密の話。\n@終了",
+    "# CG\n- 一: a.png\n- 二: b.png\n# 回想\n- 秘密の場面: 秘密\n# 画面\n## タイトル\n- ギャラリー: 列=2 縦=40\n- ボタン: はじめる 縦=75 → 開始\n- ボタン: 回想 縦=88 → 回想 秘密 もし 通過.秘密");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  const locked = () => page.locator("#stage .gal-cell.locked").count();
+  const btns = () => page.$$eval("#stage .screen .scr-btn", bs => bs.filter(b => !b.hidden).map(b => b.textContent));
+  await page.click("#dtab-debug");
+  await page.click("#dbgFlags summary");
+  const rows = () => page.$$eval("#dbgFlagList label", ls => ls.map(l => (l.querySelector("input").checked ? "■" : "□") + l.textContent.trim()));
+  await expect.poll(rows).toEqual(["□一", "□二", "□はじまり", "□秘密 回想: 秘密の場面"]);
+  await expect(page.locator("#dbgFlagList")).toContainText("CG（見た.）（0 / 2）");
+  // 1つだけ見たことに → ギャラリーのその1枚だけ開く
+  await page.check('#dbgFlagList [data-flag="見た.二"]');
+  await expect.poll(locked).toBe(1);
+  await page.check('#dbgFlagList [data-flag="通過.秘密"]');
+  await expect.poll(btns).toContain("回想");
+  await expect(page.locator("#dbgFlagList")).toContainText("ラベル（通過.）（1 / 2）");
+  // 再生中に通ったラベルも反映される
+  await page.evaluate(() => player.setVar("通過.はじまり", true));
+  await expect.poll(rows).toEqual(["□一", "■二", "■はじまり", "■秘密 回想: 秘密の場面"]);
+  // しぼりこみ（回想の名前でも探せる）
+  await page.fill("#dbgFlagFilter", "場面");
+  await expect.poll(rows).toEqual(["■秘密 回想: 秘密の場面"]);
+  await page.fill("#dbgFlagFilter", "");
+  // 外す → 未設定に戻る
+  await page.uncheck('#dbgFlagList [data-flag="通過.秘密"]');
+  await expect.poll(btns).not.toContain("回想");
+  expect(await page.evaluate(() => "通過.秘密" in player.vars)).toBe(false);
+  // 変える前に戻す（1つずつ変えたときも戻せる）
+  await page.click("#dbgBulkUndo");
+  await expect.poll(locked).toBe(2);
+  expect(await page.evaluate(() => "見た.二" in player.vars)).toBe(false);
+  await expect.poll(rows).toEqual(["□一", "□二", "□はじまり", "□秘密 回想: 秘密の場面"]);
+  expect(errors).toEqual([]);
+});

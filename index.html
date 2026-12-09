@@ -341,6 +341,12 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .log li.error .msg2, .log li.error .ty { color: var(--err); }
 .log li.warn .msg2, .log li.warn .ty { color: var(--warn); }
 .log li.start { border-top: 1px solid var(--line); }
+#dbgFlags { margin-top: 6px; font-size: 12.5px; }
+#dbgFlags summary { cursor: pointer; color: var(--fg); }
+#dbgFlagFilter { width: 100%; margin: 6px 0 4px; }
+#dbgFlagList { max-height: 260px; overflow: auto; }
+#dbgFlagList ul { list-style: none; margin: 2px 0 6px; padding: 0; }
+#dbgFlagList li label { display: flex; gap: 6px; align-items: center; padding: 2px 0; overflow-wrap: anywhere; }
 .vtable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .vtable td { padding: 2px 0; vertical-align: middle; }
 .vtable td:first-child { color: var(--fg); padding-right: 8px; overflow-wrap: anywhere; }
@@ -1111,7 +1117,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p>キーボードだけでも遊べます。Enter・スペースで進み、選択肢が出ると最初の選択肢にフォーカスが移ります（↑↓で移動、Enter で決定、数字キーでその番号を選択）。履歴や設定を閉じると、ゲーム画面にフォーカスが戻ります。表示した文章と名前は、画面には出ない形で読み上げソフトにも伝えます。端末で「視差効果を減らす（動きを減らす）」を選んでいる人には、画面の揺れを止め、フラッシュを弱くします。エディタで入力しているときは、プレビューがフォーカスを奪いません。</p>
       <p><code>共通.</code> で始まる変数（例：<code>@変数 共通.クリア = true</code>）は、ブラウザを閉じても残ります。クリア後の特典や、最初の画面の切り替えに使えます。</p>
       <p>クリア後のタイトル画面などを確かめるときは、プレビューの下の「デバッグ」の「変数」で値を変えます。条件で使っている <code>共通.</code>・<code>通過.</code>・<code>見た.</code> の変数は、まだ値がなくても一覧に出ます。値を変えると、表示中の画面にすぐ反映されます。<code>通過.</code>・<code>見た.</code> と、条件で「はい・いいえ」として使っている変数（<code>もし 共通.クリア</code> など）は、「未設定・true・false」から選びます。ブラウザに残るので、元に戻すときは「未設定」を選ぶか「既読と共通変数を消す」を押します。</p>
-      <p>CG モードや回想を確かめるときは、デバッグの「閲覧フラグを一括で」を使います。「CG をすべて見たことに」は <code># CG</code> のすべての CG の <code>見た.</code> を、「ラベルをすべて通過したことに」はすべてのラベルの <code>通過.</code> を、まとめて true にします（「未閲覧に」「未設定に」で消します）。表示中のタイトル画面やギャラリーはその場で描き直されます。最初に一括で変えたときの状態を覚えているので、確かめ終わったら「一括で変える前に戻す」で元に戻せます。</p>
+      <p>CG モードや回想を確かめるときは、デバッグの「閲覧フラグ」を使います。「CG をすべて見たことに」は <code># CG</code> のすべての CG の <code>見た.</code> を、「ラベルをすべて通過したことに」はすべてのラベルの <code>通過.</code> を、まとめて true にします（「未閲覧に」「未設定に」で消します）。表示中のタイトル画面やギャラリーはその場で描き直されます。「1つずつ見る・変える」を開くと、CG とラベルの一覧がチェックボックスで出て、今の状態の確認と1つずつの切り替えができます（回想の始まりのラベルには回想の名前が添えてあり、名前でしぼりこめます）。エンディング1だけ通ったことにして、回想で選択肢2が「？？？」になるかを確かめる、といった使い方ができます。最初に変えたときの状態を覚えているので、確かめ終わったら「閲覧フラグを変える前に戻す」で元に戻せます。</p>
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
       <h3>書く人の補助</h3>
@@ -1197,7 +1203,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
             </div>
             <div class="row"><button class="btn sm" id="dbgForget" type="button">既読と共通変数を消す</button></div>
             <div class="flagbulk">
-              <span class="sub">閲覧フラグを一括で（CG モード・回想の確認用）</span>
+              <span class="sub">閲覧フラグ（CG モード・回想の確認用）</span>
               <div class="row">
                 <button class="btn sm" type="button" data-bulk="cg-on">CG をすべて見たことに</button>
                 <button class="btn sm" type="button" data-bulk="cg-off">CG を未閲覧に</button>
@@ -1206,7 +1212,12 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
                 <button class="btn sm" type="button" data-bulk="pass-on">ラベルをすべて通過したことに</button>
                 <button class="btn sm" type="button" data-bulk="pass-off">通過を未設定に</button>
               </div>
-              <div class="row"><button class="btn sm" type="button" id="dbgBulkUndo" hidden>一括で変える前に戻す</button></div>
+              <div class="row"><button class="btn sm" type="button" id="dbgBulkUndo" hidden>閲覧フラグを変える前に戻す</button></div>
+              <details id="dbgFlags">
+                <summary>1つずつ見る・変える</summary>
+                <input id="dbgFlagFilter" type="search" placeholder="名前でしぼりこむ" aria-label="閲覧フラグを名前でしぼりこむ" autocomplete="off">
+                <div id="dbgFlagList"></div>
+              </details>
             </div>
           </section>
           <section>
@@ -9317,6 +9328,7 @@ function renderDebug() {
     <dt>レイヤー</dt><dd>${s.layers && s.layers.length ? s.layers.map(esc).join("、") : "なし"}</dd>`;
   bindLineLinks($("#dbgState"));
   renderVars(s.vars);
+  if (typeof renderFlags === "function") renderFlags();
   const a = s.assets;
   if (a) {
     const total = a.done + a.loading.length + a.queued.length + a.missing || 1;
@@ -9547,20 +9559,45 @@ function flagNames(kind) {
   if (kind === "cg") return Object.keys((cf && cf.cg) || {}).map(n => "見た." + n);
   return Object.keys((pg && pg.labels) || {}).map(l => "通過." + l);
 }
+// 一括でも1つずつでも、最初に変えるときだけ 見た.・通過. の今の値を覚える（何度変えても、最初の状態に戻せる）
+function backupFlags() {
+  if (store.get(bulkKey())) return;
+  const p = dbgTarget.player, snap = {};
+  for (const n of [...flagNames("cg"), ...flagNames("pass")]) snap[n] = hasVar(p.vars, n) ? p.vars[n] : null;
+  store.set(bulkKey(), JSON.stringify(snap));
+}
+// 閲覧フラグを1つずつ：# CG の CG と、すべてのラベル。回想の始まりのラベルには回想の名前を添える
+function renderFlags() {
+  const box = $("#dbgFlagList");
+  if (!$("#dbgFlags").open || box.contains(document.activeElement) && document.activeElement.type !== "checkbox") return;
+  const vars = dbgTarget.player.vars || {}, cf = dbgTarget.cfg || {}, q = $("#dbgFlagFilter").value.trim().toLowerCase();
+  const recallOf = {}; for (const r of cf.recalls || []) (recallOf[r.label] = recallOf[r.label] || []).push(r.name);
+  const group = (title, kind, rows) => {
+    const shown = rows.filter(r => !q || (r.name + " " + (r.note || "")).toLowerCase().includes(q));
+    const on = rows.filter(r => vars[r.v] === true).length;
+    return `<div class="flaggroup"><span class="sub">${title}（${on} / ${rows.length}）</span>${shown.length ? `<ul>${shown.map(r =>
+      `<li><label><input type="checkbox" data-flag="${esc(r.v)}"${vars[r.v] === true ? " checked" : ""}> ${esc(r.name)}${r.note ? ` <span class="sub" style="display:inline">${esc(r.note)}</span>` : ""}</label></li>`).join("")}</ul>` : `<p class="sub">${rows.length ? "当てはまるものはありません。" : kind === "cg" ? "# CG に登録した CG がありません。" : "ラベルがありません。"}</p>`}</div>`;
+  };
+  box.innerHTML = group("CG（見た.）", "cg", flagNames("cg").map(v => ({ v, name: v.slice(3) })))
+    + group("ラベル（通過.）", "pass", flagNames("pass").map(v => ({ v, name: v.slice(3), note: recallOf[v.slice(3)] ? "回想: " + recallOf[v.slice(3)].join("・") : "" })));
+  box.querySelectorAll("input[data-flag]").forEach(c => c.addEventListener("change", () => {
+    const p = dbgTarget.player, n = c.dataset.flag;
+    backupFlags();
+    if (c.checked) p.setVar(n, true); else if (p.unsetVar) p.unsetVar(n); else p.setVar(n, false);
+    renderBulkUndo(); renderDebug();
+  }));
+}
+$("#dbgFlags").addEventListener("toggle", () => renderFlags());
+$("#dbgFlagFilter").addEventListener("input", () => renderFlags());
 function renderBulkUndo() { $("#dbgBulkUndo").hidden = !store.get(bulkKey()); }
 function bulkFlags(kind, on) {
   const p = dbgTarget.player, names = flagNames(kind);
   if (!names.length) { notify(kind === "cg" ? "# CG に登録した CG がありません。" : "ラベルがありません。"); return; }
-  // 初めて一括で変えるときだけ、見た.・通過. の今の値を覚える（何度変えても、最初の状態に戻せる）
-  if (!store.get(bulkKey())) {
-    const snap = {};
-    for (const n of [...flagNames("cg"), ...flagNames("pass")]) snap[n] = hasVar(p.vars, n) ? p.vars[n] : null;
-    store.set(bulkKey(), JSON.stringify(snap));
-  }
+  backupFlags();
   const map = {}; for (const n of names) map[n] = on ? true : undefined;
   if (p.setVars) p.setVars(map); else for (const n of names) on ? p.setVar(n, true) : (p.unsetVar ? p.unsetVar(n) : p.setVar(n, false));
   renderBulkUndo(); renderDebug();
-  notify(`${kind === "cg" ? "CG" : "ラベル"} ${names.length}件を${on ? (kind === "cg" ? "見たこと" : "通過したこと") : "未設定"}にしました。「一括で変える前に戻す」で元に戻せます。`);
+  notify(`${kind === "cg" ? "CG" : "ラベル"} ${names.length}件を${on ? (kind === "cg" ? "見たこと" : "通過したこと") : "未設定"}にしました。「閲覧フラグを変える前に戻す」で元に戻せます。`);
 }
 document.querySelectorAll("[data-bulk]").forEach(b => b.addEventListener("click", () => {
   const [kind, mode] = b.dataset.bulk.split("-");
@@ -9574,7 +9611,7 @@ $("#dbgBulkUndo").addEventListener("click", () => {
   if (p.setVars) p.setVars(map); else for (const [n, v] of Object.entries(map)) v === undefined ? (p.unsetVar && p.unsetVar(n)) : p.setVar(n, v);
   store.set(bulkKey(), "");
   renderBulkUndo(); renderDebug();
-  notify("閲覧フラグを、一括で変える前の状態に戻しました。");
+  notify("閲覧フラグを、変える前の状態に戻しました。");
 });
 renderBulkUndo();
 
