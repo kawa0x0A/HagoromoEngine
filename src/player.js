@@ -1144,10 +1144,9 @@ class Player {
   // ---- CG ギャラリー：# CG の一覧。見た CG はサムネイル、まだの CG は ？？？。押すと全画面で、見た差分を順に送る ----
   async buildGallery(it, screenBox) {
     const grid = document.createElement("div"); grid.className = "scr-gallery";
-    grid.style.setProperty("--cols", Math.max(1, Math.round(num(it.opts.cols, 4))));
-    if (!it.opts.w) grid.style.width = "90%";
-    // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
-    if (!it.opts.h) grid.style.maxHeight = "84%";
+    const cols = Math.max(1, Math.round(num(it.opts.cols, 4))), rows = Math.max(1, Math.round(num(it.opts.rows, 2)));
+    const mode = /^(ページ|page|pages)$/i.test(it.opts.mode || "") ? "page" : /^(スライド|スライダー|slide|slider|carousel)$/i.test(it.opts.mode || "") ? "slide" : "scroll";
+    grid.style.setProperty("--cols", cols); grid.style.setProperty("--rows", rows);
     const seen = n => this.vars["見た." + n] === true;
     for (const g of this.cfg.cgGroups || []) {
       const shown = g.variants.filter(seen);
@@ -1163,7 +1162,58 @@ class Player {
       }
       grid.append(cell);
     }
-    return grid;
+    if (mode === "scroll") {
+      if (!it.opts.w) grid.style.width = "90%";
+      // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
+      if (!it.opts.h) grid.style.maxHeight = "84%";
+      return grid;
+    }
+    return this.galleryPager(grid, mode, cols * rows, it);
+  }
+  // ページ式：列×行 ずつ見せて ◀ ▶ でめくる。スライド式：横に並べてスワイプ（または ◀ ▶）で送る
+  galleryPager(grid, mode, per, it) {
+    const T = k => tr(this.cfg, k);
+    const wrap = document.createElement("div"); wrap.className = `scr-galwrap gal-mode-${mode}`;
+    if (!it.opts.w) wrap.style.width = "90%";
+    grid.classList.add(`gal-mode-${mode}`);
+    const nav = document.createElement("div"); nav.className = "gal-nav";
+    const prev = document.createElement("button"), next = document.createElement("button"), info = document.createElement("span");
+    prev.type = next.type = "button"; prev.className = next.className = "gal-turn"; info.className = "gal-page";
+    prev.textContent = "◀"; next.textContent = "▶"; prev.setAttribute("aria-label", T("前へ")); next.setAttribute("aria-label", T("次へ"));
+    nav.append(prev, info, next); wrap.append(grid, nav);
+    const pages = Math.max(1, Math.ceil(grid.children.length / per));
+    // 最後のページが欠けても枠の高さが変わらないよう、見えない空きで埋める
+    if (mode === "page") for (let k = grid.children.length; k < pages * per; k++) { const b = document.createElement("button"); b.type = "button"; b.disabled = true; b.tabIndex = -1; b.className = "gal-cell gal-blank"; b.setAttribute("aria-hidden", "true"); grid.append(b); }
+    const cells = [...grid.children];
+    let page = 0;
+    const update = () => {
+      if (mode === "page") {
+        cells.forEach((c, i) => { c.hidden = Math.floor(i / per) !== page; });
+        info.textContent = `${page + 1} / ${pages}`;
+        prev.disabled = page === 0; next.disabled = page >= pages - 1;
+      } else {
+        const max = grid.scrollWidth - grid.clientWidth;
+        prev.disabled = grid.scrollLeft <= 1; next.disabled = grid.scrollLeft >= max - 1;
+        info.textContent = "";
+      }
+      nav.hidden = mode === "page" ? pages <= 1 : grid.scrollWidth <= grid.clientWidth + 1;
+    };
+    const turn = d => {
+      if (mode === "page") { const p = Math.max(0, Math.min(pages - 1, page + d)); if (p === page) return; page = p; update(); this.emit("gallery-page", { page: page + 1, pages }, true); }
+      else grid.scrollBy({ left: d * grid.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" });
+    };
+    prev.addEventListener("click", e => { e.stopPropagation(); turn(-1); });
+    next.addEventListener("click", e => { e.stopPropagation(); turn(1); });
+    wrap.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); turn(e.key === "ArrowLeft" ? -1 : 1); } });
+    if (mode === "page") {
+      // ページ式もスワイプでめくれる（スライド式は横スクロールそのもの）
+      let x0 = null;
+      grid.addEventListener("pointerdown", e => { x0 = e.clientX; });
+      grid.addEventListener("pointerup", e => { if (x0 != null && Math.abs(e.clientX - x0) > 40) turn(e.clientX < x0 ? 1 : -1); x0 = null; });
+    } else grid.addEventListener("scroll", update, { passive: true });
+    update();
+    requestAnimationFrame(update); // 大きさが決まってから、矢印を出すかを決め直す
+    return wrap;
   }
   async viewCg(names, screenBox) {
     const view = document.createElement("div"); view.className = "gal-view"; view.tabIndex = 0;

@@ -1056,3 +1056,37 @@ test("CG ギャラリーの枠は中身に合わせた高さで、上下の余�
   expect(Math.abs(g.top - g.bottom)).toBeLessThan(2);
   expect(errors).toEqual([]);
 });
+
+test("CG ギャラリーのページ式・スライド式と、ギャラリーの画面からタイトルへ戻る", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  const cg = Array.from({ length: 8 }, (_, i) => `- CG${i + 1}: c${i}.png`).join("\n");
+  const cfgOf = mode => `# CG\n${cg}\n# 画面\n## タイトル\n- ボタン: はじめる 縦=40 → 開始\n- ボタン: ギャラリー 縦=60 → 画面 ギャラリー\n## ギャラリー\n- ギャラリー: 列=3 行=2 形式=${mode} 縦=45\n- ボタン: 戻る 横=90 縦=92 → 戻る`;
+  await setSources(page, "本編。", cfgOf("ページ"));
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  await pressScreen(page, "ギャラリー");
+  const visible = () => page.$$eval("#stage .gal-cell:not(.gal-blank)", cs => cs.filter(c => !c.hidden).length);
+  await expect(page.locator("#stage .gal-page")).toHaveText("1 / 2");
+  expect(await visible()).toBe(6);
+  await expect(page.locator("#stage .gal-turn").first()).toBeDisabled();
+  const h1 = await page.locator("#stage .scr-gallery").evaluate(e => e.getBoundingClientRect().height);
+  await page.locator("#stage .gal-turn").last().click();
+  await expect(page.locator("#stage .gal-page")).toHaveText("2 / 2");
+  expect(await visible()).toBe(2);
+  expect(Math.abs(await page.locator("#stage .scr-gallery").evaluate(e => e.getBoundingClientRect().height) - h1)).toBeLessThan(1); // 最後のページでも高さは同じ
+  await page.locator("#stage .gal-turn").first().click();
+  await expect(page.locator("#stage .gal-page")).toHaveText("1 / 2");
+  // 戻る：ギャラリーの画面からタイトルへ
+  await pressScreen(page, "戻る");
+  expect(await screenButtons(page)).toEqual(["はじめる", "ギャラリー"]);
+  // スライド式：横に並べて送る
+  await setSources(page, null, cfgOf("スライド"));
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  await pressScreen(page, "ギャラリー"); await page.waitForTimeout(200);
+  const grid = page.locator("#stage .scr-gallery");
+  expect(await grid.evaluate(e => e.scrollWidth > e.clientWidth)).toBe(true);
+  await page.locator("#stage .gal-turn").last().click();
+  await expect.poll(() => grid.evaluate(e => e.scrollLeft)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

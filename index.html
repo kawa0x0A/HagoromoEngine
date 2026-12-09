@@ -575,6 +575,22 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 /* CG ギャラリー */
 .scr-gallery { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 1.6cqmin; align-content: start; overflow: auto; padding: 1.6cqmin;
   box-sizing: border-box; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
+/* ページ式・スライド式：枠の下に ◀ ページ ▶ */
+.scr-galwrap { display: flex; flex-direction: column; gap: 1.2cqmin; }
+.scr-galwrap .scr-gallery { width: 100%; }
+.scr-gallery.gal-mode-page { overflow: visible; }
+.scr-gallery.gal-mode-slide { grid-template-columns: none; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 2), auto);
+  grid-auto-columns: calc((100% - (var(--cols, 4) - 1) * 1.6cqmin) / var(--cols, 4)); overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scroll-padding: 1.6cqmin; scrollbar-width: none; overscroll-behavior-x: contain; }
+.scr-gallery.gal-mode-slide::-webkit-scrollbar { display: none; }
+.scr-gallery.gal-mode-slide .gal-cell { scroll-snap-align: start; }
+.gal-nav { display: flex; align-items: center; justify-content: center; gap: 2cqmin; color: #f4f1ea; font-size: calc(var(--fs) * .7); }
+.gal-turn { font: inherit; color: inherit; background: rgba(8,10,20,.6); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; width: 2.4em; height: 2.4em; cursor: pointer; }
+.gal-turn:disabled { opacity: .3; cursor: default; }
+.gal-turn:focus-visible { outline: 2px solid #9db4ff; outline-offset: 2px; }
+.gal-page { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
+.gal-page:empty { display: none; }
+.gal-cell.gal-blank { visibility: hidden; }
 .gal-cell { position: relative; aspect-ratio: 16 / 9; border: 1px solid rgba(255,255,255,.35); border-radius: .8cqmin; background: #111 center / cover no-repeat;
   cursor: pointer; padding: 0; font: inherit; font-size: calc(var(--fs) * .6); color: rgba(255,255,255,.45); transition: transform .12s, border-color .12s; }
 .gal-cell:hover, .gal-cell:focus-visible { transform: scale(1.03); border-color: #f4f1ea; outline: none; }
@@ -793,6 +809,22 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 /* CG ギャラリー */
 .scr-gallery { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 1.6cqmin; align-content: start; overflow: auto; padding: 1.6cqmin;
   box-sizing: border-box; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
+/* ページ式・スライド式：枠の下に ◀ ページ ▶ */
+.scr-galwrap { display: flex; flex-direction: column; gap: 1.2cqmin; }
+.scr-galwrap .scr-gallery { width: 100%; }
+.scr-gallery.gal-mode-page { overflow: visible; }
+.scr-gallery.gal-mode-slide { grid-template-columns: none; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 2), auto);
+  grid-auto-columns: calc((100% - (var(--cols, 4) - 1) * 1.6cqmin) / var(--cols, 4)); overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scroll-padding: 1.6cqmin; scrollbar-width: none; overscroll-behavior-x: contain; }
+.scr-gallery.gal-mode-slide::-webkit-scrollbar { display: none; }
+.scr-gallery.gal-mode-slide .gal-cell { scroll-snap-align: start; }
+.gal-nav { display: flex; align-items: center; justify-content: center; gap: 2cqmin; color: #f4f1ea; font-size: calc(var(--fs) * .7); }
+.gal-turn { font: inherit; color: inherit; background: rgba(8,10,20,.6); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; width: 2.4em; height: 2.4em; cursor: pointer; }
+.gal-turn:disabled { opacity: .3; cursor: default; }
+.gal-turn:focus-visible { outline: 2px solid #9db4ff; outline-offset: 2px; }
+.gal-page { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
+.gal-page:empty { display: none; }
+.gal-cell.gal-blank { visibility: hidden; }
 .gal-cell { position: relative; aspect-ratio: 16 / 9; border: 1px solid rgba(255,255,255,.35); border-radius: .8cqmin; background: #111 center / cover no-repeat;
   cursor: pointer; padding: 0; font: inherit; font-size: calc(var(--fs) * .6); color: rgba(255,255,255,.45); transition: transform .12s, border-color .12s; }
 .gal-cell:hover, .gal-cell:focus-visible { transform: scale(1.03); border-color: #f4f1ea; outline: none; }
@@ -987,6 +1019,12 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p>動きは上から順に再生し、行の最後に <code>同時</code> を付けると前の行と一緒に動きます。<code>回転+=360</code> のように今の値からの増減も書けます。見出しに <code>（くりかえし）</code> を付けるとずっと繰り返します。<code>中心=</code> は回転・拡大の中心（部品の中の %、または <code>下</code> <code>左上</code> など）です。画像に <code>→ 動作</code> を付けると画像そのものを押せます。シナリオからは <code>@アニメ 名前</code> で、レイヤー・背景・立ち絵を動かせます。動かす部分の画像を外部ツールで分けるときの決まりは、リポジトリの <code>docs/parts-tool.md</code> にあります。</p>
       <h3>CG ギャラリー</h3>
       <p>config.md の <code># CG</code> に CG を登録します（<code>- 夕焼け: cg/sunset.webp</code>）。<code>## 告白</code> の下に並べたものは、1枚の CG の差分としてまとめます。シナリオでは <code>@CG 告白</code>（<code>@背景</code> と同じ）や <code>@レイヤー</code> で出します。出すと変数 <code>見た.名前</code> が自動で true になり、ブラウザに残ります。画面の部品 <code>- ギャラリー: 横=50 縦=45 幅=90 高さ=70 列=4</code> で一覧を出し、見た CG はサムネイル、まだの CG は「？？？」で表示します。押すと全画面で表示し、クリックで見た差分を順に送ります（Esc で戻る）。</p>
+      <p>並べ方は <code>形式=</code> で選べます。<code>形式=ページ</code> は <code>列</code>×<code>行</code>（初期値 2行）ずつ見せて ◀ ▶ とページ番号でめくり、<code>形式=スライド</code> は横に並べて指のスワイプか ◀ ▶ で送ります。書かなければ縦にスクロールします。ギャラリーからタイトルに戻るには、ギャラリーを専用の画面に置き、<code>→ 戻る</code> のボタンを並べます。</p>
+      <pre><code>## タイトル
+- ボタン: ギャラリー 縦=70 → 画面 ギャラリー
+## ギャラリー
+- ギャラリー: 列=3 行=2 形式=ページ 縦=45
+- ボタン: 戻る 横=90 縦=92 → 戻る</code></pre>
       <h3>設定画面</h3>
       <p>BGM・効果音・ボイス（キャラごとにも）の音量、文字の速さ、オートの速さを、遊ぶ人が変えられます。設定はブラウザに残ります。メッセージ枠の右上の「設定」、書き出したゲームの ≡ メニューと標準のタイトル画面から開けます。自分で作った画面では、ボタンの動作に <code>→ 設定</code> と書くと開き、閉じると元の画面に戻ります。<code>- スライダー: BGM 横=50 縦=40 幅=40</code> のように、画面に直接スライダーを置くこともできます（BGM・効果音・文字の速さ・オートの速さ）。<code># 設定</code> の <code>- 設定画面: なし</code> で書き出しから外せます。</p>
       <h3>名前入力</h3>
@@ -1234,7 +1272,8 @@ const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽":
   "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
   "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols",
-  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot" };
+  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot",
+  "形式": "mode", mode: "mode", style: "mode", "行": "rows", rows: "rows" };
 // 画面の動作。「;」で区切って並べられる。画面を出ずにその場で実行するもの（アニメ・変数・効果音・表示・隠す）と、
 // 画面を抜けるもの（ラベル・戻る・画面・開始・タイトル・回想・設定）がある。抜けるものは1つまで
 function parseScreenAction(src) {
@@ -1314,7 +1353,7 @@ const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻�
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
   "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
   "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。",
-  "ボイス", "もう一度", "地の文"];
+  "ボイス", "もう一度", "地の文", "前へ", "次へ"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -2918,10 +2957,9 @@ class Player {
   // ---- CG ギャラリー：# CG の一覧。見た CG はサムネイル、まだの CG は ？？？。押すと全画面で、見た差分を順に送る ----
   async buildGallery(it, screenBox) {
     const grid = document.createElement("div"); grid.className = "scr-gallery";
-    grid.style.setProperty("--cols", Math.max(1, Math.round(num(it.opts.cols, 4))));
-    if (!it.opts.w) grid.style.width = "90%";
-    // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
-    if (!it.opts.h) grid.style.maxHeight = "84%";
+    const cols = Math.max(1, Math.round(num(it.opts.cols, 4))), rows = Math.max(1, Math.round(num(it.opts.rows, 2)));
+    const mode = /^(ページ|page|pages)$/i.test(it.opts.mode || "") ? "page" : /^(スライド|スライダー|slide|slider|carousel)$/i.test(it.opts.mode || "") ? "slide" : "scroll";
+    grid.style.setProperty("--cols", cols); grid.style.setProperty("--rows", rows);
     const seen = n => this.vars["見た." + n] === true;
     for (const g of this.cfg.cgGroups || []) {
       const shown = g.variants.filter(seen);
@@ -2937,7 +2975,58 @@ class Player {
       }
       grid.append(cell);
     }
-    return grid;
+    if (mode === "scroll") {
+      if (!it.opts.w) grid.style.width = "90%";
+      // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
+      if (!it.opts.h) grid.style.maxHeight = "84%";
+      return grid;
+    }
+    return this.galleryPager(grid, mode, cols * rows, it);
+  }
+  // ページ式：列×行 ずつ見せて ◀ ▶ でめくる。スライド式：横に並べてスワイプ（または ◀ ▶）で送る
+  galleryPager(grid, mode, per, it) {
+    const T = k => tr(this.cfg, k);
+    const wrap = document.createElement("div"); wrap.className = `scr-galwrap gal-mode-${mode}`;
+    if (!it.opts.w) wrap.style.width = "90%";
+    grid.classList.add(`gal-mode-${mode}`);
+    const nav = document.createElement("div"); nav.className = "gal-nav";
+    const prev = document.createElement("button"), next = document.createElement("button"), info = document.createElement("span");
+    prev.type = next.type = "button"; prev.className = next.className = "gal-turn"; info.className = "gal-page";
+    prev.textContent = "◀"; next.textContent = "▶"; prev.setAttribute("aria-label", T("前へ")); next.setAttribute("aria-label", T("次へ"));
+    nav.append(prev, info, next); wrap.append(grid, nav);
+    const pages = Math.max(1, Math.ceil(grid.children.length / per));
+    // 最後のページが欠けても枠の高さが変わらないよう、見えない空きで埋める
+    if (mode === "page") for (let k = grid.children.length; k < pages * per; k++) { const b = document.createElement("button"); b.type = "button"; b.disabled = true; b.tabIndex = -1; b.className = "gal-cell gal-blank"; b.setAttribute("aria-hidden", "true"); grid.append(b); }
+    const cells = [...grid.children];
+    let page = 0;
+    const update = () => {
+      if (mode === "page") {
+        cells.forEach((c, i) => { c.hidden = Math.floor(i / per) !== page; });
+        info.textContent = `${page + 1} / ${pages}`;
+        prev.disabled = page === 0; next.disabled = page >= pages - 1;
+      } else {
+        const max = grid.scrollWidth - grid.clientWidth;
+        prev.disabled = grid.scrollLeft <= 1; next.disabled = grid.scrollLeft >= max - 1;
+        info.textContent = "";
+      }
+      nav.hidden = mode === "page" ? pages <= 1 : grid.scrollWidth <= grid.clientWidth + 1;
+    };
+    const turn = d => {
+      if (mode === "page") { const p = Math.max(0, Math.min(pages - 1, page + d)); if (p === page) return; page = p; update(); this.emit("gallery-page", { page: page + 1, pages }, true); }
+      else grid.scrollBy({ left: d * grid.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" });
+    };
+    prev.addEventListener("click", e => { e.stopPropagation(); turn(-1); });
+    next.addEventListener("click", e => { e.stopPropagation(); turn(1); });
+    wrap.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); turn(e.key === "ArrowLeft" ? -1 : 1); } });
+    if (mode === "page") {
+      // ページ式もスワイプでめくれる（スライド式は横スクロールそのもの）
+      let x0 = null;
+      grid.addEventListener("pointerdown", e => { x0 = e.clientX; });
+      grid.addEventListener("pointerup", e => { if (x0 != null && Math.abs(e.clientX - x0) > 40) turn(e.clientX < x0 ? 1 : -1); x0 = null; });
+    } else grid.addEventListener("scroll", update, { passive: true });
+    update();
+    requestAnimationFrame(update); // 大きさが決まってから、矢印を出すかを決め直す
+    return wrap;
   }
   async viewCg(names, screenBox) {
     const view = document.createElement("div"); view.className = "gal-view"; view.tabIndex = 0;
@@ -3843,7 +3932,8 @@ const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽":
   "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
   "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols",
-  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot" };
+  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot",
+  "形式": "mode", mode: "mode", style: "mode", "行": "rows", rows: "rows" };
 // 画面の動作。「;」で区切って並べられる。画面を出ずにその場で実行するもの（アニメ・変数・効果音・表示・隠す）と、
 // 画面を抜けるもの（ラベル・戻る・画面・開始・タイトル・回想・設定）がある。抜けるものは1つまで
 function parseScreenAction(src) {
@@ -3923,7 +4013,7 @@ const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻�
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
   "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
   "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。",
-  "ボイス", "もう一度", "地の文"];
+  "ボイス", "もう一度", "地の文", "前へ", "次へ"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -5544,10 +5634,9 @@ class Player {
   // ---- CG ギャラリー：# CG の一覧。見た CG はサムネイル、まだの CG は ？？？。押すと全画面で、見た差分を順に送る ----
   async buildGallery(it, screenBox) {
     const grid = document.createElement("div"); grid.className = "scr-gallery";
-    grid.style.setProperty("--cols", Math.max(1, Math.round(num(it.opts.cols, 4))));
-    if (!it.opts.w) grid.style.width = "90%";
-    // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
-    if (!it.opts.h) grid.style.maxHeight = "84%";
+    const cols = Math.max(1, Math.round(num(it.opts.cols, 4))), rows = Math.max(1, Math.round(num(it.opts.rows, 2)));
+    const mode = /^(ページ|page|pages)$/i.test(it.opts.mode || "") ? "page" : /^(スライド|スライダー|slide|slider|carousel)$/i.test(it.opts.mode || "") ? "slide" : "scroll";
+    grid.style.setProperty("--cols", cols); grid.style.setProperty("--rows", rows);
     const seen = n => this.vars["見た." + n] === true;
     for (const g of this.cfg.cgGroups || []) {
       const shown = g.variants.filter(seen);
@@ -5563,7 +5652,58 @@ class Player {
       }
       grid.append(cell);
     }
-    return grid;
+    if (mode === "scroll") {
+      if (!it.opts.w) grid.style.width = "90%";
+      // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
+      if (!it.opts.h) grid.style.maxHeight = "84%";
+      return grid;
+    }
+    return this.galleryPager(grid, mode, cols * rows, it);
+  }
+  // ページ式：列×行 ずつ見せて ◀ ▶ でめくる。スライド式：横に並べてスワイプ（または ◀ ▶）で送る
+  galleryPager(grid, mode, per, it) {
+    const T = k => tr(this.cfg, k);
+    const wrap = document.createElement("div"); wrap.className = `scr-galwrap gal-mode-${mode}`;
+    if (!it.opts.w) wrap.style.width = "90%";
+    grid.classList.add(`gal-mode-${mode}`);
+    const nav = document.createElement("div"); nav.className = "gal-nav";
+    const prev = document.createElement("button"), next = document.createElement("button"), info = document.createElement("span");
+    prev.type = next.type = "button"; prev.className = next.className = "gal-turn"; info.className = "gal-page";
+    prev.textContent = "◀"; next.textContent = "▶"; prev.setAttribute("aria-label", T("前へ")); next.setAttribute("aria-label", T("次へ"));
+    nav.append(prev, info, next); wrap.append(grid, nav);
+    const pages = Math.max(1, Math.ceil(grid.children.length / per));
+    // 最後のページが欠けても枠の高さが変わらないよう、見えない空きで埋める
+    if (mode === "page") for (let k = grid.children.length; k < pages * per; k++) { const b = document.createElement("button"); b.type = "button"; b.disabled = true; b.tabIndex = -1; b.className = "gal-cell gal-blank"; b.setAttribute("aria-hidden", "true"); grid.append(b); }
+    const cells = [...grid.children];
+    let page = 0;
+    const update = () => {
+      if (mode === "page") {
+        cells.forEach((c, i) => { c.hidden = Math.floor(i / per) !== page; });
+        info.textContent = `${page + 1} / ${pages}`;
+        prev.disabled = page === 0; next.disabled = page >= pages - 1;
+      } else {
+        const max = grid.scrollWidth - grid.clientWidth;
+        prev.disabled = grid.scrollLeft <= 1; next.disabled = grid.scrollLeft >= max - 1;
+        info.textContent = "";
+      }
+      nav.hidden = mode === "page" ? pages <= 1 : grid.scrollWidth <= grid.clientWidth + 1;
+    };
+    const turn = d => {
+      if (mode === "page") { const p = Math.max(0, Math.min(pages - 1, page + d)); if (p === page) return; page = p; update(); this.emit("gallery-page", { page: page + 1, pages }, true); }
+      else grid.scrollBy({ left: d * grid.clientWidth, behavior: reduceMotion() ? "auto" : "smooth" });
+    };
+    prev.addEventListener("click", e => { e.stopPropagation(); turn(-1); });
+    next.addEventListener("click", e => { e.stopPropagation(); turn(1); });
+    wrap.addEventListener("keydown", e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); turn(e.key === "ArrowLeft" ? -1 : 1); } });
+    if (mode === "page") {
+      // ページ式もスワイプでめくれる（スライド式は横スクロールそのもの）
+      let x0 = null;
+      grid.addEventListener("pointerdown", e => { x0 = e.clientX; });
+      grid.addEventListener("pointerup", e => { if (x0 != null && Math.abs(e.clientX - x0) > 40) turn(e.clientX < x0 ? 1 : -1); x0 = null; });
+    } else grid.addEventListener("scroll", update, { passive: true });
+    update();
+    requestAnimationFrame(update); // 大きさが決まってから、矢印を出すかを決め直す
+    return wrap;
   }
   async viewCg(names, screenBox) {
     const view = document.createElement("div"); view.className = "gal-view"; view.tabIndex = 0;

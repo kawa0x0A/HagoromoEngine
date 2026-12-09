@@ -60,7 +60,8 @@ const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽":
   "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
 const SCREEN_KEY = { "幅": "w", w: "w", width: "w", "高さ": "h", h: "h", height: "h", "大きさ": "size", size: "size",
   "画像": "image", image: "image", "選択中": "hover", hover: "hover", "色": "color", color: "color", "音量": "vol", vol: "vol", "未通過": "unvisited", unvisited: "unvisited", "列": "cols", cols: "cols",
-  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot" };
+  "名前": "name", name: "name", "中心": "pivot", pivot: "pivot", origin: "pivot",
+  "形式": "mode", mode: "mode", style: "mode", "行": "rows", rows: "rows" };
 // 画面の動作。「;」で区切って並べられる。画面を出ずにその場で実行するもの（アニメ・変数・効果音・表示・隠す）と、
 // 画面を抜けるもの（ラベル・戻る・画面・開始・タイトル・回想・設定）がある。抜けるものは1つまで
 function parseScreenAction(src) {
@@ -140,7 +141,7 @@ const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻�
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
   "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
   "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。",
-  "ボイス", "もう一度", "地の文"];
+  "ボイス", "もう一度", "地の文", "前へ", "次へ"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);

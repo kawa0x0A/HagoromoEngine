@@ -184,6 +184,22 @@
 /* CG ギャラリー */
 .scr-gallery { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: 1.6cqmin; align-content: start; overflow: auto; padding: 1.6cqmin;
   box-sizing: border-box; background: rgba(8,10,20,.55); border: 1px solid rgba(255,255,255,.15); border-radius: 1.2cqmin; }
+/* ページ式・スライド式：枠の下に ◀ ページ ▶ */
+.scr-galwrap { display: flex; flex-direction: column; gap: 1.2cqmin; }
+.scr-galwrap .scr-gallery { width: 100%; }
+.scr-gallery.gal-mode-page { overflow: visible; }
+.scr-gallery.gal-mode-slide { grid-template-columns: none; grid-auto-flow: column; grid-template-rows: repeat(var(--rows, 2), auto);
+  grid-auto-columns: calc((100% - (var(--cols, 4) - 1) * 1.6cqmin) / var(--cols, 4)); overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory; scroll-padding: 1.6cqmin; scrollbar-width: none; overscroll-behavior-x: contain; }
+.scr-gallery.gal-mode-slide::-webkit-scrollbar { display: none; }
+.scr-gallery.gal-mode-slide .gal-cell { scroll-snap-align: start; }
+.gal-nav { display: flex; align-items: center; justify-content: center; gap: 2cqmin; color: #f4f1ea; font-size: calc(var(--fs) * .7); }
+.gal-turn { font: inherit; color: inherit; background: rgba(8,10,20,.6); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; width: 2.4em; height: 2.4em; cursor: pointer; }
+.gal-turn:disabled { opacity: .3; cursor: default; }
+.gal-turn:focus-visible { outline: 2px solid #9db4ff; outline-offset: 2px; }
+.gal-page { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
+.gal-page:empty { display: none; }
+.gal-cell.gal-blank { visibility: hidden; }
 .gal-cell { position: relative; aspect-ratio: 16 / 9; border: 1px solid rgba(255,255,255,.35); border-radius: .8cqmin; background: #111 center / cover no-repeat;
   cursor: pointer; padding: 0; font: inherit; font-size: calc(var(--fs) * .6); color: rgba(255,255,255,.45); transition: transform .12s, border-color .12s; }
 .gal-cell:hover, .gal-cell:focus-visible { transform: scale(1.03); border-color: #f4f1ea; outline: none; }
