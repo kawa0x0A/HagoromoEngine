@@ -459,7 +459,7 @@ test("公開先：Cloudflare 向けにキャッシュの設定を入れ、上限
 test("シーン回想：書き出したゲームで、通ったラベルの場面が一覧に出て再生でき、終わると一覧に戻る", async ({ page, context }) => {
   await openEditor(page);
   await setSources(page, "# はじまり\n本編。\n# 告白\n告白の場面。\n# その後\nその後。\n@終了",
-    "# 回想\n- 告白の場面: 告白\n# 画面\n## タイトル\n- ボタン: はじめる 縦=40 → 開始\n- ボタン: 回想 縦=60 → 画面 回想一覧\n## 回想一覧\n- 回想: 列=2 縦=45\n- ボタン: 戻る 横=90 縦=92 → 戻る");
+    "# 回想\n- 告白 変数=好感度:3\n# 画面\n## タイトル\n- ボタン: はじめる 縦=40 → 開始\n- ボタン: 回想 縦=60 → 画面 回想一覧\n## 回想一覧\n- 回想: 列=2 縦=45\n- ボタン: 戻る 横=90 縦=92 → 戻る");
   const out = await exportGame(page, "recalls");
   expect(gameData(out.dir).features).toEqual(expect.arrayContaining(["screens", "gallery", "flags"]));
   const game = await context.newPage();
@@ -469,7 +469,7 @@ test("シーン回想：書き出したゲームで、通ったラベルの場�
   await advanceUntil(game, async () => (await stageText(game)) === "その後。", { max: 8 });
   await game.reload(); await game.waitForTimeout(500);
   await pressScreen(game, "回想", "#stage"); await game.waitForTimeout(300);
-  await game.click('.rec-cell[aria-label="告白の場面"]');
+  await game.click('.rec-cell[aria-label="告白"]'); // 「- 告白」だけで、名前もラベルも「告白」
   await expect.poll(() => stageText(game)).toBe("告白の場面。");
   await advanceUntil(game, async () => (await game.locator(".screen .rec-cell").count()) > 0, { max: 4 }); // 次のラベル（その後）に入ったら一覧に戻る
   expect(errors).toEqual([]);

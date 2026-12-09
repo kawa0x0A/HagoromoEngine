@@ -464,11 +464,13 @@ function parseConfig(src) {
     if (sec === "scenarios") { cfg.scenarioOrder.push({ name: item.replace(/\\/g, "/").split("/").pop().trim(), line }); return; }
     // # 回想：「- 告白: 告白のラベル 画像=告白_通常 変数=好感度:3 もし 条件」
     if (sec === "recalls") {
-      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
-      if (!km) { cfg.problems.push({ file: "config", line, level: "warn", msg: "「- 回想の名前: 始めるラベル」の形で書いてください" }); return; }
+      // 「- 告白」「- 告白 画像=…」のように : を省くと、名前と同じラベルから始める
+      // 名前の区切りの : は、= より前にあるものだけ（変数=好感度:3 の : と取り違えない）
+      let km = item.match(/^([^=＝:：]+?)\s*[:：]\s*(.*)$/);
+      if (!km) { const w = item.match(/^(\S+)\s*(.*)$/); km = [item, w[1], w[2]]; }
       let body = km[2].trim(), condSrc = null;
-      const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
-      if (cm) { body = cm[1]; condSrc = cm[2]; }
+      const cm = body.match(/^(?:(.*?)\s+)?(?:もし|if)\s+(.+)$/i);
+      if (cm) { body = cm[1] || ""; condSrc = cm[2]; }
       const r = { name: km[1].trim(), label: "", image: null, vars: {}, condSrc, cond: null, line }, words = [];
       for (const t of body.split(/[\s\u3000]+/).filter(Boolean)) {
         const m = t.match(/^([^=＝]+)[=＝](.*)$/);
@@ -484,9 +486,8 @@ function parseConfig(src) {
           }
         } else words.push(t);
       }
-      r.label = words.join(" ");
+      r.label = words.join(" ") || r.name; // ラベルを省いたら、名前と同じラベル
       if (condSrc) { try { r.cond = parseExpr(condSrc); } catch (e) { cfg.problems.push({ file: "config", line, level: "error", msg: `回想「${r.name}」の条件: ${e.message}` }); } }
-      if (!r.label) cfg.problems.push({ file: "config", line, level: "error", msg: `回想「${r.name}」: 始めるラベルを書いてください` });
       cfg.recalls.push(r); cfg.recallMap[r.name] = r;
       return;
     }
