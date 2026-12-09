@@ -1841,15 +1841,18 @@ class Player {
 
   // ----- text & choices -----
   async say(n, tok, instant) {
-    this.msg.classList.remove("gone"); this.endEl.hidden = true;
+    // 前の文章と名前は、立ち絵を出すのを待つ前に消す（暗転のあとなどに、前の文章が一瞬見えないように）
+    this.endEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
     const ch = n.speaker ? this.cfg.chars[n.speaker] : null;
     if (n.speaker) {
-      if (ch) await this.speakerChara(n.speaker, n.face, instant ? 0 : this.T(200));
       this.nameEl.textContent = interp((ch && ch.display) || n.speaker, this.vars); this.nameEl.hidden = false; // 表示名（{主人公} など）があればそちら
       this.nameEl.style.setProperty("--nc", (ch && ch.color) || "#c9d1e0");
     } else this.nameEl.hidden = true;
-    this.setSpeaking(ch ? n.speaker : null);
+    // 隠れていたメッセージ枠（最初・暗転のあと）は、立ち絵が出てから出す
+    if (ch) await this.speakerChara(n.speaker, n.face, instant ? 0 : this.T(200));
     this.check(tok);
+    this.msg.classList.remove("gone");
+    this.setSpeaking(ch ? n.speaker : null);
     this.announce((n.speaker ? this.nameEl.textContent + "　" : "") + n.segs.map(x => x.t === "s" ? interp(x.s, this.vars) : x.t === "r" ? x.base : "").join(""));
     this.textEl.textContent = ""; this.nextEl.hidden = true;
     /*#if comfort*/

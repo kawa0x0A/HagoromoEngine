@@ -1486,3 +1486,40 @@ test("入力補完：命令の「項目=」と値、config.md の見出しごと
   expect(bad).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("暗転 → 全退場 → 明転 のあとの台詞で、前の文章が一瞬でも見えない", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, `@背景 教室
+あかね「前の場面の台詞。」
+@暗転 300
+@全退場
+@背景 廊下
+@明転 300
+ひかる「次の場面。」
+@終了`, `# キャラクター
+## あかね
+### 表情
+- 通常: a.png
+## ひかる
+### 表情
+- 通常: h.png
+# 背景
+- 教室: r.png
+- 廊下: c.png`);
+  await page.click("#playTop"); await page.waitForTimeout(300);
+  await advanceUntil(page, async () => (await stageText(page)) === "「前の場面の台詞。」", { max: 3 });
+  // 暗転でメッセージ枠が隠れたあと、枠が見えている間の文章と名前をすべて記録する
+  await page.evaluate(() => {
+    window.__seen = [];
+    const st = document.querySelector("#stage"), rec = () => { const m = st.querySelector(".msg"); if (m && m.classList.contains("gone")) window.__dark = true; else if (m && window.__dark) window.__seen.push(m.querySelector(".name").textContent + "|" + m.querySelector(".text").textContent); };
+    new MutationObserver(rec).observe(st, { subtree: true, attributes: true, childList: true, characterData: true });
+    const loop = () => { rec(); if (window.__seen.length < 5000) requestAnimationFrame(loop); }; loop();
+  });
+  await page.locator("#stage").click();
+  await expect.poll(() => stageText(page), { timeout: 5000 }).toBe("「次の場面。」");
+  const seen = await page.evaluate(() => window.__seen);
+  expect(seen.filter(s => s.includes("前の場面"))).toEqual([]);
+  expect(seen.filter(s => s.startsWith("あかね|"))).toEqual([]);
+  expect(errors).toEqual([]);
+});
