@@ -200,6 +200,11 @@
 .gal-page { min-width: 4em; text-align: center; font-variant-numeric: tabular-nums; }
 .gal-page:empty { display: none; }
 .gal-cell.gal-blank { visibility: hidden; }
+/* シーン回想の一覧：絵の下に名前 */
+.rec-cell { display: flex; align-items: flex-end; justify-content: center; padding: 0; overflow: hidden; color: #f4f1ea; }
+.rec-title { width: 100%; padding: .3em .4em; font-size: calc(var(--fs) * .55); background: linear-gradient(transparent, rgba(0,0,0,.75)); text-align: center; }
+.rec-cell.locked { align-items: center; color: rgba(255,255,255,.55); }
+.rec-cell.locked .rec-title { background: none; }
 .gal-cell { position: relative; aspect-ratio: 16 / 9; border: 1px solid rgba(255,255,255,.35); border-radius: .8cqmin; background: #111 center / cover no-repeat;
   cursor: pointer; padding: 0; font: inherit; font-size: calc(var(--fs) * .6); color: rgba(255,255,255,.45); transition: transform .12s, border-color .12s; }
 .gal-cell:hover, .gal-cell:focus-visible { transform: scale(1.03); border-color: #f4f1ea; outline: none; }

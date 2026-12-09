@@ -115,6 +115,7 @@ function detectFeatures(prog, cfg, u) {
       if (a.type === "se") mark("audio", w);
     }
     if (it.kind === "when") mark("flags", `画面「${nm}」の「いつ」（config.md:${it.line}）`);
+    if (it.kind === "recalls") { mark("gallery", `画面「${nm}」の回想の一覧（一覧の仕組みを使う）`); mark("flags", `画面「${nm}」の回想の一覧（通過の記録で解放する）`); }
     if (it.kind === "gallery") { mark("gallery", `画面「${nm}」のギャラリー`); if (on.has("screens")) mark("flags", `画面「${nm}」のギャラリー（見た CG の記録に使う）`); }
     if (it.kind === "slider" || (it.action && it.action.type === "settings")) mark("settings", `画面「${nm}」の${it.kind === "slider" ? "スライダー" : "設定ボタン"}`);
   }

@@ -413,7 +413,7 @@ class Player {
       <div class="msg gone"><div class="name" hidden></div><div class="text"></div><div class="next" hidden></div></div>
       <div class="choices" hidden></div><div class="endcard" hidden></div><div class="toasts"></div>
       <div class="loading" hidden>読み込み中…</div><div class="sr-live" aria-live="polite" aria-atomic="true"></div>
-      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*//*#if voice*/<button type="button" data-qm="voice" hidden></button>/*#end*/</div>
+      /*#if comfort*/<div class="qm"><button type="button" data-qm="log"></button><button type="button" data-qm="auto"></button><button type="button" data-qm="skip"></button><button type="button" data-qm="hide"></button>/*#if settings*/<button type="button" data-qm="settings"></button>/*#end*//*#if voice*/<button type="button" data-qm="voice" hidden></button>/*#end*//*#if screens*/<button type="button" data-qm="recallend" hidden></button>/*#end*/</div>
       <div class="backlog" hidden><div class="bl-list"></div><button type="button" class="bl-close"></button></div>/*#end*/`;
     const q = s => el.querySelector(s);
     this.liveEl = q(".sr-live");
@@ -433,7 +433,7 @@ class Player {
       e.stopPropagation();
       const a = e.target.closest("[data-qm]"); if (!a) return;
       ({ log: () => this.openBacklog(), auto: () => this.setAutoPlay(!this.autoPlay), skip: () => this.setSkip(!this.skipMode), hide: () => this.hideUi(true),
-        settings: () => this.openSettings(), voice: () => this.replayVoice() })[a.dataset.qm]();
+        settings: () => this.openSettings(), voice: () => this.replayVoice(), recallend: () => { if (this.recall) this.endRecall(); } })[a.dataset.qm]();
     });
     this.blEl.addEventListener("click", e => { e.stopPropagation(); if (e.target.closest(".bl-close")) this.closeBacklog(); });
     // PC：ホイール上で履歴、Ctrl を押している間は未読も飛ばす、A/S/H/L キー
@@ -784,6 +784,11 @@ class Player {
     this.vars = Object.create(null);
     /*#if flags*/
     this.loadGlobals(replay);
+    // 回想ごとの変数（変数=好感度:3）で始める。ブラウザに残る変数を上書きしたときは、回想の間は保存しない
+    if (recall && recall.vars) {
+      for (const [k, v] of Object.entries(recall.vars)) this.vars[k] = v;
+      if (Object.keys(recall.vars).some(isGlobalVar)) this.noGlobalSave = true;
+    }
     /*#end*/
     if (this.rp && !replay) this.endReplay("cancel");
     if (replay) {
@@ -797,7 +802,8 @@ class Player {
     this.loadPersist(); this.loadSettings();
     /*#if comfort*/
     this.history = []; this.skipMode = false; this.hideUi(false); this.blEl.hidden = true; this.updateQm();
-    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"], ["voice", "もう一度"]]) {
+    { const rb = this.qmEl.querySelector('[data-qm="recallend"]'); if (rb) rb.hidden = !recall; } // 回想中だけ「回想を終える」を出す
+    for (const [k, label] of [["log", "履歴"], ["auto", "オート"], ["skip", "スキップ"], ["hide", "隠す"], ["settings", "設定"], ["voice", "もう一度"], ["recallend", "回想を終える"]]) {
       const b = this.qmEl.querySelector(`[data-qm="${k}"]`); if (b) b.textContent = tr(cfg, label);
     }
     this.blEl.querySelector(".bl-close").textContent = tr(cfg, "履歴を閉じる");
@@ -830,7 +836,7 @@ class Player {
 
   async loop(i, tok, instant) {
     const { nodes, labels } = this.prog;
-    let guard = 0;
+    let guard = 0, jumped = false;
     const fail = msg => { this.emit("error", { line: this.pos.line, msg }); return this.finish(msg); };
     while (i < nodes.length) {
       this.check(tok);
@@ -844,10 +850,15 @@ class Player {
         const t = this.timerHit; this.timerHit = null;
         if (!(t in labels)) return fail(`ラベル「${t}」が見つかりません`);
         this.emit("timer", { line: nodes[i] ? nodes[i].line : null, phase: "fire", to: t });
-        i = labels[t]; this.prefetchFrom(i); continue;
+        jumped = true; i = labels[t]; this.prefetchFrom(i); continue;
       }
       /*#end*/
       const n = nodes[i];
+      /*#if screens*/
+      // 回想：始めたラベルから続けて読み進め、次のラベルに入ったら終える（ジャンプや選択肢で移ったときは続ける）
+      if (this.recall && !jumped && i !== this.recall.start && (this.prog.labelsAt[i] || []).length) return this.endRecall();
+      /*#end*/
+      jumped = false;
       this.pos = { index: i, line: n.line };
       /*#if flags*/
       for (const l of this.prog.labelsAt[i] || []) {
@@ -869,7 +880,7 @@ class Player {
         this.emit("chosen", { line: opt.line, text: opt.text, target: opt.target, oi: opt.oi });
         if (!opt.target) { i++; this.prefetchFrom(i); continue; }
         if (!(opt.target in labels)) return fail(`ラベル「${opt.target}」が見つかりません`);
-        i = labels[opt.target]; this.prefetchFrom(i);
+        jumped = true; i = labels[opt.target]; this.prefetchFrom(i);
       /*#if screens*/
       } else if (n.name === "screen") {
         const act = await this.runScreen(n.args[0], n.line); this.check(tok); guard = 0;
@@ -879,7 +890,7 @@ class Player {
         if (act.type === "jump") {
           if (!(act.label in labels)) return fail(`ラベル「${act.label}」が見つかりません`);
           this.emit("jump", { line: n.line, to: act.label });
-          i = labels[act.label]; this.prefetchFrom(i);
+          jumped = true; i = labels[act.label]; this.prefetchFrom(i);
         } else if (act.type === "start") return this.start(this.prog, this.cfg, 0);
         else if (act.type === "title") return this.onTitle ? this.onTitle() : this.showTitle(this.prog, this.cfg);
         else i++;
@@ -895,7 +906,7 @@ class Player {
             if (!v) { i++; continue; }
             if (!(n.target in labels)) return fail(`ラベル「${n.target}」が見つかりません`);
             this.emit("jump", { line: n.line, to: n.target });
-            i = labels[n.target]; this.prefetchFrom(i);
+            jumped = true; i = labels[n.target]; this.prefetchFrom(i);
           } else i = v ? i + 1 : this.enterBranch(n.next);
         } else if (n.name === "endif") i++;
         else i = n.end; // 前の分岐を実行し終えて @でなければ 等に来たときは、ブロックの外へ
@@ -908,7 +919,7 @@ class Player {
         if (r && r.jump != null) {
           if (!(r.jump in labels)) return fail(`ラベル「${r.jump}」が見つかりません`);
           this.emit("jump", { line: n.line, to: r.jump });
-          i = labels[r.jump]; this.prefetchFrom(i);
+          jumped = true; i = labels[r.jump]; this.prefetchFrom(i);
         } else i++;
       }
     }
@@ -1182,6 +1193,33 @@ class Player {
     }
     return this.galleryPager(grid, mode, cols * rows, it);
   }
+  // シーン回想の一覧：# 回想 に登録した場面を並べる。始めるラベルを通ったか（もし を書いたときはその条件）で解放する
+  async buildRecalls(it, pick) {
+    const grid = document.createElement("div"); grid.className = "scr-gallery rec-list";
+    const cols = Math.max(1, Math.round(num(it.opts.cols, 3))), rows = Math.max(1, Math.round(num(it.opts.rows, 2)));
+    const mode = /^(ページ|page|pages)$/i.test(it.opts.mode || "") ? "page" : /^(スライド|スライダー|slide|slider|carousel)$/i.test(it.opts.mode || "") ? "slide" : "scroll";
+    grid.style.setProperty("--cols", cols); grid.style.setProperty("--rows", rows);
+    for (const r of this.cfg.recalls || []) {
+      const open = r.cond ? !!evalExpr(r.cond, this.vars) : this.vars["通過." + r.label] === true;
+      const cell = document.createElement("button"); cell.type = "button"; cell.className = "gal-cell rec-cell";
+      const cap = document.createElement("span"); cap.className = "rec-title";
+      if (open) {
+        const f = r.image && screenImageFile(this.cfg, r.image);
+        if (f) cell.style.backgroundImage = `url("${(await this.url(f)) || phBg(r.image)}")`;
+        cap.textContent = r.name; cell.setAttribute("aria-label", r.name);
+        cell.addEventListener("click", e => { e.stopPropagation(); pick({ bi: it.bi, text: r.name, recallName: r.name, action: { type: "recall", label: r.name } }); });
+      } else {
+        cell.classList.add("locked"); cell.disabled = true; cap.textContent = tr(this.cfg, "？？？");
+      }
+      cell.append(cap); grid.append(cell);
+    }
+    if (mode === "scroll") {
+      if (!it.opts.w) grid.style.width = "90%";
+      if (!it.opts.h) grid.style.maxHeight = "84%";
+      return grid;
+    }
+    return this.galleryPager(grid, mode, cols * rows, it);
+  }
   // ページ式：列×行 ずつ見せて ◀ ▶ でめくる。スライド式：横に並べてスワイプ（または ◀ ▶）で送る
   galleryPager(grid, mode, per, it) {
     const T = k => tr(this.cfg, k);
@@ -1248,6 +1286,7 @@ class Player {
   }
   /*#else*/
   async buildGallery() { return document.createElement("div"); }
+  async buildRecalls() { return document.createElement("div"); }
   /*#end*/
 
   /*#if voice*/
@@ -1439,6 +1478,7 @@ class Player {
     if (this.rp && this.rp.choices.length) {
       const want = this.rp.choices.shift();
       if (want.screen === name && want.label) { this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.label }); return { type: "jumpstart", label: want.label }; }
+      if (want.screen === name && want.recall) { this.trace.choices.push(want); this.emit("screen-pick", { line, name, text: want.recall }); return { type: "recall", label: want.recall }; }
       const it = want.screen === name ? pickable.find(x => x.bi === want.bi) : null;
       if (it) { this.trace.choices.push({ line, screen: name, bi: it.bi, text: it.text }); this.emit("screen-pick", { line, name, text: it.text }); await this.runInline(it, ctx, true); return it.action; }
       this.emit("replay", { phase: "mismatch", line, want: want.text || want.screen || "" });
@@ -1490,6 +1530,7 @@ class Player {
       else if (it.kind === "slider") { el = this.settingSlider(it.setting); el.classList.add("scr-slider"); if (!it.opts.w) el.style.width = "40%"; place(el, it); }
       else if (it.kind === "flow") { el = this.buildFlow(it, picked); place(el, it); }
       else if (it.kind === "gallery") { el = await this.buildGallery(it, box); place(el, it); }
+      else if (it.kind === "recalls") { el = await this.buildRecalls(it, x => picked(x)); place(el, it); }
       else if (it.kind === "text") {
         el = document.createElement("div"); el.className = "scr-text"; el.textContent = interp(it.text, this.vars);
         if (it.opts.size) el.style.fontSize = `calc(var(--fs) * ${num(it.opts.size, 1)})`;
@@ -1538,7 +1579,7 @@ class Player {
     if (it.timeout) return { type: "timeout" };
     if (it.redraw) return { type: "redraw" };
     if (it.when) return it.when;
-    this.trace.choices.push(it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
+    this.trace.choices.push(it.recallName ? { line, screen: name, bi: it.bi, text: it.text, recall: it.recallName } : it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
     return it.action;
   }
@@ -1586,9 +1627,12 @@ class Player {
   }
   // ---- 回想：指定したラベルから何もない状態で再生し、@回想終わり か @終了 で元の画面に戻る ----
   playRecall(prog, cfg, label, screen) {
+    // # 回想 に登録した名前なら、そのラベルと変数で始める
+    const r = (cfg.recallMap || {})[label], vars = r ? r.vars : null;
+    if (r) label = r.label;
     if (!(label in prog.labels)) { this.emit("error", { msg: `回想のラベル「${label}」が見つかりません` }); return this.showTitle(prog, cfg, screen); }
-    this.emit("recall", { phase: "start", label });
-    return this.start(prog, cfg, prog.labels[label], { recall: { screen } });
+    this.emit("recall", { phase: "start", label, name: r ? r.name : null });
+    return this.start(prog, cfg, prog.labels[label], { recall: { screen, start: prog.labels[label], vars } });
   }
   endRecall() {
     const r = this.recall; this.recall = null;

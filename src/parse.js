@@ -44,7 +44,8 @@ const STOP = new Set(["stop", "停止", "off"]);
 const SECTION = { "キャラクター": "chars", "キャラ": "chars", characters: "chars", chars: "chars",
   "背景": "bg", backgrounds: "bg", bg: "bg", bgm: "bgm", "音楽": "bgm", "効果音": "se", se: "se", sounds: "se",
   "場面": "scenes", scenes: "scenes", "設定": "settings", settings: "settings",
-  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof", "アニメ": "animes", "アニメーション": "animes", animations: "animes", anime: "animes" };
+  ui: "ui", "文言": "texts", texts: "texts", "画像": "images", images: "images", "画面": "screens", screens: "screens", cg: "cg", "ＣＧ": "cg", "スチル": "cg", "ボイス": "voice", voice: "voice", "動画": "videos", "ムービー": "videos", videos: "videos", movies: "videos", "シナリオ": "scenarios", scenarios: "scenarios", scenario: "scenarios", "表記": "proof", proofreading: "proof", "アニメ": "animes", "アニメーション": "animes", animations: "animes", anime: "animes",
+  "回想": "recalls", "シーン回想": "recalls", recalls: "recalls", recall: "recalls" };
 // # 表記 の項目（エディタの「表記のゆれ」で調べるかどうか）。左が config.md に書く名前
 const PROOF_NAMES = { dots: "三点リーダ", dash: "ダッシュ", space: "「！」「？」のあとの空き", wave: "波ダッシュの混在", bang: "感嘆符・疑問符の全角と半角", num: "数字の全角と半角" };
 const PROOFKEY = { "三点リーダ": "dots", "ダッシュ": "dash", "「！」「？」のあとの空き": "space", "！？のあとの空き": "space", "空き": "space", "波ダッシュの混在": "wave", "波ダッシュ": "wave",
@@ -54,7 +55,7 @@ const VOICEKEY = { "フォルダ": "folder", folder: "folder", "形式": "ext", 
   "次の行で止める": "stop", stop: "stop", "bgmを下げる": "duck", duck: "duck", "オフラインに含める": "offline", offline: "offline" };
 // # 画面 の部品
 const SCREEN_KIND = { "背景": "bg", bg: "bg", background: "bg", "画像": "image", image: "image", "文字": "text", text: "text",
-  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery", "いつ": "when", when: "when" };
+  "ボタン": "button", button: "button", "領域": "area", area: "area", bgm: "bgm", "音楽": "bgm", "フローチャート": "flow", flowchart: "flow", "スライダー": "slider", slider: "slider", "ギャラリー": "gallery", gallery: "gallery", "いつ": "when", when: "when", "回想": "recalls", "回想一覧": "recalls", recalls: "recalls" };
 // 設定の項目（設定画面とスライダーで使う）
 const SETTING_KEYS = { "bgm": "bgm", "BGM": "bgm", "BGM音量": "bgm", "音楽": "bgm", "効果音": "se", "効果音音量": "se", se: "se",
   "文字の速さ": "text", "文字速度": "text", text: "text", "オートの速さ": "auto", "オート速度": "auto", auto: "auto" };
@@ -141,7 +142,7 @@ const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻�
   "コピーしました。作者に送ってください。", "選択した内容を手でコピーしてください。", "まだ記録がありません。ゲームを始めてから開いてください。",
   "ゲーム画面。クリックかEnterで進みます", "履歴", "オート", "スキップ", "隠す", "履歴を閉じる", "？？？",
   "設定", "BGM", "効果音", "文字の速さ", "オートの速さ", "遅い", "速い", "文字はこの速さで表示されます。",
-  "ボイス", "もう一度", "地の文", "前へ", "次へ"];
+  "ボイス", "もう一度", "地の文", "前へ", "次へ", "回想を終える"];
 function tr(cfg, key, args) {
   let s = (cfg && cfg.texts && cfg.texts[key]) || key;
   if (args) s = s.replace(/\{(\w+)\}/g, (m, k) => k in args ? args[k] : m);
@@ -426,7 +427,7 @@ function parseScript(src) {
 }
 
 function parseConfig(src) {
-  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
+  const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, recalls: [], recallMap: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
@@ -461,6 +462,34 @@ function parseConfig(src) {
     const item = m[1].trim();
     // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
     if (sec === "scenarios") { cfg.scenarioOrder.push({ name: item.replace(/\\/g, "/").split("/").pop().trim(), line }); return; }
+    // # 回想：「- 告白: 告白のラベル 画像=告白_通常 変数=好感度:3 もし 条件」
+    if (sec === "recalls") {
+      const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
+      if (!km) { cfg.problems.push({ file: "config", line, level: "warn", msg: "「- 回想の名前: 始めるラベル」の形で書いてください" }); return; }
+      let body = km[2].trim(), condSrc = null;
+      const cm = body.match(/^(.*?)\s+(?:もし|if)\s+(.+)$/i);
+      if (cm) { body = cm[1]; condSrc = cm[2]; }
+      const r = { name: km[1].trim(), label: "", image: null, vars: {}, condSrc, cond: null, line }, words = [];
+      for (const t of body.split(/[\s\u3000]+/).filter(Boolean)) {
+        const m = t.match(/^([^=＝]+)[=＝](.*)$/);
+        if (m && /^(画像|image)$/i.test(m[1])) r.image = m[2];
+        else if (m && /^(変数|vars?)$/i.test(m[1])) {
+          // 変数=好感度:3,共通.クリア:true（回想のときだけ、この値で始める）
+          const half = x => x.replace(/[！-～]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)); // 変数の仕組みを外したゲームでも読めるように、ここで全角を半角にする
+          for (const kv of m[2].split(/[,，、]/).filter(Boolean)) {
+            const p = kv.match(/^([^:：]+)[:：](.*)$/);
+            if (!p) { cfg.problems.push({ file: "config", line, level: "warn", msg: `回想「${r.name}」: 変数は「変数=好感度:3,クリア:true」の形で書いてください` }); continue; }
+            const v = half(p[2].trim());
+            r.vars[half(p[1].trim())] = /^-?\d+(\.\d+)?$/.test(v) ? parseFloat(v) : /^(true|真)$/i.test(v) ? true : /^(false|偽)$/i.test(v) ? false : p[2].trim().replace(/^["「](.*)["」]$/, "$1");
+          }
+        } else words.push(t);
+      }
+      r.label = words.join(" ");
+      if (condSrc) { try { r.cond = parseExpr(condSrc); } catch (e) { cfg.problems.push({ file: "config", line, level: "error", msg: `回想「${r.name}」の条件: ${e.message}` }); } }
+      if (!r.label) cfg.problems.push({ file: "config", line, level: "error", msg: `回想「${r.name}」: 始めるラベルを書いてください` });
+      cfg.recalls.push(r); cfg.recallMap[r.name] = r;
+      return;
+    }
     // # アニメ：「- 部品: 回転=40 時間=300 同時」「- 待つ: 300」
     if (sec === "animes") {
       if (!cur) return;

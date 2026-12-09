@@ -1153,3 +1153,68 @@ test("日本語入力の変換中は自動プレビューを待ち、確定し�
   expect(await page.inputValue("#src-scenario")).toContain("秘密");
   expect(errors).toEqual([]);
 });
+
+test("シーン回想：# 回想 の一覧・解放・回想ごとの変数・次のラベルで終わる・回想を終えるボタン", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, `# はじまり
+@変数 好感度 = 0
+本編の始まり。
+@ジャンプ 告白
+# 告白
+@もし 好感度 >= 3
+あかね「大好き」
+@でなければ
+あかね「……」
+@ここまで
+- 続ける → 余韻
+@終了
+# 余韻
+余韻の一言。
+# 後日
+後日の話。
+@終了`, `# CG
+- 告白絵: c.png
+# 回想
+- 告白の場面: 告白 画像=告白絵 変数=好感度:3
+- 秘密: 後日 もし 共通.クリア
+# 画面
+## タイトル
+- ボタン: はじめる 縦=40 → 開始
+- ボタン: 回想 縦=60 → 画面 回想一覧
+## 回想一覧
+- 回想: 列=3 縦=45
+- ボタン: 戻る 横=90 縦=92 → 戻る`);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  await pressScreen(page, "回想"); await page.waitForTimeout(300);
+  const cells = () => page.$$eval("#stage .rec-cell", cs => cs.map(c => (c.classList.contains("locked") ? "？" : "") + c.textContent));
+  expect(await cells()).toEqual(["？？？？", "？？？？"]);
+  // 始めるラベルを通ったら解放（ここではデバッグで通ったことにする）
+  await page.evaluate(() => player.setVar("通過.告白", true));
+  await expect.poll(cells).toEqual(["告白の場面", "？？？？"]);
+  // 回想：変数=好感度:3 で始まり、選択肢で移った先（余韻）は続け、次のラベル（後日）に入ったら終わる
+  await page.click('#stage .rec-cell[aria-label="告白の場面"]');
+  await expect.poll(() => stageText(page)).toBe("「大好き」");
+  await expect(page.locator('#stage .qm [data-qm="recallend"]')).toBeVisible();
+  await advanceUntil(page, async () => (await page.locator("#stage .choices button").count()) > 0, { max: 4 });
+  await page.locator("#stage .choices button").first().click();
+  await expect.poll(() => stageText(page)).toBe("余韻の一言。");
+  await advanceUntil(page, async () => (await page.locator("#stage .screen").count()) > 0, { max: 4 });
+  expect(await cells()).toEqual(["告白の場面", "？？？？"]); // 回想の一覧に戻った
+  expect(await page.evaluate(() => player.vars["好感度"])).toBeUndefined();
+  // 途中で「回想を終える」
+  await page.click('#stage .rec-cell[aria-label="告白の場面"]');
+  await expect.poll(() => stageText(page)).toBe("「大好き」");
+  await page.click('#stage .qm [data-qm="recallend"]');
+  await expect.poll(cells).toEqual(["告白の場面", "？？？？"]);
+  // もし で解放する回想
+  await page.evaluate(() => player.setVar("共通.クリア", true));
+  await expect.poll(cells).toEqual(["告白の場面", "秘密"]);
+  // 戻る → タイトル。ふつうに遊ぶときは「回想を終える」は出ない
+  await pressScreen(page, "戻る");
+  await pressScreen(page, "はじめる");
+  await expect.poll(() => stageText(page)).toBe("本編の始まり。");
+  await expect(page.locator('#stage .qm [data-qm="recallend"]')).toBeHidden();
+  expect(errors).toEqual([]);
+});

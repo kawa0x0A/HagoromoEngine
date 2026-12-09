@@ -85,7 +85,7 @@ function validate(prog, cfg) {
   for (const [name, sc] of Object.entries(cfg.screens)) for (const it of sc.items) {
     const a = it.action;
     if (a && a.type === "jump" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 飛び先のラベル「${a.label}」がありません` });
-    if (a && a.type === "recall" && !(a.label in prog.labels)) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 回想のラベル「${a.label}」がありません` });
+    if (a && a.type === "recall" && !(a.label in prog.labels) && !cfg.recallMap[a.label]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 回想のラベル「${a.label}」がありません` });
     if (a && a.type === "screen" && !cfg.screens[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 画面「${a.name}」がありません` });
     if (it.kind === "gallery" && !cfg.cgGroups.length) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: ギャラリーに出す CG を # CG に登録してください` });
     if (it.kind === "area" && !(it.opts.w && it.opts.h) && !it.opts.image) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 領域には 幅= と 高さ= を書いてください` });
@@ -95,6 +95,14 @@ function validate(prog, cfg) {
       if (!f) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${nm}」が # 画像 にありません（仮の画像で表示します）` });
       else if (!resolveFile(f)) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 画像「${f}」が読み込まれていません` });
     }
+  }
+  // シーン回想
+  for (const r of cfg.recalls) {
+    if (r.label && !(r.label in prog.labels)) P.push({ file: "config", line: r.line, level: "error", msg: `回想「${r.name}」: ラベル「${r.label}」がありません` });
+    if (r.image && !screenImageFile(cfg, r.image)) P.push({ file: "config", line: r.line, level: "warn", msg: `回想「${r.name}」: 画像「${r.image}」が # CG・# 背景・# 画像 にありません` });
+  }
+  for (const [name, sc] of Object.entries(cfg.screens)) for (const it of sc.items) {
+    if (it.kind === "recalls" && !cfg.recalls.length) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 回想の一覧に出す場面を # 回想 に登録してください` });
   }
   // 画面のその場の動作（アニメ・表示・隠す）と、# アニメ で動かす部品の名前
   const known = new Set(["背景", "bg", "画面", "screen", ...Object.keys(cfg.chars)]);

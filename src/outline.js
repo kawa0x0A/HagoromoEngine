@@ -11,7 +11,11 @@ function reachableLabels(prog, cfg) {
   const head = name => first[prog.labels[name]];
   const roots = g.nodes.length ? [g.nodes[0]] : [];
   for (const sc of Object.values(cfg.screens || {})) for (const it of sc.items) {
-    const a = it.action; if (a && (a.type === "jump" || a.type === "recall") && a.label in prog.labels) roots.push(head(a.label));
+    const a = it.action;
+    const lb = a && a.type === "recall" && cfg.recallMap && cfg.recallMap[a.label] ? cfg.recallMap[a.label].label : a && a.label;
+    if (a && (a.type === "jump" || a.type === "recall") && lb in prog.labels) roots.push(head(lb));
+    // 回想の一覧から始める場面
+    if (it.kind === "recalls") for (const r of cfg.recalls || []) if (r.label in prog.labels) roots.push(head(r.label));
   }
   const seen = new Set(roots), q = [...roots];
   while (q.length) for (const b of g.edges.get(q.shift()) || []) if (!seen.has(b)) { seen.add(b); q.push(b); }
