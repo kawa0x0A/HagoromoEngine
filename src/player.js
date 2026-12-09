@@ -762,7 +762,7 @@ class Player {
 
   reset() {
     this.stopBgm(0);
-    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null;
+    this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
     this.stopTimer(); this.timerHit = null; this.cancelWait = null;
@@ -825,7 +825,7 @@ class Player {
       for (const k of path) {
         const n = prog.nodes[k];
         if (n.type === "cmd" && !["jump", "end", "se", "wait", "shake", "flash"].includes(n.name)) await this.exec(n, tok, true);
-        else if (n.type === "text" && n.speaker && cfg.chars[n.speaker]) await this.showChara(n.speaker, n.face, null, 0);
+        else if (n.type === "text" && n.speaker && cfg.chars[n.speaker]) await this.speakerChara(n.speaker, n.face, 0);
         this.check(tok);
       }
       await this.loop(index, tok, instantFirst);
@@ -1065,11 +1065,19 @@ class Player {
     const used = new Set([...this.charas.values()].map(c => c.pos));
     return ["center", "left", "right"].find(p => !used.has(p)) || "center";
   }
+  // 台詞で立ち絵を出す。CG（# CG の画像）を背景に出している間は、出ていない立ち絵は出さず、表情だけ覚えておく
+  async speakerChara(name, face, fade) {
+    if (this.onCg() && !this.charas.has(name)) { if (face) this.heldFace[name] = face; return; }
+    await this.showChara(name, face, null, fade);
+  }
+  onCg() { return !!(this.bgName && this.cfg.cg && Object.prototype.hasOwnProperty.call(this.cfg.cg, this.bgName)); }
   async showChara(name, face, pos, fade, costume) {
     if (!name) return;
     const def = this.cfg.chars[name];
     let c = this.charas.get(name);
-    face = face || (c && c.face) || (def && (def.def || def.order[0])) || "";
+    // CG の間に台詞で変えた表情は、次に立ち絵を出すときに使う
+    const held = this.heldFace && this.heldFace[name]; if (held) delete this.heldFace[name];
+    face = face || held || (c && c.face) || (def && (def.def || def.order[0])) || "";
     pos = pos || (c && c.pos) || (def && def.pos) || this.freePos();
     const gen = this.tok;
     /*#if parts*/
@@ -1834,7 +1842,7 @@ class Player {
     this.msg.classList.remove("gone"); this.endEl.hidden = true;
     const ch = n.speaker ? this.cfg.chars[n.speaker] : null;
     if (n.speaker) {
-      if (ch) await this.showChara(n.speaker, n.face, null, instant ? 0 : this.T(200));
+      if (ch) await this.speakerChara(n.speaker, n.face, instant ? 0 : this.T(200));
       this.nameEl.textContent = interp((ch && ch.display) || n.speaker, this.vars); this.nameEl.hidden = false; // 表示名（{主人公} など）があればそちら
       this.nameEl.style.setProperty("--nc", (ch && ch.color) || "#c9d1e0");
     } else this.nameEl.hidden = true;

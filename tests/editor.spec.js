@@ -1332,3 +1332,44 @@ test("デバッグ：閲覧フラグを1つずつ見て変えられ、回想の�
   await expect.poll(rows).toEqual(["□一", "□二", "□はじまり", "□秘密 回想: 秘密の場面"]);
   expect(errors).toEqual([]);
 });
+
+test("CG を背景に出している間は、台詞で立ち絵を出さない（表情は覚えておき、CG が終わってから使う）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, `@背景 教室
+あかね「教室で。」
+@全退場
+@背景 夕焼けCG
+あかね(笑)「CG の上では出ない。」
+ひかる「ぼくも出ない。」
+@キャラ ひかる
+ひかる「明示すれば出る。」
+@背景 教室
+あかね「CG が終わったら出る。」
+@終了`, `# キャラクター
+## あかね
+### 表情
+- 通常: a.png
+- 笑: a2.png
+## ひかる
+### 表情
+- 通常: h.png
+# 背景
+- 教室: room.png
+# CG
+- 夕焼けCG: cg.png`);
+  await page.click("#playTop"); await page.waitForTimeout(300);
+  const charas = () => page.evaluate(() => player.snapshot().charas.map(c => c.name + ":" + c.face).sort().join(","));
+  const go = async text => { await advanceUntil(page, async () => (await stageText(page)) === text, { max: 4 }); };
+  await go("「教室で。」"); expect(await charas()).toBe("あかね:通常");
+  await go("「CG の上では出ない。」"); expect(await charas()).toBe("");
+  expect(await page.locator("#stage .name").textContent()).toBe("あかね");
+  await go("「ぼくも出ない。」"); expect(await charas()).toBe("");
+  await go("「明示すれば出る。」"); expect(await charas()).toBe("ひかる:通常");
+  await go("「CG が終わったら出る。」"); expect(await charas()).toBe("あかね:笑,ひかる:通常");
+  // 途中から再生したときも同じ（状態の再現）
+  await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 6)).catch(() => {}); });
+  await expect.poll(() => stageText(page)).toBe("「ぼくも出ない。」");
+  expect(await charas()).toBe("");
+  expect(errors).toEqual([]);
+});
