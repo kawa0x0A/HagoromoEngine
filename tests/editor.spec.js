@@ -1120,3 +1120,36 @@ test("デバッグ：閲覧フラグ（CG・通過）を一括で切り替え、
   await expect(page.locator("#dbgBulkUndo")).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("ラベル名を打っている途中に自動プレビューが走っても、打ちかけの名前の 通過. は残らない", async ({ page }) => {
+  const errors = await openEditor(page);
+  await setSources(page, "# はじまり\n本編。\n@終了\n# 秘\n秘密の話。", "# 設定\n- タイトル: 打ちかけ");
+  // 打ちかけの「秘」の行から自動プレビュー → 通過.秘 が記録される
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.focus(); const i = t.value.indexOf("# 秘") + 3; t.setSelectionRange(i, i); });
+  await page.click("#playCursor");
+  await expect.poll(() => page.evaluate(() => player.vars["通過.秘"])).toBe(true);
+  // 続けて「秘密」まで打つと、もうないラベルの 通過.秘 はブラウザの記録からも消える
+  await page.keyboard.type("密");
+  await expect.poll(() => page.evaluate(() => "通過.秘" in player.vars)).toBe(false);
+  await expect.poll(() => page.evaluate(() => player.vars["通過.秘密"])).toBe(true);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("hagoromo.global.打ちかけ|") || "{}"));
+  expect(Object.keys(stored).filter(k => k.startsWith("通過."))).not.toContain("通過.秘");
+  expect(errors).toEqual([]);
+});
+
+test("日本語入力の変換中は自動プレビューを待ち、確定したときに再生し直す", async ({ page }) => {
+  const errors = await openEditor(page);
+  await setSources(page, "# はじまり\n本編。", null);
+  await page.waitForTimeout(600);
+  const starts = () => page.evaluate(() => player.log.filter(e => e.type === "start").length);
+  const before = await starts();
+  // 変換中の入力（isComposing）
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.value += "\nひみ"; t.dispatchEvent(new InputEvent("input", { isComposing: true })); });
+  await page.waitForTimeout(900);
+  expect(await starts()).toBe(before);
+  // 確定
+  await page.evaluate(() => { const t = document.querySelector("#src-scenario"); t.value = t.value.replace(/ひみ$/, "秘密"); t.dispatchEvent(new CompositionEvent("compositionend", { data: "秘密" })); });
+  await expect.poll(starts).toBeGreaterThan(before);
+  expect(await page.inputValue("#src-scenario")).toContain("秘密");
+  expect(errors).toEqual([]);
+});

@@ -7210,10 +7210,21 @@ function compile() {
   cfg = parseConfig(edC.value); prog = parseScript(scnText()); // シナリオは # シナリオ の順にファイルをつなげて1本にする
   annotate(prog, cfg);
   renderProblems([...validate(prog, cfg), ...scnProblems()]);
+  pruneStaleFlags();
   renderFileBar();
   fillLabels();
   if (activeTab === "assets") renderAssets();
   if (activeTab === "outline") renderOutline();
+}
+// ラベルや CG の名前を打っている途中に自動プレビューが走ると、打ちかけの名前で 通過.・見た. が記録されてブラウザに残る。
+// エディタでは、今のシナリオにないラベルの 通過. と、# CG にない 見た. を消す（書き出したゲームでは消さない）
+function pruneStaleFlags() {
+  const stale = {};
+  for (const k of Object.keys(player.vars)) {
+    const m = k.match(/^(通過|見た)\.(.+)$/); if (!m) continue;
+    if (m[1] === "通過" ? !(m[2] in prog.labels) : !(cfg.cg && m[2] in cfg.cg)) stale[k] = undefined;
+  }
+  if (Object.keys(stale).length) player.setVars(stale);
 }
 function indexForLine(line) {
   const i = prog.nodes.findIndex(n => (n.endLine || n.line) >= line);
@@ -7375,8 +7386,11 @@ function onEdit(which) {
     else compile();
   }, 450);
 }
-edS.ta.addEventListener("input", () => onEdit("scenario"));
-edC.ta.addEventListener("input", () => onEdit("config"));
+// 日本語入力の変換中（確定前）は再生し直さない。確定したときに反映する
+edS.ta.addEventListener("input", e => { if (!e.isComposing) onEdit("scenario"); });
+edS.ta.addEventListener("compositionend", () => onEdit("scenario"));
+edC.ta.addEventListener("input", e => { if (!e.isComposing) onEdit("config"); });
+edC.ta.addEventListener("compositionend", () => onEdit("config"));
 for (const ed of [edS, edC]) {
   ["keyup", "click"].forEach(ev => ed.ta.addEventListener(ev, updateStatus));
   ed.ta.addEventListener("keydown", e => {
