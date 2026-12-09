@@ -411,7 +411,7 @@ test("書く人の補助：入力補完・コメント・検索と置換・構�
   await page.keyboard.type("\n@背");
   expect(await items()).toEqual(["背景"]);
   await page.keyboard.press("Enter");
-  expect(await items()).toEqual(["通学路", "教室"]);
+  expect(await items()).toEqual(["通学路", "教室", "時間="]); // 名前のあとに、その命令の「項目=」も並べる
   await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
   expect((await val()).endsWith("\n@背景 教室")).toBe(true);
   // 話す人の名前 → 「」の中にカーソル
@@ -1374,5 +1374,115 @@ test("CG を背景に出している間は、台詞で立ち絵を出さない�
   await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 6)).catch(() => {}); });
   await expect.poll(() => stageText(page)).toBe("「ぼくも出ない。」");
   expect(await charas()).toBe("");
+  expect(errors).toEqual([]);
+});
+
+test("入力補完：命令の「項目=」と値、config.md の見出しごとの項目・部品・動作", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n@キャラ あかね\nあかね「やあ」\n@変数 好感度 = 1\n# 告白\n告白。", `# キャラクター
+## あかね
+### 表情
+- 通常: a.png
+- 笑: b.png
+# 効果音
+- ピコ: se/p.mp3
+# CG
+- 夕焼け: cg.png
+# アニメ
+## 揺らす
+- 待つ: 100
+# 画面
+## タイトル
+- 画像: 歯車 名前=歯車
+- ボタン: はじめる → 開始`);
+  const items = () => page.$$eval(".ac:not([hidden]) .ac-item b", bs => bs.map(b => b.textContent));
+  // シナリオ：項目= と値
+  const ts = page.locator("#src-scenario"), vs = () => ts.inputValue();
+  await ts.focus(); await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n@キャラ あかね 笑 ");
+  expect(await items()).toEqual(expect.arrayContaining(["位置=", "時間="]));
+  await page.keyboard.type("位");
+  expect(await items()).toEqual(["位置="]);
+  await page.keyboard.press("Enter");
+  expect(await items()).toEqual(["左", "中央", "右"]);
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+  expect((await vs()).endsWith("@キャラ あかね 笑 位置=中央 ")).toBe(true);
+  await page.keyboard.type("位"); expect(await items()).toEqual([]); // 書いた項目は出さない
+  await page.keyboard.press("Backspace"); await page.keyboard.type("時"); expect(await items()).toEqual(["時間="]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("\n@動画 OP ス"); expect(await items()).toEqual(["スキップ="]);
+  await page.keyboard.press("Enter"); expect(await items()).toEqual(["なし", "あり"]);
+  await page.keyboard.press("Escape");
+
+  // config.md：見出しごとに
+  const tc = page.locator("#src-config"), vc = () => tc.inputValue();
+  await page.click("#tab-config"); await tc.focus(); await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n# ");
+  expect(await items()).toEqual(expect.arrayContaining(["キャラクター", "BGM", "CG", "回想", "表記", "シナリオ", "設定", "UI"]));
+  await page.keyboard.type("設定"); await page.keyboard.press("Escape"); await page.keyboard.type("\n- 公");
+  expect(await items()).toEqual(["公開先"]);
+  await page.keyboard.press("Enter");
+  expect(await items()).toEqual(["itch", "cloudflare", "なし"]);
+  await page.keyboard.press("ArrowDown"); await page.keyboard.press("Enter");
+  expect((await vc()).endsWith("- 公開先: cloudflare")).toBe(true);
+  await page.keyboard.type("\n- 遊");
+  await page.keyboard.press("Enter"); expect(await items()).toEqual(["あり", "なし"]);
+  await page.keyboard.press("Escape");
+  // キャラ：項目、### 表情・服装、既定の表情
+  await page.keyboard.type("\n# キャラクター\n## ひかる\n### ");
+  expect(await items()).toEqual(["表情", "服装"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+Home"); await page.keyboard.press("ArrowDown"); await page.keyboard.press("End"); // 「## あかね」の行
+  await page.keyboard.type("\n- 既");
+  await page.keyboard.press("Enter");
+  expect(await items()).toEqual(["通常", "笑"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Control+End");
+  // 画面：部品の種類 → 項目 → 動作 → 名前、### 並べる
+  await page.keyboard.type("\n# 画面\n## メニュー\n### 並べる 揃");
+  await page.keyboard.press("Enter"); expect(await items()).toEqual(["上", "中央", "下", "左", "右"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("\n- ギャ");
+  expect(await items()).toEqual(["ギャラリー"]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("形");
+  await page.keyboard.press("Enter"); expect(await items()).toEqual(["ページ", "スライド"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("\n- ボタン: 戻る → ");
+  expect(await items()).toEqual(expect.arrayContaining(["開始", "戻る", "画面", "回想", "アニメ", "はじまり", "告白"]));
+  await page.keyboard.type("アニメ ");
+  expect(await items()).toEqual(["揺らす"]);
+  await page.keyboard.type("揺らす; 効果音 ");
+  expect(await items()).toEqual(["ピコ"]);
+  await page.keyboard.type("ピコ; タイトル もし 通");
+  expect(await items()).toEqual(["通過.はじまり", "通過.告白"]);
+  await page.keyboard.press("Escape");
+  // 回想：ラベル、画像= は CG
+  await page.keyboard.type("\n# 回想\n- 告");
+  expect(await items()).toEqual(["告白"]);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(" 画像=");
+  expect(await items()).toEqual(["夕焼け"]);
+  await page.keyboard.press("Escape");
+  // アニメ：部品の名前と項目
+  await page.keyboard.type("\n# アニメ\n## 回す\n- 歯");
+  expect(await items()).toEqual(["歯車"]);
+  await page.keyboard.press("Enter"); await page.keyboard.type("回");
+  expect(await items()).toEqual(["回転="]);
+  // 補完の表が、パーサーの名前の表とずれていない（機能を足したときに補完が古くならないように）
+  const bad = await page.evaluate(() => {
+    const out = [];
+    for (const [cmd, os] of Object.entries(CMD_OPTS)) { if (!Object.values(CMD).includes(cmd)) out.push("命令 " + cmd); for (const o of os) if (!KEY[o[0]]) out.push(`@${cmd} ${o[0]}=`); }
+    for (const [kind, os] of Object.entries(PART_OPTS)) { if (!Object.values(SCREEN_KIND).includes(kind)) out.push("部品 " + kind); for (const o of os) if (!SCREEN_KEY[o[0]] && !KEY[o[0]]) out.push(`部品 ${kind} ${o[0]}=`); }
+    for (const k of Object.keys(SET_VALUES)) if (!Object.values(SETKEY).includes(k)) out.push("設定 " + k);
+    for (const k of Object.keys(VOICE_VALUES)) if (!Object.values(VOICEKEY).includes(k)) out.push("ボイス " + k);
+    for (const k of Object.keys(UI_VALUES)) if (!Object.values(UIKEY).includes(k)) out.push("UI " + k);
+    for (const v of new Set(Object.values(SECTION))) if (!CONFIG_SECTIONS.some(n => SECTION[n.toLowerCase()] === v)) out.push("見出し " + v);
+    for (const v of new Set(Object.values(SCREEN_KIND))) if (!PART_OPTS[v]) out.push("部品の項目がない " + v);
+    for (const a of SCREEN_ACTIONS) if (parseScreenAction(a[0] + " x").type === "jump" && !/^(開始|戻る|タイトル|設定)$/.test(a[0])) out.push("動作 " + a[0]);
+    return out;
+  });
+  expect(bad).toEqual([]);
   expect(errors).toEqual([]);
 });

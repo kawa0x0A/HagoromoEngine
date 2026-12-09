@@ -1121,7 +1121,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
       <h3>書く人の補助</h3>
-      <p><b>入力補完</b>：<code>@</code> のあとに命令の名前、命令のあとに背景・キャラ・表情・BGM・効果音・ラベル・場面・画面・変数の名前、<code>→</code> のあとにラベル、<code>[</code> のあとに台詞の途中の命令、<code>{</code> のあとに変数の名前を出します。行の先頭でキャラの名前を打ちはじめると、名前と「」を入れてカーソルをかっこの中に置きます。名前のあとには <code>あかね(笑)</code> のような表情つきの候補も並ぶので、かっこを打たずに表情まで選べます。<code>名前(</code> のあとには表情を出します。config.md では、<code>#</code> のあとに見出し、<code>- 名前:</code> のあとに読み込んだ素材のパスを出します。↑↓ で選び、Enter か Tab で入れ、Esc で閉じます。Ctrl+Space でいつでも呼び出せます。</p>
+      <p><b>入力補完</b>：<code>@</code> のあとに命令の名前、命令のあとに背景・キャラ・表情・BGM・効果音・ラベル・場面・画面・変数の名前、<code>→</code> のあとにラベル、<code>[</code> のあとに台詞の途中の命令、<code>{</code> のあとに変数の名前を出します。行の先頭でキャラの名前を打ちはじめると、名前と「」を入れてカーソルをかっこの中に置きます。名前のあとには <code>あかね(笑)</code> のような表情つきの候補も並ぶので、かっこを打たずに表情まで選べます。<code>名前(</code> のあとには表情を出します。命令の後ろには、その命令で使える <code>時間=</code> <code>位置=</code> <code>スキップ=</code> などの項目も並び、値の決まっている項目（<code>位置=</code> なら 左・中央・右）は続けて値を出します。config.md では、カーソルのある見出しに合わせて候補を変えます：<code>#</code> のあとに見出し、<code># 設定</code> <code># ボイス</code> <code># UI</code> <code># 表記</code> <code># 文言</code> では項目の名前と値（あり・なし など）、<code># キャラクター</code> では項目と <code>### 表情</code> <code>### 服装</code>・既定の表情、<code># 画面</code> では部品の種類・部品の項目と値・<code>### 並べる</code>・<code>→</code> のあとの動作（画面・回想・アニメ・効果音・表示・隠す のあとはその名前）と <code>もし</code> のあとの変数、<code># 回想</code> ではラベルと <code>画像=</code> の CG、<code># アニメ</code> では動かす部品と項目、素材の見出しでは読み込んだ素材のパスを出します。↑↓ で選び、Enter か Tab で入れ、Esc で閉じます。Ctrl+Space でいつでも呼び出せます。</p>
       <p><b>検索と置換</b>：Ctrl+F（置換は Ctrl+H）。Enter で次、Shift+Enter で前へ。<code>.*</code> をオンにすると正規表現で探し、置換で <code>$1</code> などが使えます。置換は Ctrl+Z で元に戻せます。</p>
       <p><b>コメント</b>：Ctrl+/ で、選んでいる行（またはカーソルの行）の先頭に <code>//</code> を付けたり外したりします。</p>
       <p><b>構成</b>：「構成」タブで、本文の文字数と読む時間の目安、ラベルごとの文字数・台詞の数・行き先、キャラごとの台詞の数と文字数を確認できます。どこからもたどり着けないラベルと、「」『』（）の数が合わない行は、チェック欄でも知らせます。</p>
@@ -8094,7 +8094,50 @@ const CMD_HELP = [
 ];
 const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "終了", "でなければ", "ここまで", "タイマー停止", "回想終わり"]);
 const INLINE_HELP = [["待つ", "[待つ 500] 途中で止める"], ["v", "[v 001] この台詞のボイス"], ["効果音", "[効果音 名前]"], ["揺れ", "[揺れ]"], ["フラッシュ", "[フラッシュ]"], ["改行", "[改行]"]];
-const CONFIG_SECTIONS = ["キャラ", "背景", "BGM", "効果音", "動画", "アニメ", "画像", "CG", "場面", "画面", "ボイス", "UI", "文言", "設定"];
+// 名前の表（parse.js）から、日本語の名前を1つずつ取り出す（同じ意味の別名は最初の1つだけ）。ASCII だけの名前は、表示用の書き方にする
+const SHOW_NAME = { bgm: "BGM", ui: "UI", cg: "CG", "bgmを下げる": "BGMを下げる" };
+function jpNames(table, extraAscii = []) {
+  const seen = new Set(), out = [];
+  for (const [k, v] of Object.entries(table)) {
+    const jp = /[^\x00-\x7f]/.test(k) || extraAscii.includes(k);
+    if (!jp || seen.has(v)) continue;
+    seen.add(v); out.push(SHOW_NAME[k] || k);
+  }
+  return out;
+}
+const CONFIG_SECTIONS = jpNames(SECTION, ["bgm", "ui", "cg"]).filter(x => x !== "ＣＧ");
+const BOOL = ["あり", "なし"], POSV = ["左", "中央", "右"];
+// 命令ごとの「項目=」。[名前, 説明, 値の候補]
+const CMD_OPTS = {
+  bg: [["時間", "切り替えの時間（ミリ秒）"]],
+  chara: [["位置", "左・中央・右", POSV], ["時間", "初めて出すときのフェード"]],
+  hide: [["時間", "消すときのフェード"]], clear: [["時間", "消すときのフェード"]],
+  bgm: [["音量", "0〜1"], ["フェード", "ミリ秒"]], stopbgm: [["フェード", "ミリ秒"]], se: [["音量", "0〜1"]],
+  wait: [["時間", "ミリ秒"]], shake: [["強さ", "弱・中・強 か数値", ["弱", "中", "強"]], ["時間", "揺れている時間"]],
+  flash: [["色", "#fff など"], ["時間", "ミリ秒"]], fadeout: [["時間", "ミリ秒"], ["色", "#000 など"]], fadein: [["時間", "ミリ秒"]],
+  layer: [["横", "中心の位置（%）"], ["縦", "中心の位置（%）"], ["拡大", "倍率"], ["回転", "角度（度）"], ["透明度", "0〜1"],
+    ["合成", "重ね方", ["通常", "乗算", "スクリーン", "加算", "オーバーレイ"]], ["重なり", "奥・手前", ["奥", "手前"]], ["親", "一緒に動くレイヤー", "layers"],
+    ["時間", "変化にかける時間"], ["動き", "直線・加速・減速", ["直線", "加速", "減速"]], ["待つ", "なし で待たずに進む", ["なし"]]],
+  video: [["スキップ", "なし で飛ばせない", ["なし", "あり"]], ["音量", "0〜1"]],
+  nameinput: [["既定", "空欄のときの名前"], ["最大", "文字数の上限"], ["確認", "なし で確認を出さない", ["なし", "あり"]]],
+};
+// config.md の項目の値の候補（項目の正式名 → 候補）
+const SET_VALUES = { offline: BOOL, videoOffline: BOOL, report: BOOL, minify: BOOL, comfort: BOOL, settingsScreen: BOOL,
+  host: ["itch", "cloudflare", "なし"], recallLocked: ["？？？", "隠す"], lang: ["ja", "en"] };
+const VOICE_VALUES = { stop: BOOL, offline: BOOL, duck: ["あり", "なし", "0.5"], ext: ["m4a", "ogg", "mp3"] };
+const UI_VALUES = { dir: ["横", "縦"], waitPos: ["右下", "文末"] };
+// 画面の部品ごとの項目。[名前, 説明, 値の候補]（値の候補の "images" などは、登録した名前から作る）
+const PART_OPTS = (() => {
+  const xy = [["横", "位置（%）"], ["縦", "位置（%）"]], wh = [["幅", "%"], ["高さ", "%"]], img = [["画像", "画像の名前", "images"], ["選択中", "選んでいるときの画像", "images"]];
+  const grid = [...xy, ["列", "1行に並べる数"], ["行", "ページ式・スライド式の行の数"], ["形式", "ページ・スライド（省くとスクロール）", ["ページ", "スライド"]], ...wh];
+  return { bg: [], image: [...xy, wh[0], ["名前", "アニメ・表示・隠す で呼ぶ名前"], ["中心", "回転・拡大の中心", ["左上", "上", "右上", "左", "中央", "右", "左下", "下", "右下"]]],
+    text: [...xy, wh[0], ["大きさ", "倍率"], ["色", "#fff など"]], button: [...xy, wh[0], ["大きさ", "倍率"], ...img], area: [...xy, ...wh, ...img],
+    bgm: [["音量", "0〜1"]], flow: [["未通過", "隠す で通っていないラベルを出さない", ["隠す"]]], slider: [...xy, wh[0]], gallery: grid, recalls: grid, when: [] };
+})();
+const GROUP_OPTS = [["横", "先頭の部品の位置（%）"], ["縦", "先頭の部品の位置（%）"], ["間隔", "部品どうしの間（%）"], ["向き", "縦・横", ["縦", "横"]], ["揃え", "上・中央・下（横向きは 左・中央・右）", ["上", "中央", "下", "左", "右"]]];
+const ANIME_OPTS = [["横", "ずらす量（%）"], ["縦", "ずらす量（%）"], ["拡大", "倍率"], ["回転", "角度（度）"], ["透明度", "0〜1"], ["時間", "ミリ秒"], ["動き", "直線・加速・減速", ["直線", "加速", "減速"]]];
+const SCREEN_ACTIONS = [["開始", "最初から始める"], ["戻る", "前の画面に戻る"], ["タイトル", "タイトル画面に戻る"], ["設定", "設定画面を開く"], ["画面", "画面 名前"], ["回想", "回想 名前"],
+  ["アニメ", "アニメ 名前（その場で）"], ["変数", "変数 式（その場で）"], ["効果音", "効果音 名前（その場で）"], ["表示", "表示 部品（その場で）"], ["隠す", "隠す 部品（その場で）"]];
 
 const uniq = a => [...new Set(a.filter(Boolean))];
 function scenarioNames() {
@@ -8113,7 +8156,7 @@ function assetPaths() {
 }
 
 // カーソルの前の文字から、補完の候補を作る。{ start, items: [{ label, insert, hint, back, again }] }
-function completionsFor(which, before) {
+function completionsFor(which, before, above) {
   const N = scenarioNames(), c = cfg;
   const words = (list, typed, f = x => ({ label: x, insert: x })) => {
     const t = typed.toLowerCase();
@@ -8123,12 +8166,7 @@ function completionsFor(which, before) {
   const at = (typed, items) => items.length ? { start: before.length - typed.length, items } : null;
   if (/^\s*(\/\/|\x3C!--)/.test(before)) return null;
   let m;
-  if (which === "config") {
-    if ((m = before.match(/^#\s*([^\s#]*)$/))) return at(m[1], words(CONFIG_SECTIONS, m[1], x => ({ label: x, insert: x })));
-    if ((m = before.match(/^(\s*[-*+]\s+)([@＠].*)$/))) { const r = completionsFor("scenario", m[2]); return r && { start: r.start + m[1].length, items: r.items }; }
-    if ((m = before.match(/^\s*[-*+]\s+[^:：]+[:：]\s*([^\s　]*)$/)) && (m[1] || assets.size)) return at(m[1], words(assetPaths(), m[1]));
-    return null;
-  }
+  if (which === "config") return configCompletions(before, above || "", N, words, at);
   // 命令の名前
   if ((m = before.match(/^\s*[@＠]([^\s　]*)$/)))
     return at(m[1], words(CMD_HELP.map(x => x[0]), m[1], x => ({ label: x, insert: NO_ARG.has(x) ? x : x + " ", hint: CMD_HELP.find(h => h[0] === x)[1], again: !NO_ARG.has(x) })));
@@ -8136,8 +8174,10 @@ function completionsFor(which, before) {
   if ((m = before.match(/(?:→|->|=>|⇒)\s*([^\s　]*)$/))) return at(m[1], words(N.labels, m[1]));
   // 命令の引数
   if ((m = before.match(/^\s*[@＠]([^\s　]+)[\s　]+(.*)$/))) {
-    const name = CMD[m[1].toLowerCase()], toks = m[2].split(/[\s　]+/), typed = toks[toks.length - 1], k = toks.length - 1;
-    if (typed.includes("=") || typed.includes("＝")) return null;
+    const name = CMD[m[1].toLowerCase()], toks = m[2].split(/[\s　]+/), typed = toks[toks.length - 1];
+    const k = toks.slice(0, -1).filter(t => !/[=＝]/.test(t)).length; // 何番目の引数か（項目= は数えない）
+    const opts = (CMD_OPTS[name] || []).map(o => o[2] === "layers" ? [o[0], o[1], N.layers] : o);
+    if (typed.includes("=") || typed.includes("＝")) return kvValue(typed, opts, at);
     const cs = Object.keys(c.chars);
     const list = {
       bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
@@ -8147,7 +8187,8 @@ function completionsFor(which, before) {
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
       set: k === 0 && N.vars, nameinput: k === 0 && N.vars, if: N.vars, elseif: N.vars,
     }[name];
-    return list ? at(typed, words(uniq(list), typed, x => ({ label: x, insert: name === "chara" && k === 0 ? x + " " : x, again: name === "chara" && k === 0 }))) : null;
+    const argItems = list ? words(uniq(list), typed, x => ({ label: x, insert: name === "chara" && k === 0 ? x + " " : x, again: name === "chara" && k === 0 })) : [];
+    return at(typed, [...argItems, ...kvKeys(typed, opts, toks.slice(0, -1))]);
   }
   // 台詞の途中の命令・変数の埋め込み
   if ((m = before.match(/\[(?:効果音|se)[\s　]+([^\]\s　]*)$/i))) return at(m[1], words(Object.keys(c.se), m[1], x => ({ label: x, insert: x + "]" })));
@@ -8170,6 +8211,129 @@ function completionsFor(which, before) {
     return at(t, items);
   }
   return null;
+}
+
+// 「項目=」の名前の候補。もう書いた項目は出さない。値の候補がある項目は、選ぶと続けて値を出す
+function kvKeys(typed, opts, done = []) {
+  const used = new Set(done.map(t => (t.match(/^([^=＝]+)[=＝]/) || [])[1]).filter(Boolean));
+  const t = typed.toLowerCase();
+  return opts.filter(o => !used.has(o[0]) && o[0].toLowerCase().startsWith(t)).map(o => ({ label: o[0] + "=", insert: o[0] + "=", hint: o[1], again: !!(o[2] && o[2].length) }));
+}
+// 「項目=」のあとの値の候補
+function kvValue(typed, opts, at) {
+  const [key, val] = typed.split(/[=＝]/), o = opts.find(x => x[0] === key || (KEY[key.toLowerCase()] && KEY[key.toLowerCase()] === KEY[x[0]]));
+  if (!o || !o[2] || !o[2].length) return null;
+  const t = (val || "").toLowerCase();
+  return at(val || "", o[2].filter(x => String(x).toLowerCase().includes(t)).map(x => ({ label: String(x), insert: String(x) + " " })));
+}
+// config.md の、カーソルより上を読んで、今いる見出し（# と ## と ###）を知る
+function configContext(above) {
+  let sec = null, cur = null, sub = null, inC = false;
+  for (const raw of above.split("\n")) {
+    const s = raw.trim(); let m;
+    if (inC) { if (s.includes("-->")) inC = false; continue; }
+    if (s.startsWith("\x3C!--")) { if (!s.includes("-->")) inC = true; continue; }
+    if ((m = s.match(/^#\s+(.+)$/))) { sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null; }
+    else if ((m = s.match(/^##\s+(.+)$/))) { cur = m[1].trim(); sub = null; }
+    else if ((m = s.match(/^###\s+(.+)$/))) sub = m[1].trim();
+  }
+  return { sec, cur, sub };
+}
+// config.md の補完：見出しごとに、項目の名前・値・画面の部品と動作を出す
+function configCompletions(before, above, N, words, at) {
+  const c = cfg, X = configContext(above), names = o => Object.keys(o || {});
+  const plain = (list, typed, hint, suffix = "") => words(uniq(list), typed, x => ({ label: x, insert: x + suffix, hint }));
+  let m;
+  if ((m = before.match(/^#\s*([^\s#]*)$/))) return at(m[1], plain(CONFIG_SECTIONS, m[1]));
+  if ((m = before.match(/^###\s*(\S*)$/))) {
+    if (X.sec === "chars" && X.cur) return at(m[1], plain(["表情", "服装"], m[1]));
+    if (X.sec === "screens" && X.cur) return at(m[1], [{ label: "並べる", insert: "並べる ", hint: "下の部品を自動で並べる", again: true }].filter(x => x.label.startsWith(m[1])));
+    return null;
+  }
+  if ((m = before.match(/^###\s*(?:並べる|並び|stack)\s+(.*)$/i)) && X.sec === "screens") {
+    const toks = m[1].split(/[\s　]+/), typed = toks[toks.length - 1];
+    return /[=＝]/.test(typed) ? kvValue(typed, GROUP_OPTS, at) : at(typed, kvKeys(typed, GROUP_OPTS, toks.slice(0, -1)));
+  }
+  if ((m = before.match(/^(\s*[-*+]\s+)([@＠].*)$/))) { const r = completionsFor("scenario", m[2]); return r && { start: r.start + m[1].length, items: r.items }; }
+  // 部品の名前（# アニメ）に使う、画面の画像の部品の名前
+  const partNames = () => uniq(Object.values(c.screens || {}).flatMap(sc => sc.items.filter(it => it.part).map(it => it.part)));
+  const allVars = () => uniq([...N.vars, ...N.labels.map(l => "通過." + l), ...names(c.cg).map(n => "見た." + n)]);
+  // 「- 名前」（: の前）
+  if ((m = before.match(/^\s*[-*+]\s+([^:：\s　]*)$/))) {
+    const t = m[1], item = (list, hint) => at(t, words(uniq(list), t, x => ({ label: x, insert: x + ": ", hint, again: true }))); // 値の候補があれば続けて出す
+    switch (X.sec) {
+      case "settings": return item(jpNames(SETKEY), "設定");
+      case "voice": return item(jpNames(VOICEKEY), "ボイス");
+      case "ui": return item(jpNames(UIKEY), "UI");
+      case "proof": return item(Object.values(PROOF_NAMES), "あり・なし");
+      case "texts": return item(UI_TEXT_KEYS, "差し替える文言");
+      case "chars": return X.cur && !X.sub ? item(jpNames(CHARKEY), "キャラの項目") : null;
+      case "screens": return X.cur ? at(t, words(jpNames(SCREEN_KIND, ["bgm"]), t, x => ({ label: x, insert: x + ": ", hint: "部品", again: true }))) : null;
+      case "recalls": return at(t, words(N.labels, t, x => ({ label: x, insert: x, hint: "ラベル（名前と同じなら : を省ける）" })));
+      case "animes": return X.cur ? item([...partNames(), "待つ"], "動かす部品") : null;
+    }
+    return null;
+  }
+  const km = before.match(/^\s*[-*+]\s+([^:：]+?)\s*[:：]\s*(.*)$/);
+  // # 回想：「- 名前: ラベル 画像= 変数= もし 条件」（: を省いた書き方も）
+  if (X.sec === "recalls" && (km || (m = before.match(/^\s*[-*+]\s+(\S+)[\s　]+(.*)$/)))) {
+    const rest = km ? km[2] : m[2], toks = rest.split(/[\s　]+/), typed = toks[toks.length - 1];
+    if ((m = rest.match(/(?:もし|if)\s+(?:.*[\s!(&|])?([^\s!(&|]*)$/i))) return at(m[1], plain(allVars(), m[1]));
+    const RO = [["画像", "一覧に出す CG", names(c.cg)], ["変数", "回想のときだけの値（好感度:3）"]];
+    if (/[=＝]/.test(typed)) return kvValue(typed, RO, at);
+    const first = km && toks.length === 1 ? words(N.labels, typed, x => ({ label: x, insert: x + " ", hint: "始めるラベル", again: true })) : [];
+    return at(typed, [...first, ...kvKeys(typed, RO, toks.slice(0, -1)), ...(typed && !"もし".startsWith(typed) ? [] : [{ label: "もし", insert: "もし ", hint: "解放の条件", again: true }])]);
+  }
+  if (!km) return null;
+  const key = km[1].trim(), v = km[2];
+  // # 画面：「- 部品: 文字 項目=値 → 動作 もし 条件」
+  if (X.sec === "screens" && X.cur) {
+    const kind = SCREEN_KIND[key] || SCREEN_KIND[key.toLowerCase()];
+    if (!kind) return null;
+    const scrParts = uniq(((c.screens || {})[X.cur] || { items: [] }).items.map(it => it.part).filter(Boolean));
+    if ((m = v.match(/(?:もし|if)\s+(?:.*[\s!(&|])?([^\s!(&|]*)$/i))) return at(m[1], plain(allVars(), m[1]));
+    const am = v.match(/(?:→|->|=>|⇒)(.*)$/);
+    if (am) {
+      const seg = am[1].split(/[;；]/).pop().replace(/^[\s　]+/, ""), w = seg.split(/[\s　]+/), typed = w[w.length - 1];
+      if (w.length === 1) return at(typed, [...words(SCREEN_ACTIONS.map(a => a[0]), typed, x => { const a = SCREEN_ACTIONS.find(y => y[0] === x); return { label: x, insert: /^(開始|戻る|タイトル|設定)$/.test(x) ? x : x + " ", hint: a[1], again: !/^(開始|戻る|タイトル|設定)$/.test(x) }; }),
+        ...words(N.labels, typed, x => ({ label: x, insert: x, hint: "ラベルへ" }))]);
+      if (w.length === 2) {
+        const list = { "画面": names(c.screens), "回想": [...(c.recalls || []).map(r => r.name), ...N.labels], "アニメ": names(c.animes), "効果音": names(c.se), "表示": scrParts, "隠す": scrParts, "変数": N.vars }[w[0]];
+        if (list) return at(typed, plain(list, typed));
+      }
+      return w.length >= 2 && "もし".startsWith(typed) ? at(typed, [{ label: "もし", insert: "もし ", hint: "条件", again: true }]) : null;
+    }
+    const toks = v.split(/[\s　]+/), typed = toks[toks.length - 1];
+    const fill = o => o[2] === "images" ? [o[0], o[1], uniq([...names(c.images), ...names(c.cg)])] : o;
+    const opts = (PART_OPTS[kind] || []).map(fill);
+    if (/[=＝]/.test(typed)) return kvValue(typed, opts, at);
+    const pos = toks.slice(0, -1).filter(t => !/[=＝]/.test(t)).length;
+    const first = pos > 0 ? [] : kind === "slider" ? jpNames(SETTING_KEYS, ["BGM"]) : kind === "bgm" ? names(c.bgm) : kind === "image" || kind === "bg" ? uniq([...names(c.images), ...names(c.bg), ...names(c.cg)]) : [];
+    return at(typed, [...plain(first, typed), ...kvKeys(typed, opts, toks.slice(0, -1))]);
+  }
+  // # アニメ：「- 部品: 横= 縦= … 同時」
+  if (X.sec === "animes") {
+    if (/^(待つ|wait)$/i.test(key)) return null;
+    const toks = v.split(/[\s　]+/), typed = toks[toks.length - 1];
+    if (/[=＝]/.test(typed)) return kvValue(typed, ANIME_OPTS, at);
+    return at(typed, [...kvKeys(typed, ANIME_OPTS, toks.slice(0, -1)), ...("同時".startsWith(typed) && !toks.includes("同時") ? [{ label: "同時", insert: "同時", hint: "前の動きと同時に" }] : [])]);
+  }
+  // 項目の値
+  const tv = v.trim(), vals = list => at(tv, plain(list, tv));
+  if (X.sec === "settings") { const sk = SETKEY[key.toLowerCase()]; return SET_VALUES[sk] ? vals(SET_VALUES[sk]) : null; }
+  if (X.sec === "voice") { const vk = VOICEKEY[key.toLowerCase()] || VOICEKEY[key]; return VOICE_VALUES[vk] ? vals(VOICE_VALUES[vk]) : null; }
+  if (X.sec === "proof") return vals(BOOL);
+  if (X.sec === "ui") { const uk = UIKEY[key] || UIKEY[key.toLowerCase()]; if (UI_VALUES[uk]) return vals(UI_VALUES[uk]); if (!UI_IMAGE_KEYS.includes(uk) && uk !== "font") return null; }
+  if (X.sec === "chars" && X.cur && !X.sub) {
+    const ck = CHARKEY[key.toLowerCase()];
+    if (ck === "pos") return vals(POSV);
+    if (ck === "default") return vals(((c.chars || {})[X.cur] || { order: [] }).order);
+    if (ck !== "body") return null;
+  }
+  if (["settings", "voice", "proof", "texts", "scenarios", "scenes", "recalls", "animes", "screens"].includes(X.sec)) return null;
+  // 素材のファイル（背景・BGM・CG・表情など）
+  if (/\s/.test(tv) || !(tv || assets.size)) return null;
+  return at(tv, words(assetPaths(), tv));
 }
 
 // 補完の一覧（カーソルの下に出す）
@@ -8215,10 +8379,10 @@ function acUpdate(ed, which, force) {
   const ta = ed.ta;
   if (ta.selectionStart !== ta.selectionEnd) return acClose();
   const pos = ta.selectionStart, before = ta.value.slice(ta.value.lastIndexOf("\n", pos - 1) + 1, pos);
-  const r = completionsFor(which, before);
+  const r = completionsFor(which, before, which === "config" ? ta.value.slice(0, pos - before.length) : "");
   // 打った文字がそのまま候補1つと同じなら、わざわざ出さない（明示的に呼んだときは出す）
   if (!r || !r.items.length || (!force && r.items.length === 1 && r.items[0].insert.replace(/[\s」]+$/, "") === before.slice(r.start) && !r.items[0].back)) return acClose();
-  if (!force && r.start === before.length && !/[@＠\[{→>（(]\s*$/.test(before.slice(0, r.start)) && !/[\s　]$/.test(before)) return acClose();
+  if (!force && r.start === before.length && !/[@＠\[{→>（(=＝;；]\s*$/.test(before.slice(0, r.start)) && !/[\s　]$/.test(before)) return acClose();
   Object.assign(AC, { ed, which, start: pos - (before.length - r.start), items: r.items, sel: 0 });
   acRender();
 }
@@ -8239,7 +8403,8 @@ function setupAssist(ed, which) {
   const ta = ed.ta;
   ta.addEventListener("input", e => { if (!e.isComposing) acUpdate(ed, which); });
   ta.addEventListener("compositionend", () => setTimeout(() => acUpdate(ed, which), 0));
-  ta.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== ta) acClose(); }, 0));
+  // 離れた欄の候補だけを閉じる（もう一方の欄で開いた候補は閉じない）
+  ta.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== ta && AC.ed === ed) acClose(); }, 0));
   ta.addEventListener("mousedown", acClose);
   ta.addEventListener("scroll", () => { if (AC.items.length) acRender(); });
   ta.addEventListener("keydown", e => {
