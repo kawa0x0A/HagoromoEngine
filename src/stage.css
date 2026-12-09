@@ -64,7 +64,8 @@
   background: rgba(20, 26, 44, .82); cursor: pointer; transition: background .15s, transform .15s;
 }
 .stage.portrait .choices button { width: 84%; }
-.choices button:hover, .choices button:focus-visible { background: rgba(60, 90, 170, .92); transform: scale(1.02); outline: none; }
+.choices button.locked { opacity: .55; cursor: default; }
+.choices button:hover:not(:disabled), .choices button:focus-visible { background: rgba(60, 90, 170, .92); transform: scale(1.02); outline: none; }
 .endcard {
   position: absolute; inset: 0; z-index: 6; display: grid; place-content: center; gap: calc(var(--fs) * .8);
   text-align: center; background: rgba(0,0,0,.6); font-size: var(--fs);

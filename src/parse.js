@@ -166,7 +166,8 @@ function parseXY(v) {
 }
 const SETKEY = { "文字速度": "speed", speed: "speed", "タイトル": "title", title: "title", "先読み": "depth", prefetch: "depth", depth: "depth",
   "オフライン保存": "offline", offline: "offline", "言語": "lang", lang: "lang", "不具合報告": "report", report: "report", "コード圧縮": "minify", minify: "minify", "遊びやすさ機能": "comfort", comfort: "comfort", "設定画面": "settingsScreen", "settings-screen": "settingsScreen",
-  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline", "公開先": "host", host: "host" };
+  "動画をオフラインに含める": "videoOffline", "video-offline": "videoOffline", "公開先": "host", host: "host",
+  "回想の未開放の選択肢": "recallLocked", "未開放の選択肢": "recallLocked", "recall-locked": "recallLocked" };
 // あり/なし、on/off などを真偽値として読む。読めなければ def
 function parseBool(v, def) {
   if (/^(あり|有り|する|on|true|yes|はい)$/i.test(v)) return true;
@@ -428,7 +429,7 @@ function parseScript(src) {
 
 function parseConfig(src) {
   const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, recalls: [], recallMap: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
-    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
+    voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja", recallLocked: "lock" }, ui: {}, texts: {}, problems: [] };
   let sec = null, cur = null, sub = null, grp = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
@@ -617,6 +618,12 @@ function parseConfig(src) {
         const h = /^(itch|itch\.io|イッチ)$/i.test(v) ? "itch" : /^(cloudflare|cloudflare\s*pages|クラウドフレア)$/i.test(v) ? "cloudflare" : /^(なし|指定なし|none|その他|github|github\s*pages)$/i.test(v) ? "" : null;
         if (h === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `公開先「${v}」はわかりません（itch・cloudflare のどちらか）` });
         else cfg.settings.host = h;
+      }
+      else if (sk === "recallLocked") {
+        // 回想中、まだ通っていないラベルへ行く選択肢を「？？？」で押せなくする（初期値）か、隠すか
+        const h = /^(隠す|hide|非表示)$/i.test(v) ? "hide" : /^(？？？|\?\?\?|押せない|lock|locked)$/i.test(v) ? "lock" : null;
+        if (h === null) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は「？？？」か「隠す」で書いてください` });
+        else cfg.settings.recallLocked = h;
       }
       else if (sk === "depth") cfg.settings.depth = Math.max(0, Math.min(5, Math.round(num(v, 1))));
       else if (sk === "offline" || sk === "videoOffline" || sk === "report" || sk === "minify" || sk === "comfort" || sk === "settingsScreen") {

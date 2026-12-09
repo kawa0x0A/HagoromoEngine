@@ -857,6 +857,8 @@ class Player {
       /*#if screens*/
       // 回想：始めたラベルから続けて読み進め、次のラベルに入ったら終える（ジャンプや選択肢で移ったときは続ける）
       if (this.recall && !jumped && i !== this.recall.start && (this.prog.labelsAt[i] || []).length) return this.endRecall();
+      // 回想：ジャンプや条件分岐で、まだ通っていないラベルへ入ろうとしたら、そこで終える（未開放のルートは見せない）
+      if (this.recall && jumped && i !== this.recall.start && !this.recallOpen(i)) { this.emit("recall", { phase: "locked", line: n.line }); return this.endRecall(); }
       /*#end*/
       jumped = false;
       this.pos = { index: i, line: n.line };
@@ -874,6 +876,7 @@ class Player {
         await this.say(n, tok, instant); instant = false; guard = 0; i++;
       } else if (n.type === "choice") {
         const opt = await this.choose(n, tok); guard = 0;
+        if (opt && opt.ended) return opt.ended; // 回想：選べる選択肢がなく、回想を終えた
         if (!opt) { i++; continue; }
         this.stopTimer();
         this.trace.choices.push({ line: opt.line, oi: opt.oi, text: opt.text });
@@ -1650,6 +1653,11 @@ class Player {
     this.emit("recall", { phase: "start", label, name: r ? r.name : null });
     return this.start(prog, cfg, prog.labels[label], { recall: { screen, start: prog.labels[label], vars } });
   }
+  // 回想中に入ってよい位置か：ラベルがない位置か、そこのラベルのどれかを通ったことがある
+  recallOpen(i) {
+    const ls = this.prog.labelsAt[i] || [];
+    return !ls.length || ls.some(l => this.vars["通過." + l] === true);
+  }
   endRecall() {
     const r = this.recall; this.recall = null;
     this.emit("recall", { phase: "end", line: this.pos && this.pos.line });
@@ -1882,7 +1890,20 @@ class Player {
     await this.waitClick(); this.check(tok);
   }
   async choose(n, tok) {
-    const shown = n.options.filter(o => !o.cond || !!evalExpr(o.cond, this.vars));
+    let shown = n.options.filter(o => !o.cond || !!evalExpr(o.cond, this.vars));
+    /*#if screens*/
+    // 回想中：まだ通っていないラベルへ行く選択肢は「？？？」で押せなくする（設定で隠すこともできる）
+    let locked = new Set();
+    if (this.recall) {
+      locked = new Set(shown.filter(o => o.target && o.target in this.prog.labels && !this.recallOpen(this.prog.labels[o.target])));
+      if (this.cfg.settings.recallLocked === "hide") { shown = shown.filter(o => !locked.has(o)); locked = new Set(); }
+      if (shown.length ? shown.every(o => locked.has(o)) : n.options.some(o => !o.cond || !!evalExpr(o.cond, this.vars))) {
+        this.emit("recall", { phase: "locked", line: n.line }); return { ended: this.endRecall() };
+      }
+    }
+    /*#else*/
+    const locked = new Set();
+    /*#end*/
     this.emit("choice", { line: n.line, options: shown.map(o => interp(o.text, this.vars)), hidden: n.options.length - shown.length });
     if (!shown.length) { this.emit("error", { line: n.line, msg: "表示できる選択肢がないので、次の行へ進みます" }); return null; }
     if (this.rp && this.rp.choices.length) {
@@ -1898,16 +1919,17 @@ class Player {
     const picked = this.timerHit ? null : await new Promise(res => {
       this.cancelWait = () => res(null); // タイマーが切れたら選ばずに抜ける
       shown.forEach(o => {
-        const b = document.createElement("button"); b.type = "button"; b.textContent = interp(o.text, this.vars);
-        b.addEventListener("click", e => { e.stopPropagation(); res(o); });
+        const b = document.createElement("button"); b.type = "button";
+        if (locked.has(o)) { b.textContent = tr(this.cfg, "？？？"); b.disabled = true; b.classList.add("locked"); }
+        else { b.textContent = interp(o.text, this.vars); b.addEventListener("click", e => { e.stopPropagation(); res(o); }); }
         this.choicesEl.append(b);
       });
       // キーボード：↑↓で選択肢を移り、数字キーでその番号を選ぶ。フォーカスがゲームにあれば最初の選択肢に置く
-      const bs = [...this.choicesEl.children];
+      const all = [...this.choicesEl.children], bs = all.filter(b => !b.disabled);
       this.choiceKeys = e => {
         const k = bs.indexOf(this.el.ownerDocument.activeElement);
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); bs[(k + (e.key === "ArrowDown" ? 1 : bs.length - 1 + (k < 0 ? 1 : 0))) % bs.length].focus(); }
-        else if (/^[1-9]$/.test(e.key) && bs[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); bs[+e.key - 1].click(); }
+        else if (/^[1-9]$/.test(e.key) && all[+e.key - 1] && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopPropagation(); all[+e.key - 1].click(); }
         else if (e.key === "Enter" || e.key === " ") e.stopPropagation(); // 選択肢のボタンが自分で押される
       };
       this.el.addEventListener("keydown", this.choiceKeys, true);

@@ -250,7 +250,9 @@ test("タイマー・回想・フローチャート", async ({ page, context }) 
   await choices(page).first().click(); await page.waitForTimeout(1800);
   expect(await stageText(page)).toBe("告白した。");
   // 回想：解放され、何もない状態から再生し、@回想終わり で一覧に戻る
-  await page.click("#playTop"); await page.waitForTimeout(400); await pressScreen(page, "回想"); await page.waitForTimeout(200);
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  await page.evaluate(() => player.setVar("通過.結末", true)); // 回想は通ったことのあるラベルにしか進まない
+  await pressScreen(page, "回想"); await page.waitForTimeout(200);
   expect(await screenButtons(page)).toEqual(["告白", "戻る"]);
   await pressScreen(page, "告白"); await page.waitForTimeout(400);
   expect(await stageText(page)).toBe("告白した。");
@@ -1191,7 +1193,7 @@ test("シーン回想：# 回想 の一覧・解放・回想ごとの変数・�
   const cells = () => page.$$eval("#stage .rec-cell", cs => cs.map(c => (c.classList.contains("locked") ? "？" : "") + c.textContent));
   expect(await cells()).toEqual(["？？？？", "？？？？"]);
   // 始めるラベルを通ったら解放（ここではデバッグで通ったことにする）
-  await page.evaluate(() => player.setVar("通過.告白", true));
+  await page.evaluate(() => { player.setVar("通過.告白", true); player.setVar("通過.余韻", true); });
   await expect.poll(cells).toEqual(["告白の場面", "？？？？"]);
   // 回想：変数=好感度:3 で始まり、選択肢で移った先（余韻）は続け、次のラベル（後日）に入ったら終わる
   await page.click('#stage .rec-cell[aria-label="告白の場面"]');
@@ -1239,5 +1241,56 @@ test("### 並べる：出ているボタンだけを詰めて並べ、フラグ�
   // クリアすると「回想」が間に入り、後ろが下にずれる。横の並びは中央に揃え直す
   await page.evaluate(() => player.setVar("共通.クリア", true));
   await expect.poll(pos).toEqual(["はじめる:50%,50%", "回想:50%,62%", "設定:50%,74%", "おわる:50%,86%", "甲:40%,92%", "乙:60%,92%"]);
+  expect(errors).toEqual([]);
+});
+
+test("回想：まだ通っていないルートの選択肢は ？？？ で押せず、ジャンプで未通過のラベルに入ると終える（設定で隠す）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  const scen = `# 分岐
+どちらにする？
+- 右へ → エンド1
+- 左へ → エンド2
+# エンド1
+エンド1の話。
+@終了
+# エンド2
+エンド2の話。
+@終了
+# 寄り道
+寄り道の始まり。
+@ジャンプ エンド2`;
+  const conf = extra => `# 回想
+- 分岐
+- 寄り道
+${extra}# 画面
+## タイトル
+- 回想: 縦=45`;
+  await setSources(page, scen, conf(""));
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  await page.evaluate(() => { player.setVar("通過.分岐", true); player.setVar("通過.寄り道", true); player.setVar("通過.エンド1", true); });
+  const choices = () => page.$$eval("#stage .choices button", bs => bs.map(b => (b.disabled ? "×" : "") + b.textContent));
+  const toChoice = () => advanceUntil(page, async () => (await page.locator("#stage .choices button").count()) > 0, { max: 3 });
+  await page.click('#stage .rec-cell[aria-label="分岐"]'); await toChoice();
+  await expect.poll(choices).toEqual(["右へ", "×？？？"]);
+  await page.keyboard.press("2"); await page.waitForTimeout(150); // 押せない選択肢は数字キーでも選べない
+  expect(await choices()).toEqual(["右へ", "×？？？"]);
+  await page.locator("#stage .choices button").first().click();
+  await expect.poll(() => stageText(page)).toBe("エンド1の話。");
+  await advanceUntil(page, async () => (await page.locator("#stage .screen").count()) > 0, { max: 4 });
+  // ジャンプで未通過のエンド2に入ろうとしたら、そこで回想を終える
+  await page.click('#stage .rec-cell[aria-label="寄り道"]');
+  await expect.poll(() => stageText(page)).toBe("寄り道の始まり。");
+  await advanceUntil(page, async () => (await page.locator("#stage .screen").count()) > 0, { max: 3 });
+  expect(await page.evaluate(() => player.recall)).toBeNull();
+  // 設定で隠す
+  await setSources(page, scen, conf("# 設定\n- 回想の未開放の選択肢: 隠す\n"));
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  await page.click('#stage .rec-cell[aria-label="分岐"]'); await toChoice();
+  await expect.poll(choices).toEqual(["右へ"]);
+  // ふつうに遊ぶときは関係ない
+  await page.evaluate(() => { player.start(player.prog, player.cfg, 0); }); await toChoice();
+  await expect.poll(choices).toEqual(["右へ", "左へ"]);
   expect(errors).toEqual([]);
 });
