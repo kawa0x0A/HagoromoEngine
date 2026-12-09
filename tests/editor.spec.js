@@ -5,7 +5,7 @@ const { openEditor, setSources, wav, png, media, dummyPng, framePng, addAssets, 
 const { SCREEN_SC, SCREEN_CFG, TIMER_SC, TIMER_CFG, GALLERY_SC, GALLERY_CFG } = require("./fixtures");
 
 const choices = page => page.locator("#stage .choices button");
-const varsOf = page => page.$$eval("#dbgVars input", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
+const varsOf = page => page.$$eval("#dbgVars [data-var]", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
 
 test("サンプルが問題なく読み込まれ、両ルートで変数と条件分岐が働く", async ({ page }) => {
   const errors = await openEditor(page);
@@ -333,8 +333,8 @@ test("CG ギャラリー：見た CG だけが解放され、差分を全画面�
   await page.keyboard.press("Escape");
   await expect(view).toHaveCount(0);
   await page.click("#dtab-debug");
-  const vars = await page.$$eval("#dbgVars input", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
-  expect(vars["見た.夕焼け"]).toBe("true"); expect(vars["見た.告白"]).toBe("true"); expect(vars["見た.告白_笑顔"]).toBeUndefined();
+  const vars = await page.$$eval("#dbgVars [data-var]", is => Object.fromEntries(is.map(i => [i.dataset.var, i.value])));
+  expect(vars["見た.夕焼け"]).toBe("true"); expect(vars["見た.告白"]).toBe("true"); expect(vars["見た.告白_笑顔"] || "").toBe(""); // 見た. は選択式（見ていなければ未設定）
   expect(errors).toEqual([]);
 });
 
@@ -1029,12 +1029,30 @@ test("タイトル画面を自動プレビューしながら入力してもフ�
   expect(await page.inputValue("#src-config")).toContain("- 文字: 試作 縦=20版");
   // デバッグパネル：条件で使っている 共通. の変数は、まだ値がなくても一覧に出る。変えるとタイトル画面にすぐ反映
   await page.click("#dtab-debug");
-  const input = page.locator('#dbgVars input[data-var="共通.クリア"]');
-  await expect(input).toHaveValue("");
-  await input.fill("true"); await input.press("Enter");
+  // はい・いいえ で使う変数は選ぶだけ（未設定・true・false）
+  const sel = page.locator('#dbgVars select[data-var="共通.クリア"]');
+  await expect(sel).toHaveValue("");
+  await sel.selectOption("true");
+  await expect.poll(() => screenButtons(page)).toEqual(["はじめる", "おまけ"]);
+  await page.locator('#dbgVars select[data-var="共通.クリア"]').selectOption("");
+  await expect.poll(() => screenButtons(page)).toEqual(["はじめる"]);
+  expect(await page.evaluate(() => "共通.クリア" in player.vars)).toBe(false);
+  await page.locator('#dbgVars select[data-var="共通.クリア"]').selectOption("true");
   await expect.poll(() => screenButtons(page)).toEqual(["はじめる", "おまけ"]);
   // ブラウザに残るので、開き直してもクリア後のまま
   await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached(); await page.waitForTimeout(500);
   expect(await screenButtons(page)).toEqual(["はじめる", "おまけ"]);
+  expect(errors).toEqual([]);
+});
+
+test("CG ギャラリーの枠は中身に合わせた高さで、上下の余白がそろう", async ({ page }) => {
+  const errors = await openEditor(page);
+  await setSources(page, "本編。", "# CG\n- 一: a.png\n- 二: b.png\n- 三: c.png\n- 四: d.png\n- 五: e.png\n- 六: f.png\n# 画面\n## タイトル\n- ギャラリー: 列=3\n- ボタン: はじめる 横=50 縦=95 → 開始");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  const g = await page.evaluate(() => {
+    const grid = document.querySelector("#stage .scr-gallery"), r = grid.getBoundingClientRect(), cells = [...grid.querySelectorAll(".gal-cell")].map(c => c.getBoundingClientRect());
+    return { top: cells[0].top - r.top, bottom: r.bottom - cells[cells.length - 1].bottom };
+  });
+  expect(Math.abs(g.top - g.bottom)).toBeLessThan(2);
   expect(errors).toEqual([]);
 });

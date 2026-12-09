@@ -523,6 +523,16 @@ class Player {
   }
   T(ms) { return /*#if comfort*/(this.skipMode || this.forceSkip) ? 0 : /*#end*/ms * this.ts; }
   getVars() { return { ...this.vars }; }
+  // 変数をなかったことにする（デバッグパネルの「未設定」）
+  unsetVar(name) {
+    if (!hasVar(this.vars, name)) return;
+    const from = this.vars[name]; delete this.vars[name];
+    /*#if flags*/
+    if (isGlobalVar(name)) this.saveGlobals();
+    /*#end*/
+    this.emit("var", { name, from, to: undefined, by: "外部" });
+    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+  }
   setVar(name, value, line = null) {
     const from = hasVar(this.vars, name) ? this.vars[name] : undefined;
     this.vars[name] = value;
@@ -1136,7 +1146,8 @@ class Player {
     const grid = document.createElement("div"); grid.className = "scr-gallery";
     grid.style.setProperty("--cols", Math.max(1, Math.round(num(it.opts.cols, 4))));
     if (!it.opts.w) grid.style.width = "90%";
-    if (!it.opts.h) grid.style.height = "70%";
+    // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
+    if (!it.opts.h) grid.style.maxHeight = "84%";
     const seen = n => this.vars["見た." + n] === true;
     for (const g of this.cfg.cgGroups || []) {
       const shown = g.variants.filter(seen);

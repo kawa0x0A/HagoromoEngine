@@ -344,7 +344,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .vtable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .vtable td { padding: 2px 0; vertical-align: middle; }
 .vtable td:first-child { color: var(--fg); padding-right: 8px; overflow-wrap: anywhere; }
-.vtable input, .addvar input { width: 100%; box-sizing: border-box; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 0 6px; font-family: var(--font-code); font-size: 12px; }
+.vtable input, .vtable select, .addvar input { width: 100%; box-sizing: border-box; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 0 6px; font-family: var(--font-code); font-size: 12px; }
 .addvar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; margin-top: 6px; }
 .dbg-replay summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
 .dbg-replay[open] summary { margin-bottom: 6px; }
@@ -1049,7 +1049,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p>メッセージ枠の右上に「履歴・オート・スキップ・隠す」のボタンが出ます。スキップは既読の文章だけを飛ばし、未読の文章か選択肢で止まります。既読はブラウザに残ります。PC では Ctrl を押している間は未読も飛ばし、ホイールを上に回すと履歴、A（オート）・S（スキップ）・H（隠す）・L（履歴）のキーも使えます。スマホでは下にスワイプで履歴、長押しで枠を隠します。<code># 設定</code> の <code>- 遊びやすさ機能: なし</code> で外せます。</p>
       <p>キーボードだけでも遊べます。Enter・スペースで進み、選択肢が出ると最初の選択肢にフォーカスが移ります（↑↓で移動、Enter で決定、数字キーでその番号を選択）。履歴や設定を閉じると、ゲーム画面にフォーカスが戻ります。表示した文章と名前は、画面には出ない形で読み上げソフトにも伝えます。端末で「視差効果を減らす（動きを減らす）」を選んでいる人には、画面の揺れを止め、フラッシュを弱くします。エディタで入力しているときは、プレビューがフォーカスを奪いません。</p>
       <p><code>共通.</code> で始まる変数（例：<code>@変数 共通.クリア = true</code>）は、ブラウザを閉じても残ります。クリア後の特典や、最初の画面の切り替えに使えます。</p>
-      <p>クリア後のタイトル画面などを確かめるときは、プレビューの下の「デバッグ」の「変数」で値を変えます。条件で使っている <code>共通.</code>・<code>通過.</code>・<code>見た.</code> の変数は、まだ値がなくても一覧に出るので、<code>true</code> などを入れて Enter を押すと、表示中の画面にすぐ反映されます（ブラウザに残るので、元に戻すときは <code>false</code> を入れるか「既読と共通変数を消す」を押します）。</p>
+      <p>クリア後のタイトル画面などを確かめるときは、プレビューの下の「デバッグ」の「変数」で値を変えます。条件で使っている <code>共通.</code>・<code>通過.</code>・<code>見た.</code> の変数は、まだ値がなくても一覧に出ます。値を変えると、表示中の画面にすぐ反映されます。<code>通過.</code>・<code>見た.</code> と、条件で「はい・いいえ」として使っている変数（<code>もし 共通.クリア</code> など）は、「未設定・true・false」から選びます。ブラウザに残るので、元に戻すときは「未設定」を選ぶか「既読と共通変数を消す」を押します。</p>
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
       <h3>書く人の補助</h3>
@@ -2303,6 +2303,16 @@ class Player {
   }
   T(ms) { return (this.skipMode || this.forceSkip) ? 0 : ms * this.ts; }
   getVars() { return { ...this.vars }; }
+  // 変数をなかったことにする（デバッグパネルの「未設定」）
+  unsetVar(name) {
+    if (!hasVar(this.vars, name)) return;
+    const from = this.vars[name]; delete this.vars[name];
+    
+    if (isGlobalVar(name)) this.saveGlobals();
+    
+    this.emit("var", { name, from, to: undefined, by: "外部" });
+    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+  }
   setVar(name, value, line = null) {
     const from = hasVar(this.vars, name) ? this.vars[name] : undefined;
     this.vars[name] = value;
@@ -2910,7 +2920,8 @@ class Player {
     const grid = document.createElement("div"); grid.className = "scr-gallery";
     grid.style.setProperty("--cols", Math.max(1, Math.round(num(it.opts.cols, 4))));
     if (!it.opts.w) grid.style.width = "90%";
-    if (!it.opts.h) grid.style.height = "70%";
+    // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
+    if (!it.opts.h) grid.style.maxHeight = "84%";
     const seen = n => this.vars["見た." + n] === true;
     for (const g of this.cfg.cgGroups || []) {
       const shown = g.variants.filter(seen);
@@ -4912,6 +4923,16 @@ class Player {
   }
   T(ms) { return /*#if comfort*/(this.skipMode || this.forceSkip) ? 0 : /*#end*/ms * this.ts; }
   getVars() { return { ...this.vars }; }
+  // 変数をなかったことにする（デバッグパネルの「未設定」）
+  unsetVar(name) {
+    if (!hasVar(this.vars, name)) return;
+    const from = this.vars[name]; delete this.vars[name];
+    /*#if flags*/
+    if (isGlobalVar(name)) this.saveGlobals();
+    /*#end*/
+    this.emit("var", { name, from, to: undefined, by: "外部" });
+    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+  }
   setVar(name, value, line = null) {
     const from = hasVar(this.vars, name) ? this.vars[name] : undefined;
     this.vars[name] = value;
@@ -5525,7 +5546,8 @@ class Player {
     const grid = document.createElement("div"); grid.className = "scr-gallery";
     grid.style.setProperty("--cols", Math.max(1, Math.round(num(it.opts.cols, 4))));
     if (!it.opts.w) grid.style.width = "90%";
-    if (!it.opts.h) grid.style.height = "70%";
+    // 高さを書いていなければ中身に合わせる（多いときだけ上限まででスクロール）。上下の余白がそろう
+    if (!it.opts.h) grid.style.maxHeight = "84%";
     const seen = n => this.vars["見た." + n] === true;
     for (const g of this.cfg.cgGroups || []) {
       const shown = g.variants.filter(seen);
@@ -8807,13 +8829,56 @@ function referencedGlobals() {
   if (cf) for (const sc of Object.values(cf.screens || {})) for (const it of sc.items) if (it.cond) add(it.cond);
   return out;
 }
+// 「はい・いいえ」の変数を見分ける：通過.・見た. は記録で true になる。ほかは、条件でそのまま使う（もし 共通.クリア）、
+// ! かつ または でつなぐ、true/false と比べる、true/false を入れる、のどれかをしている変数
+function boolVars() {
+  const out = new Set(), pg = dbgTarget.prog, cf = dbgTarget.cfg;
+  const isLitBool = e => e && e.k === "lit" && typeof e.v === "boolean";
+  const walk = (e, asBool) => {
+    if (!e) return;
+    if (e.k === "var") { if (asBool) out.add(e.n); return; }
+    if (e.k === "un") return walk(e.a, e.op === "!");
+    if (e.k === "bin") {
+      if (e.op === "&&" || e.op === "||") { walk(e.a, true); walk(e.b, true); return; }
+      if ((e.op === "==" || e.op === "!=") && (isLitBool(e.a) || isLitBool(e.b))) { walk(e.a, true); walk(e.b, true); return; }
+      walk(e.a, false); walk(e.b, false);
+    }
+  };
+  if (pg) for (const n of pg.nodes) {
+    if ((n.name === "if" || n.name === "elseif") && n.expr) walk(n.expr, true);
+    if (n.name === "set" && n.expr && isLitBool(n.expr) && n.op === "=") out.add(n.var);
+    if (n.type === "choice") n.options.forEach(o => o.cond && walk(o.cond, true));
+  }
+  if (cf) for (const sc of Object.values(cf.screens || {})) for (const it of sc.items) {
+    if (it.cond) walk(it.cond, true);
+    for (const a of it.inline || []) if (a.type === "set" && a.cmd.expr && isLitBool(a.cmd.expr) && a.cmd.op === "=") out.add(a.cmd.var);
+  }
+  return out;
+}
 function renderVars(vars) {
   const box = $("#dbgVars");
   if (box.contains(document.activeElement)) return;
   const unset = [...referencedGlobals()].filter(n => !hasVar(vars, n));
   const names = [...Object.keys(vars), ...unset].sort();
   if (!names.length) { box.innerHTML = '<p class="sub">まだ変数はありません。</p>'; return; }
-  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}${isGlobalVar(n) ? ' <span class="sub" style="display:inline">ブラウザに残る</span>' : ""}</td><td><input data-var="${esc(n)}" value="${hasVar(vars, n) ? esc(fmtVal(vars[n])) : ""}" placeholder="${hasVar(vars, n) ? "" : "未設定（true などを入れる）"}" aria-label="${esc(n)} の値" autocomplete="off"></td></tr>`).join("")}</table>`;
+  // はい・いいえ の変数は選ぶだけにする（未設定・true・false）。それ以外は値を打つ
+  const bools = boolVars();
+  const isBool = n => /^(通過|見た)\./.test(n) || bools.has(n) || typeof vars[n] === "boolean";
+  const cell = n => {
+    const label = `aria-label="${esc(n)} の値"`;
+    if (isBool(n)) {
+      const cur = !hasVar(vars, n) ? "" : vars[n] === true ? "true" : vars[n] === false ? "false" : "other";
+      return `<select data-var="${esc(n)}" ${label}><option value=""${cur === "" ? " selected" : ""}>未設定</option><option value="true"${cur === "true" ? " selected" : ""}>true</option><option value="false"${cur === "false" ? " selected" : ""}>false</option>${cur === "other" ? `<option value="other" selected>${esc(fmtVal(vars[n]))}</option>` : ""}</select>`;
+    }
+    return `<input data-var="${esc(n)}" value="${hasVar(vars, n) ? esc(fmtVal(vars[n])) : ""}" placeholder="${hasVar(vars, n) ? "" : "未設定"}" ${label} autocomplete="off">`;
+  };
+  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}${isGlobalVar(n) ? ' <span class="sub" style="display:inline">ブラウザに残る</span>' : ""}</td><td>${cell(n)}</td></tr>`).join("")}</table>`;
+  box.querySelectorAll("select[data-var]").forEach(sel => sel.addEventListener("change", () => {
+    const n = sel.dataset.var;
+    if (sel.value === "") { if (dbgTarget.player.unsetVar) dbgTarget.player.unsetVar(n); else dbgTarget.player.setVar(n, false); } // 古い版のゲームには unsetVar がない
+    else if (sel.value !== "other") dbgTarget.player.setVar(n, sel.value === "true");
+    sel.blur();
+  }));
   box.querySelectorAll("input[data-var]").forEach(inp => {
     inp.addEventListener("change", () => { dbgTarget.player.setVar(inp.dataset.var, parseVal(inp.value)); inp.blur(); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });

@@ -95,13 +95,56 @@ function referencedGlobals() {
   if (cf) for (const sc of Object.values(cf.screens || {})) for (const it of sc.items) if (it.cond) add(it.cond);
   return out;
 }
+// 「はい・いいえ」の変数を見分ける：通過.・見た. は記録で true になる。ほかは、条件でそのまま使う（もし 共通.クリア）、
+// ! かつ または でつなぐ、true/false と比べる、true/false を入れる、のどれかをしている変数
+function boolVars() {
+  const out = new Set(), pg = dbgTarget.prog, cf = dbgTarget.cfg;
+  const isLitBool = e => e && e.k === "lit" && typeof e.v === "boolean";
+  const walk = (e, asBool) => {
+    if (!e) return;
+    if (e.k === "var") { if (asBool) out.add(e.n); return; }
+    if (e.k === "un") return walk(e.a, e.op === "!");
+    if (e.k === "bin") {
+      if (e.op === "&&" || e.op === "||") { walk(e.a, true); walk(e.b, true); return; }
+      if ((e.op === "==" || e.op === "!=") && (isLitBool(e.a) || isLitBool(e.b))) { walk(e.a, true); walk(e.b, true); return; }
+      walk(e.a, false); walk(e.b, false);
+    }
+  };
+  if (pg) for (const n of pg.nodes) {
+    if ((n.name === "if" || n.name === "elseif") && n.expr) walk(n.expr, true);
+    if (n.name === "set" && n.expr && isLitBool(n.expr) && n.op === "=") out.add(n.var);
+    if (n.type === "choice") n.options.forEach(o => o.cond && walk(o.cond, true));
+  }
+  if (cf) for (const sc of Object.values(cf.screens || {})) for (const it of sc.items) {
+    if (it.cond) walk(it.cond, true);
+    for (const a of it.inline || []) if (a.type === "set" && a.cmd.expr && isLitBool(a.cmd.expr) && a.cmd.op === "=") out.add(a.cmd.var);
+  }
+  return out;
+}
 function renderVars(vars) {
   const box = $("#dbgVars");
   if (box.contains(document.activeElement)) return;
   const unset = [...referencedGlobals()].filter(n => !hasVar(vars, n));
   const names = [...Object.keys(vars), ...unset].sort();
   if (!names.length) { box.innerHTML = '<p class="sub">まだ変数はありません。</p>'; return; }
-  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}${isGlobalVar(n) ? ' <span class="sub" style="display:inline">ブラウザに残る</span>' : ""}</td><td><input data-var="${esc(n)}" value="${hasVar(vars, n) ? esc(fmtVal(vars[n])) : ""}" placeholder="${hasVar(vars, n) ? "" : "未設定（true などを入れる）"}" aria-label="${esc(n)} の値" autocomplete="off"></td></tr>`).join("")}</table>`;
+  // はい・いいえ の変数は選ぶだけにする（未設定・true・false）。それ以外は値を打つ
+  const bools = boolVars();
+  const isBool = n => /^(通過|見た)\./.test(n) || bools.has(n) || typeof vars[n] === "boolean";
+  const cell = n => {
+    const label = `aria-label="${esc(n)} の値"`;
+    if (isBool(n)) {
+      const cur = !hasVar(vars, n) ? "" : vars[n] === true ? "true" : vars[n] === false ? "false" : "other";
+      return `<select data-var="${esc(n)}" ${label}><option value=""${cur === "" ? " selected" : ""}>未設定</option><option value="true"${cur === "true" ? " selected" : ""}>true</option><option value="false"${cur === "false" ? " selected" : ""}>false</option>${cur === "other" ? `<option value="other" selected>${esc(fmtVal(vars[n]))}</option>` : ""}</select>`;
+    }
+    return `<input data-var="${esc(n)}" value="${hasVar(vars, n) ? esc(fmtVal(vars[n])) : ""}" placeholder="${hasVar(vars, n) ? "" : "未設定"}" ${label} autocomplete="off">`;
+  };
+  box.innerHTML = `<table class="vtable">${names.map(n => `<tr><td>${esc(n)}${isGlobalVar(n) ? ' <span class="sub" style="display:inline">ブラウザに残る</span>' : ""}</td><td>${cell(n)}</td></tr>`).join("")}</table>`;
+  box.querySelectorAll("select[data-var]").forEach(sel => sel.addEventListener("change", () => {
+    const n = sel.dataset.var;
+    if (sel.value === "") { if (dbgTarget.player.unsetVar) dbgTarget.player.unsetVar(n); else dbgTarget.player.setVar(n, false); } // 古い版のゲームには unsetVar がない
+    else if (sel.value !== "other") dbgTarget.player.setVar(n, sel.value === "true");
+    sel.blur();
+  }));
   box.querySelectorAll("input[data-var]").forEach(inp => {
     inp.addEventListener("change", () => { dbgTarget.player.setVar(inp.dataset.var, parseVal(inp.value)); inp.blur(); });
     inp.addEventListener("keydown", e => { if (e.key === "Enter") inp.blur(); });
