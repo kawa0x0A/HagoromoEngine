@@ -1024,7 +1024,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       </table></div>
       <p>横・縦は画面に対する中心の位置（%）、幅・高さは画面に対する大きさ（%）。動作は、ラベル名（そこへ移動）、<code>戻る</code>（画面を閉じて次の行へ）、<code>画面 名前</code>（別の画面へ）、<code>開始</code>（最初から始める）、<code>タイトル</code>。末尾に <code>もし 条件</code> を付けると、条件を満たすときだけ出します（例：<code>→ おまけ もし 共通.クリア</code>）。画面での選択も不具合報告の記録と再現の対象です。</p>
       <h3>部品を自動で並べる（### 並べる）</h3>
-      <p>画面の中で <code>### 並べる 縦=50 間隔=12</code> と書くと、その下（次の <code>###</code> か <code>##</code> まで）の部品を、縦に一定の間隔で並べます。<code>もし</code> で出していない部品は飛ばして詰めるので、クリア前だけ「回想」を隠しても隙間ができません。<code>向き=横</code> で横に並べ、<code>揃え=中央</code> で並び全体の中心を位置に合わせます。並べる部品には <code>横=</code> <code>縦=</code> を書きません。</p>
+      <p>画面の中で <code>### 並べる 縦=50 間隔=12</code> と書くと、その下（次の <code>###</code> か <code>##</code> まで）の部品を、縦に一定の間隔で並べます。<code>もし</code> で出していない部品は飛ばして詰めるので、クリア前だけ「回想」を隠しても隙間ができません。<code>向き=横</code> で横に並べ、<code>揃え=中央</code> で並び全体の中心を、<code>揃え=下</code>（横向きなら <code>右</code>）で最後の部品を位置に合わせます（画面の下に並べるときは <code>揃え=下</code> にすると、隠れたぶんは上が詰まります）。並べる部品には <code>横=</code> <code>縦=</code> を書きません。</p>
       <pre><code>## タイトル
 ### 並べる 縦=50 間隔=12
 - ボタン: はじめる → 開始
@@ -1722,7 +1722,8 @@ function parseConfig(src) {
           const g = { line, opts: {} };
           for (const t of (gm[2] || "").split(/[\s\u3000]+/).filter(Boolean)) {
             const kv = t.match(/^([^=＝]+)[=＝](.*)$/), k = kv && ({ "横": "x", x: "x", "縦": "y", y: "y", "間隔": "gap", gap: "gap", "向き": "dir", dir: "dir", direction: "dir", "揃え": "align", align: "align" })[kv[1].toLowerCase()];
-            if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
+            if (k === "align" && !/^(上|左|先頭|start|top|left|中央|中|center|middle|下|右|末尾|後ろ|end|bottom|right)$/i.test(kv[2])) cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の 揃え は「上」「中央」「下」のどれかにしてください（横向きなら「左」「中央」「右」）` });
+            else if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
           }
           const sc = cfg.screens[cur]; (sc.groups = sc.groups || []).push(g); grp = sc.groups.length - 1;
         } else cfg.problems.push({ file: "config", line, level: "warn", msg: `画面の中の見出し「### ${m[1].trim()}」は使えません（### 並べる だけ）` });
@@ -3508,8 +3509,10 @@ class Player {
   layoutGroups(def, els, ctx) {
     (def.groups || []).forEach((g, gi) => {
       const list = els.filter(x => x.it.group === gi && !x.el.hidden);
-      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), center = /^(中央|中|center|middle)$/i.test(g.opts.align || "");
-      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : 0;
+      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), al = g.opts.align || "";
+      // 揃え：先頭（上・左）に合わせる／中央に合わせる／末尾（下・右）に合わせる（下から積む）
+      const center = /^(中央|中|center|middle)$/i.test(al), end = /^(下|右|末尾|後ろ|end|bottom|right)$/i.test(al);
+      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : end ? list.length - 1 : 0;
       list.forEach(({ el, pn }, k) => {
         const x = horiz ? x0 + (k - off) * gap : x0, y = horiz ? y0 : y0 + (k - off) * gap;
         el.style.left = x + "%"; el.style.top = y + "%";
@@ -4547,7 +4550,8 @@ function parseConfig(src) {
           const g = { line, opts: {} };
           for (const t of (gm[2] || "").split(/[\s\u3000]+/).filter(Boolean)) {
             const kv = t.match(/^([^=＝]+)[=＝](.*)$/), k = kv && ({ "横": "x", x: "x", "縦": "y", y: "y", "間隔": "gap", gap: "gap", "向き": "dir", dir: "dir", direction: "dir", "揃え": "align", align: "align" })[kv[1].toLowerCase()];
-            if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
+            if (k === "align" && !/^(上|左|先頭|start|top|left|中央|中|center|middle|下|右|末尾|後ろ|end|bottom|right)$/i.test(kv[2])) cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の 揃え は「上」「中央」「下」のどれかにしてください（横向きなら「左」「中央」「右」）` });
+            else if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
           }
           const sc = cfg.screens[cur]; (sc.groups = sc.groups || []).push(g); grp = sc.groups.length - 1;
         } else cfg.problems.push({ file: "config", line, level: "warn", msg: `画面の中の見出し「### ${m[1].trim()}」は使えません（### 並べる だけ）` });
@@ -6356,8 +6360,10 @@ class Player {
   layoutGroups(def, els, ctx) {
     (def.groups || []).forEach((g, gi) => {
       const list = els.filter(x => x.it.group === gi && !x.el.hidden);
-      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), center = /^(中央|中|center|middle)$/i.test(g.opts.align || "");
-      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : 0;
+      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), al = g.opts.align || "";
+      // 揃え：先頭（上・左）に合わせる／中央に合わせる／末尾（下・右）に合わせる（下から積む）
+      const center = /^(中央|中|center|middle)$/i.test(al), end = /^(下|右|末尾|後ろ|end|bottom|right)$/i.test(al);
+      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : end ? list.length - 1 : 0;
       list.forEach(({ el, pn }, k) => {
         const x = horiz ? x0 + (k - off) * gap : x0, y = horiz ? y0 : y0 + (k - off) * gap;
         el.style.left = x + "%"; el.style.top = y + "%";

@@ -468,7 +468,8 @@ function parseConfig(src) {
           const g = { line, opts: {} };
           for (const t of (gm[2] || "").split(/[\s\u3000]+/).filter(Boolean)) {
             const kv = t.match(/^([^=＝]+)[=＝](.*)$/), k = kv && ({ "横": "x", x: "x", "縦": "y", y: "y", "間隔": "gap", gap: "gap", "向き": "dir", dir: "dir", direction: "dir", "揃え": "align", align: "align" })[kv[1].toLowerCase()];
-            if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
+            if (k === "align" && !/^(上|左|先頭|start|top|left|中央|中|center|middle|下|右|末尾|後ろ|end|bottom|right)$/i.test(kv[2])) cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の 揃え は「上」「中央」「下」のどれかにしてください（横向きなら「左」「中央」「右」）` });
+            else if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
           }
           const sc = cfg.screens[cur]; (sc.groups = sc.groups || []).push(g); grp = sc.groups.length - 1;
         } else cfg.problems.push({ file: "config", line, level: "warn", msg: `画面の中の見出し「### ${m[1].trim()}」は使えません（### 並べる だけ）` });

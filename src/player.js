@@ -1601,8 +1601,10 @@ class Player {
   layoutGroups(def, els, ctx) {
     (def.groups || []).forEach((g, gi) => {
       const list = els.filter(x => x.it.group === gi && !x.el.hidden);
-      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), center = /^(中央|中|center|middle)$/i.test(g.opts.align || "");
-      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : 0;
+      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), al = g.opts.align || "";
+      // 揃え：先頭（上・左）に合わせる／中央に合わせる／末尾（下・右）に合わせる（下から積む）
+      const center = /^(中央|中|center|middle)$/i.test(al), end = /^(下|右|末尾|後ろ|end|bottom|right)$/i.test(al);
+      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : end ? list.length - 1 : 0;
       list.forEach(({ el, pn }, k) => {
         const x = horiz ? x0 + (k - off) * gap : x0, y = horiz ? y0 : y0 + (k - off) * gap;
         el.style.left = x + "%"; el.style.top = y + "%";
