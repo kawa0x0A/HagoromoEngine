@@ -1561,7 +1561,10 @@ class Player {
       box.append(el);
     }
     // 変数や 表示・隠す が変わったら、「もし」と表示を当て直す
-    ctx.refresh = () => { for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]); };
+    ctx.refresh = () => {
+      for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]);
+      this.layoutGroups(def, els, ctx);
+    };
     ctx.refresh();
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
@@ -1582,6 +1585,19 @@ class Player {
     this.trace.choices.push(it.recallName ? { line, screen: name, bi: it.bi, text: it.text, recall: it.recallName } : it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
     return it.action;
+  }
+  // ### 並べる：出ている部品だけを、先頭の位置から 間隔 ずつずらして並べる（揃え=中央 なら並び全体の中心を合わせる）
+  layoutGroups(def, els, ctx) {
+    (def.groups || []).forEach((g, gi) => {
+      const list = els.filter(x => x.it.group === gi && !x.el.hidden);
+      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), center = /^(中央|中|center|middle)$/i.test(g.opts.align || "");
+      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : 0;
+      list.forEach(({ el, pn }, k) => {
+        const x = horiz ? x0 + (k - off) * gap : x0, y = horiz ? y0 : y0 + (k - off) * gap;
+        el.style.left = x + "%"; el.style.top = y + "%";
+        if (pn && ctx.parts[pn]) { ctx.parts[pn].props.x = x; ctx.parts[pn].props.y = y; } // アニメで動かすときの基準も合わせる
+      });
+    });
   }
   // その場の動作を順に実行する。inst（記録の再現）のときは、時間をかけずに結果だけ当てる
   async runInline(it, ctx, inst) {

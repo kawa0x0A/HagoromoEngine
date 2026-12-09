@@ -1218,3 +1218,26 @@ test("シーン回想：# 回想 の一覧・解放・回想ごとの変数・�
   await expect(page.locator('#stage .qm [data-qm="recallend"]')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test("### 並べる：出ているボタンだけを詰めて並べ、フラグが変わったら並び直す（横向き・中央揃えも）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n本編。\n@終了\n# 秘密\n秘密。", `# 画面
+## タイトル
+### 並べる 縦=50 間隔=12
+- ボタン: はじめる → 開始
+- ボタン: 回想 → 秘密 もし 共通.クリア
+- ボタン: 設定 → 設定
+- ボタン: おわる → タイトル
+### 並べる 向き=横 横=50 縦=92 間隔=20 揃え=中央
+- ボタン: 甲 → 開始
+- ボタン: 乙 → 開始 もし 共通.クリア`);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  const pos = () => page.$$eval("#stage .screen .scr-btn", bs => bs.filter(b => !b.hidden).map(b => `${b.textContent}:${b.style.left},${b.style.top}`));
+  expect(await pos()).toEqual(["はじめる:50%,50%", "設定:50%,62%", "おわる:50%,74%", "甲:50%,92%"]);
+  // クリアすると「回想」が間に入り、後ろが下にずれる。横の並びは中央に揃え直す
+  await page.evaluate(() => player.setVar("共通.クリア", true));
+  await expect.poll(pos).toEqual(["はじめる:50%,50%", "回想:50%,62%", "設定:50%,74%", "おわる:50%,86%", "甲:40%,92%", "乙:60%,92%"]);
+  expect(errors).toEqual([]);
+});

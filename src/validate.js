@@ -88,6 +88,7 @@ function validate(prog, cfg) {
     if (a && a.type === "recall" && !(a.label in prog.labels) && !cfg.recallMap[a.label]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 回想のラベル「${a.label}」がありません` });
     if (a && a.type === "screen" && !cfg.screens[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 画面「${a.name}」がありません` });
     if (it.kind === "gallery" && !cfg.cgGroups.length) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: ギャラリーに出す CG を # CG に登録してください` });
+    if (it.group != null && (it.opts.x != null || it.opts.y != null)) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: ### 並べる の中の部品では 横= 縦= は使われません（並べる位置は ### 並べる に書きます）` });
     if (it.kind === "area" && !(it.opts.w && it.opts.h) && !it.opts.image) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 領域には 幅= と 高さ= を書いてください` });
     for (const nm of [it.kind === "bg" || it.kind === "image" ? it.text : null, it.opts.image, it.opts.hover]) {
       if (!nm) continue;

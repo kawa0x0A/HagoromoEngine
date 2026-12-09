@@ -429,7 +429,7 @@ function parseScript(src) {
 function parseConfig(src) {
   const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, recalls: [], recallMap: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
-  let sec = null, cur = null, sub = null, inComment = false;
+  let sec = null, cur = null, sub = null, grp = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
     if (inComment) { if (s.includes("-->")) inComment = false; return; }
@@ -437,7 +437,7 @@ function parseConfig(src) {
     if (!s || s.startsWith("//")) return;
     let m;
     if ((m = s.match(/^#\s+(.+)$/))) {
-      sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
+      sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null; grp = null;
       if (sec === "scenarios" && cfg.scenarioSection == null) cfg.scenarioSection = line;
       if (sec === "proof" && cfg.proofSection == null) cfg.proofSection = line;
       if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
@@ -453,11 +453,28 @@ function parseConfig(src) {
         if (lm) cur = lm[1].trim();
         cfg.animes[cur] = { steps: [], loop: !!lm, line };
       }
-      if (sec === "screens") cfg.screens[cur] = { items: [], line };
+      if (sec === "screens") cfg.screens[cur] = { items: [], groups: [], line };
+      grp = null;
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
     }
-    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
+    if ((m = s.match(/^###\s+(.+)$/))) {
+      // 画面の中の「### 並べる 縦=50 間隔=12」：次の ### か ## までの部品を、出ているものだけ詰めて並べる
+      if (sec === "screens" && cur) {
+        grp = null;
+        const gm = m[1].trim().match(/^(並べる|並び|stack)(?:\s+(.*))?$/i);
+        if (gm) {
+          const g = { line, opts: {} };
+          for (const t of (gm[2] || "").split(/[\s\u3000]+/).filter(Boolean)) {
+            const kv = t.match(/^([^=＝]+)[=＝](.*)$/), k = kv && ({ "横": "x", x: "x", "縦": "y", y: "y", "間隔": "gap", gap: "gap", "向き": "dir", dir: "dir", direction: "dir", "揃え": "align", align: "align" })[kv[1].toLowerCase()];
+            if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
+          }
+          const sc = cfg.screens[cur]; (sc.groups = sc.groups || []).push(g); grp = sc.groups.length - 1;
+        } else cfg.problems.push({ file: "config", line, level: "warn", msg: `画面の中の見出し「### ${m[1].trim()}」は使えません（### 並べる だけ）` });
+        return;
+      }
+      sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return;
+    }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
     // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
@@ -516,7 +533,11 @@ function parseConfig(src) {
       const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
       const it = km ? parseScreenItem(km[1].trim(), km[2], line) : { error: "「- 部品: 内容」の形で書いてください", line };
       if (it.error) cfg.problems.push({ file: "config", line, level: "error", msg: `画面「${cur}」: ${it.error}` });
-      if (it.kind) { it.bi = cfg.screens[cur].items.length; cfg.screens[cur].items.push(it); }
+      if (it.kind) {
+        it.bi = cfg.screens[cur].items.length;
+        if (grp != null && !["bg", "bgm", "when"].includes(it.kind)) it.group = grp; // ### 並べる の中の部品
+        cfg.screens[cur].items.push(it);
+      }
       return;
     }
     const kv = item.match(/^(.+?)\s*[:：]\s*(.*)$/);

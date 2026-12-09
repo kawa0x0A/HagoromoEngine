@@ -1015,6 +1015,13 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
         <tr><td><code>BGM</code></td><td><code>- BGM: タイトル曲</code></td></tr>
       </table></div>
       <p>横・縦は画面に対する中心の位置（%）、幅・高さは画面に対する大きさ（%）。動作は、ラベル名（そこへ移動）、<code>戻る</code>（画面を閉じて次の行へ）、<code>画面 名前</code>（別の画面へ）、<code>開始</code>（最初から始める）、<code>タイトル</code>。末尾に <code>もし 条件</code> を付けると、条件を満たすときだけ出します（例：<code>→ おまけ もし 共通.クリア</code>）。画面での選択も不具合報告の記録と再現の対象です。</p>
+      <h3>部品を自動で並べる（### 並べる）</h3>
+      <p>画面の中で <code>### 並べる 縦=50 間隔=12</code> と書くと、その下（次の <code>###</code> か <code>##</code> まで）の部品を、縦に一定の間隔で並べます。<code>もし</code> で出していない部品は飛ばして詰めるので、クリア前だけ「回想」を隠しても隙間ができません。<code>向き=横</code> で横に並べ、<code>揃え=中央</code> で並び全体の中心を位置に合わせます。並べる部品には <code>横=</code> <code>縦=</code> を書きません。</p>
+      <pre><code>## タイトル
+### 並べる 縦=50 間隔=12
+- ボタン: はじめる → 開始
+- ボタン: 回想 → 画面 回想一覧 もし 共通.クリア
+- ボタン: 設定 → 設定</code></pre>
       <h3>アニメとその場の動作（ミニゲーム）</h3>
       <p>画面の画像は、<code>config.md</code> の <code># アニメ</code> に並べた動きで動かせます。ボタンの動作に <code>アニメ 名前</code> と書くと、画面を出たままその場で動き、<code>;</code> で区切って <code>変数</code>・<code>効果音</code>・<code>表示</code>・<code>隠す</code> も続けて実行できます。<code>- いつ: 条件 → 動作</code> は、条件を満たした瞬間に1回だけ動作します。アニメの途中は、同じボタンをもう一度押しても反応しません。</p>
       <pre><code># 画面
@@ -1662,7 +1669,7 @@ function parseScript(src) {
 function parseConfig(src) {
   const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, recalls: [], recallMap: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
-  let sec = null, cur = null, sub = null, inComment = false;
+  let sec = null, cur = null, sub = null, grp = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
     if (inComment) { if (s.includes("-->")) inComment = false; return; }
@@ -1670,7 +1677,7 @@ function parseConfig(src) {
     if (!s || s.startsWith("//")) return;
     let m;
     if ((m = s.match(/^#\s+(.+)$/))) {
-      sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
+      sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null; grp = null;
       if (sec === "scenarios" && cfg.scenarioSection == null) cfg.scenarioSection = line;
       if (sec === "proof" && cfg.proofSection == null) cfg.proofSection = line;
       if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
@@ -1686,11 +1693,28 @@ function parseConfig(src) {
         if (lm) cur = lm[1].trim();
         cfg.animes[cur] = { steps: [], loop: !!lm, line };
       }
-      if (sec === "screens") cfg.screens[cur] = { items: [], line };
+      if (sec === "screens") cfg.screens[cur] = { items: [], groups: [], line };
+      grp = null;
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
     }
-    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
+    if ((m = s.match(/^###\s+(.+)$/))) {
+      // 画面の中の「### 並べる 縦=50 間隔=12」：次の ### か ## までの部品を、出ているものだけ詰めて並べる
+      if (sec === "screens" && cur) {
+        grp = null;
+        const gm = m[1].trim().match(/^(並べる|並び|stack)(?:\s+(.*))?$/i);
+        if (gm) {
+          const g = { line, opts: {} };
+          for (const t of (gm[2] || "").split(/[\s\u3000]+/).filter(Boolean)) {
+            const kv = t.match(/^([^=＝]+)[=＝](.*)$/), k = kv && ({ "横": "x", x: "x", "縦": "y", y: "y", "間隔": "gap", gap: "gap", "向き": "dir", dir: "dir", direction: "dir", "揃え": "align", align: "align" })[kv[1].toLowerCase()];
+            if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
+          }
+          const sc = cfg.screens[cur]; (sc.groups = sc.groups || []).push(g); grp = sc.groups.length - 1;
+        } else cfg.problems.push({ file: "config", line, level: "warn", msg: `画面の中の見出し「### ${m[1].trim()}」は使えません（### 並べる だけ）` });
+        return;
+      }
+      sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return;
+    }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
     // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
@@ -1749,7 +1773,11 @@ function parseConfig(src) {
       const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
       const it = km ? parseScreenItem(km[1].trim(), km[2], line) : { error: "「- 部品: 内容」の形で書いてください", line };
       if (it.error) cfg.problems.push({ file: "config", line, level: "error", msg: `画面「${cur}」: ${it.error}` });
-      if (it.kind) { it.bi = cfg.screens[cur].items.length; cfg.screens[cur].items.push(it); }
+      if (it.kind) {
+        it.bi = cfg.screens[cur].items.length;
+        if (grp != null && !["bg", "bgm", "when"].includes(it.kind)) it.group = grp; // ### 並べる の中の部品
+        cfg.screens[cur].items.push(it);
+      }
       return;
     }
     const kv = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
@@ -3419,7 +3447,10 @@ class Player {
       box.append(el);
     }
     // 変数や 表示・隠す が変わったら、「もし」と表示を当て直す
-    ctx.refresh = () => { for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]); };
+    ctx.refresh = () => {
+      for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]);
+      this.layoutGroups(def, els, ctx);
+    };
     ctx.refresh();
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
@@ -3440,6 +3471,19 @@ class Player {
     this.trace.choices.push(it.recallName ? { line, screen: name, bi: it.bi, text: it.text, recall: it.recallName } : it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
     return it.action;
+  }
+  // ### 並べる：出ている部品だけを、先頭の位置から 間隔 ずつずらして並べる（揃え=中央 なら並び全体の中心を合わせる）
+  layoutGroups(def, els, ctx) {
+    (def.groups || []).forEach((g, gi) => {
+      const list = els.filter(x => x.it.group === gi && !x.el.hidden);
+      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), center = /^(中央|中|center|middle)$/i.test(g.opts.align || "");
+      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : 0;
+      list.forEach(({ el, pn }, k) => {
+        const x = horiz ? x0 + (k - off) * gap : x0, y = horiz ? y0 : y0 + (k - off) * gap;
+        el.style.left = x + "%"; el.style.top = y + "%";
+        if (pn && ctx.parts[pn]) { ctx.parts[pn].props.x = x; ctx.parts[pn].props.y = y; } // アニメで動かすときの基準も合わせる
+      });
+    });
   }
   // その場の動作を順に実行する。inst（記録の再現）のときは、時間をかけずに結果だけ当てる
   async runInline(it, ctx, inst) {
@@ -4415,7 +4459,7 @@ function parseScript(src) {
 function parseConfig(src) {
   const cfg = { chars: {}, bg: {}, bgm: {}, bgmLoop: {}, videos: {}, animes: {}, recalls: [], recallMap: {}, scenarioOrder: [], scenarioSection: null, proof: {}, proofLines: {}, proofSection: null, se: {}, scenes: {}, images: {}, screens: {}, cg: {}, cgGroups: [],
     voice: { folder: "voice/{キャラ}/", ext: "m4a", stop: true, duck: 0, offline: true }, settings: { speed: 35, title: "", host: "", depth: 1, offline: true, videoOffline: true, report: true, minify: false, comfort: true, settingsScreen: true, lang: "ja" }, ui: {}, texts: {}, problems: [] };
-  let sec = null, cur = null, sub = null, inComment = false;
+  let sec = null, cur = null, sub = null, grp = null, inComment = false;
   src.split(/\r?\n/).forEach((raw, i) => {
     const line = i + 1, s = raw.trim();
     if (inComment) { if (s.includes("-->")) inComment = false; return; }
@@ -4423,7 +4467,7 @@ function parseConfig(src) {
     if (!s || s.startsWith("//")) return;
     let m;
     if ((m = s.match(/^#\s+(.+)$/))) {
-      sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null;
+      sec = SECTION[m[1].trim().toLowerCase()] || null; cur = null; sub = null; grp = null;
       if (sec === "scenarios" && cfg.scenarioSection == null) cfg.scenarioSection = line;
       if (sec === "proof" && cfg.proofSection == null) cfg.proofSection = line;
       if (!sec) cfg.problems.push({ file: "config", line, level: "warn", msg: `見出し「${m[1].trim()}」は使われません（キャラクター・背景・BGM・効果音・場面・設定のどれかにしてください）` });
@@ -4439,11 +4483,28 @@ function parseConfig(src) {
         if (lm) cur = lm[1].trim();
         cfg.animes[cur] = { steps: [], loop: !!lm, line };
       }
-      if (sec === "screens") cfg.screens[cur] = { items: [], line };
+      if (sec === "screens") cfg.screens[cur] = { items: [], groups: [], line };
+      grp = null;
       if (sec === "cg") cfg.cgGroups.push({ name: cur, variants: [], line });
       return;
     }
-    if ((m = s.match(/^###\s+(.+)$/))) { sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return; }
+    if ((m = s.match(/^###\s+(.+)$/))) {
+      // 画面の中の「### 並べる 縦=50 間隔=12」：次の ### か ## までの部品を、出ているものだけ詰めて並べる
+      if (sec === "screens" && cur) {
+        grp = null;
+        const gm = m[1].trim().match(/^(並べる|並び|stack)(?:\s+(.*))?$/i);
+        if (gm) {
+          const g = { line, opts: {} };
+          for (const t of (gm[2] || "").split(/[\s\u3000]+/).filter(Boolean)) {
+            const kv = t.match(/^([^=＝]+)[=＝](.*)$/), k = kv && ({ "横": "x", x: "x", "縦": "y", y: "y", "間隔": "gap", gap: "gap", "向き": "dir", dir: "dir", direction: "dir", "揃え": "align", align: "align" })[kv[1].toLowerCase()];
+            if (k) g.opts[k] = kv[2]; else cfg.problems.push({ file: "config", line, level: "warn", msg: `### 並べる の「${t}」は使えません（横= 縦= 間隔= 向き= 揃え=）` });
+          }
+          const sc = cfg.screens[cur]; (sc.groups = sc.groups || []).push(g); grp = sc.groups.length - 1;
+        } else cfg.problems.push({ file: "config", line, level: "warn", msg: `画面の中の見出し「### ${m[1].trim()}」は使えません（### 並べる だけ）` });
+        return;
+      }
+      sub = /表情|faces?/i.test(m[1]) ? "faces" : /服装|衣装|costumes?|体|body/i.test(m[1]) ? "costumes" : m[1].trim(); return;
+    }
     if (!(m = s.match(/^[-*+]\s+(.+)$/))) return;
     const item = m[1].trim();
     // # シナリオ：つなげる順にファイル名を並べる（- 01_プロローグ.md）
@@ -4502,7 +4563,11 @@ function parseConfig(src) {
       const km = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
       const it = km ? parseScreenItem(km[1].trim(), km[2], line) : { error: "「- 部品: 内容」の形で書いてください", line };
       if (it.error) cfg.problems.push({ file: "config", line, level: "error", msg: `画面「${cur}」: ${it.error}` });
-      if (it.kind) { it.bi = cfg.screens[cur].items.length; cfg.screens[cur].items.push(it); }
+      if (it.kind) {
+        it.bi = cfg.screens[cur].items.length;
+        if (grp != null && !["bg", "bgm", "when"].includes(it.kind)) it.group = grp; // ### 並べる の中の部品
+        cfg.screens[cur].items.push(it);
+      }
       return;
     }
     const kv = item.match(/^(.+?)\s*[:：]\s*(.*)$/);
@@ -6195,7 +6260,10 @@ class Player {
       box.append(el);
     }
     // 変数や 表示・隠す が変わったら、「もし」と表示を当て直す
-    ctx.refresh = () => { for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]); };
+    ctx.refresh = () => {
+      for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]);
+      this.layoutGroups(def, els, ctx);
+    };
     ctx.refresh();
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
@@ -6216,6 +6284,19 @@ class Player {
     this.trace.choices.push(it.recallName ? { line, screen: name, bi: it.bi, text: it.text, recall: it.recallName } : it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
     return it.action;
+  }
+  // ### 並べる：出ている部品だけを、先頭の位置から 間隔 ずつずらして並べる（揃え=中央 なら並び全体の中心を合わせる）
+  layoutGroups(def, els, ctx) {
+    (def.groups || []).forEach((g, gi) => {
+      const list = els.filter(x => x.it.group === gi && !x.el.hidden);
+      const horiz = /^(横|h|horizontal|row)$/i.test(g.opts.dir || ""), center = /^(中央|中|center|middle)$/i.test(g.opts.align || "");
+      const x0 = num(g.opts.x, 50), y0 = num(g.opts.y, 50), gap = num(g.opts.gap, 12), off = center ? (list.length - 1) / 2 : 0;
+      list.forEach(({ el, pn }, k) => {
+        const x = horiz ? x0 + (k - off) * gap : x0, y = horiz ? y0 : y0 + (k - off) * gap;
+        el.style.left = x + "%"; el.style.top = y + "%";
+        if (pn && ctx.parts[pn]) { ctx.parts[pn].props.x = x; ctx.parts[pn].props.y = y; } // アニメで動かすときの基準も合わせる
+      });
+    });
   }
   // その場の動作を順に実行する。inst（記録の再現）のときは、時間をかけずに結果だけ当てる
   async runInline(it, ctx, inst) {
@@ -7048,6 +7129,7 @@ function validate(prog, cfg) {
     if (a && a.type === "recall" && !(a.label in prog.labels) && !cfg.recallMap[a.label]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 回想のラベル「${a.label}」がありません` });
     if (a && a.type === "screen" && !cfg.screens[a.name]) P.push({ file: "config", line: it.line, level: "error", msg: `画面「${name}」: 画面「${a.name}」がありません` });
     if (it.kind === "gallery" && !cfg.cgGroups.length) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: ギャラリーに出す CG を # CG に登録してください` });
+    if (it.group != null && (it.opts.x != null || it.opts.y != null)) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: ### 並べる の中の部品では 横= 縦= は使われません（並べる位置は ### 並べる に書きます）` });
     if (it.kind === "area" && !(it.opts.w && it.opts.h) && !it.opts.image) P.push({ file: "config", line: it.line, level: "warn", msg: `画面「${name}」: 領域には 幅= と 高さ= を書いてください` });
     for (const nm of [it.kind === "bg" || it.kind === "image" ? it.text : null, it.opts.image, it.opts.hover]) {
       if (!nm) continue;
