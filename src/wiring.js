@@ -54,6 +54,7 @@ function compile() {
   fillLabels();
   if (activeTab === "assets") renderAssets();
   if (activeTab === "outline") renderOutline();
+  if (typeof updateExportVoice === "function") updateExportVoice();
 }
 // ラベルや CG の名前を打っている途中に自動プレビューが走ると、打ちかけの名前で 通過.・見た. が記録されてブラウザに残る。
 // エディタでは、今のシナリオにないラベルの 通過. と、# CG にない 見た. を消す（書き出したゲームでは消さない）

@@ -17,6 +17,7 @@
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
+  <label class="layout-sel" id="exportVoiceBox" title="ボイスなし版は、ボイスのファイルと再生の仕組みを外して軽く書き出します（公開先に関係なく選べます）" hidden><span>書き出し</span><select id="exportVoice" aria-label="書き出すときのボイス"><option value="on">ボイスあり</option><option value="off">ボイスなし</option></select></label>
   <button class="btn primary" id="exportBtn" type="button">ゲームを書き出す</button>
 </header>
 <div class="notice" id="notice" role="status" hidden></div>
@@ -254,6 +255,7 @@
       <p>「プロジェクトを保存」で、シナリオのすべてのファイル・<code>config.md</code>・素材を、作業フォルダと同じ構成で1つの zip にします。別の端末で「プロジェクトを開く」を2回押して zip を選ぶと、続きから作れます（今の内容は置き換わります）。パソコンでは、zip を展開したフォルダを「作業フォルダを開く」で選んでも続けられます。</p>
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
+      <p><b>ボイスなし版</b>：ボイスを使う作品では、「ゲームを書き出す」の左で「ボイスあり／ボイスなし」を選べます。ボイスなしで書き出すと、ボイスのファイルと再生の仕組み（設定画面のボイスの音量・「もう一度」ボタン）を外し、ゲームもボイスを読みに行きません。ブラウザ版・ダウンロード版のどちらでも使え、zip の名前に <code>_ボイスなし</code> が付きます。シナリオはそのままで両方の版を書き出せます。</p>
       <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
       <h3>公開先</h3>

@@ -272,6 +272,43 @@ test("ボイス：書き出したゲームで流れ、オフライン用のダ�
   expect(errors).toEqual([]);
 });
 
+test("ボイスなし版：書き出しで選ぶと、ボイスのファイルと仕組みを外し、ゲームはボイスを読みに行かない", async ({ page, context }) => {
+  await openEditor(page);
+  await expect(page.locator("#exportVoiceBox")).toBeHidden(); // ボイスを使わない作品では出さない
+  await addAssets(page, [["road.png", dummyPng(1000)], ["001.wav", wav(60000), "audio/wav"]]);
+  await setSources(page, "@背景 road.png\nあかね「おはよう。」[v 001]\nおしまい。", "# ボイス\n- 形式: wav");
+  await expect(page.locator("#exportVoiceBox")).toBeVisible();
+  await page.selectOption("#exportVoice", "off");
+  // 素材タブの「書き出しの構成」にも出る
+  await page.click("#tab-assets");
+  await expect(page.locator("#buildInfo")).toContainText("ボイスなし版で書き出します（ボイス 1件");
+  const out = await exportGame(page, "novoice");
+  expect(out.notice).toContain("ボイスなし版を書き出しました");
+  expect(out.notice).toContain("_ボイスなし.zip");
+  const D = gameData(out.dir);
+  expect(D.noVoice).toBe(true);
+  expect(D.features).not.toContain("voice");
+  expect(Object.keys(D.manifest)).toEqual(["road.png"]);
+  expect(Object.keys(out.zip.files).filter(f => !f.endsWith("/")).length).toBe(2); // index.html と road.png だけ
+  const html = fs.readFileSync(path.join(out.dir, "index.html"), "utf8");
+  expect(html).not.toContain("this.voiceEl = au"); // ボイスを鳴らす仕組みは入らない
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  const requested = []; game.on("request", r => requested.push(new URL(r.url()).pathname));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  await expect.poll(() => game.textContent("#stage .msg .text")).toBe("「おはよう。」");
+  await expect(game.locator('.qm [data-qm="voice"]')).toHaveCount(0);
+  await game.click("#stage .msg", { force: true });
+  await expect.poll(() => game.textContent("#stage .msg .text")).toBe("おしまい。");
+  expect(requested.filter(p => p.includes("/assets/") && !p.endsWith(".png"))).toEqual([]); // ボイスは読みに行かない
+  expect(errors).toEqual([]);
+  // 選んだ種類は覚えておく。「ボイスあり」に戻すと元どおり
+  await page.reload(); await page.waitForTimeout(300);
+  await expect(page.locator("#exportVoice")).toHaveValue("off");
+  await page.selectOption("#exportVoice", "on");
+});
+
 test("立ち絵の重ね合わせ：使う服装と顔だけを書き出し、ゲームでも顔を重ねる", async ({ page, context }) => {
   await openEditor(page);
   await addAssets(page, [["uniform.png", png(200, 400, () => [60, 80, 160, 255])], ["casual.png", png(200, 400, () => [160, 120, 60, 255])],

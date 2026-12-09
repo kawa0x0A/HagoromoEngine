@@ -55,6 +55,28 @@ const CF_HEADERS = `/assets/*
   Cache-Control: no-cache
 `;
 
+// ---- 書き出しの種類：ボイスあり・なし（ボイスを使う作品のときだけ選べる。公開先に関係なく選べる） ----
+const exportNoVoice = () => !$("#exportVoiceBox").hidden && $("#exportVoice").value === "off";
+function updateExportVoice() { $("#exportVoiceBox").hidden = !(prog && prog.nodes.some(n => n.voice)); }
+$("#exportVoice").value = store.get("hagoromo.exportVoice") === "off" ? "off" : "on";
+$("#exportVoice").addEventListener("change", () => {
+  store.set("hagoromo.exportVoice", $("#exportVoice").value);
+  if (activeTab === "assets") renderBuildInfo();
+  if ($("#liveBuild").checked) openLiveBuild(); // 「書き出しと同じ構成」のプレビューも合わせる
+});
+// ボイスなし版では、ボイスのファイルを書き出す素材から外す
+function exportUsage(noVoice) {
+  const u = analyzeUsage();
+  if (!noVoice) return u;
+  const used = new Map([...u.used].filter(([, k]) => k !== "voice"));
+  return { ...u, used, missing: u.missing.filter(p => used.has(p)), voiceCut: u.used.size - used.size };
+}
+// ボイスなし版：ボイスの機能を外す
+function applyExportMode(det, noVoice) {
+  if (noVoice && det.on.has("voice")) { det.on.delete("voice"); det.why.voice = "ボイスなし版で書き出す（書き出しの「ボイスなし」）"; det.voiceCut = true; }
+  return det;
+}
+
 // どの機能を使っているかと、その理由（最初に見つかった場所）
 function detectFeatures(prog, cfg, u) {
   const on = new Set(), why = {};
@@ -245,10 +267,10 @@ ${report ? `<div class="sheet" id="sheet" hidden><div class="sheet-box"><h2>${T(
 }
 
 // 今のエディタの内容から、書き出すときと同じものを作る（素材は zip 用の名前にするかを選べる）
-async function makeBuild({ hashNames }) {
+async function makeBuild({ hashNames, noVoice = exportNoVoice() }) {
   compile();
-  const u = analyzeUsage();
-  const det = detectFeatures(prog, cfg, u);
+  const u = exportUsage(noVoice);
+  const det = applyExportMode(detectFeatures(prog, cfg, u), noVoice);
   const manifest = {}, files = new Map(), named = new Map();
   const hashName = async (blob, p) => {
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
@@ -282,10 +304,11 @@ async function makeBuild({ hashNames }) {
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
     title, scenario: scnText(), config: edC.value, manifest };
+  if (noVoice) data.noVoice = true;
   // 複数のファイルに分けた作品は、エディタに読み込み直せるようにファイルごとの中身も入れる（ゲームはつなげた scenario を使う）
   if (scnMulti()) data.files = scnOrdered().map(fi => ({ name: SCN.files[fi].name, text: SCN.files[fi].text }));
   const built = await buildPlayerHtml(data, det.on, { minify: cfg.settings.minify });
-  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo };
+  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, noVoice };
 }
 
 async function exportGame() {
@@ -298,7 +321,7 @@ async function exportGame() {
     zip.file("index.html", b.html);
     if (cfg.settings.host === "cloudflare") zip.file("_headers", CF_HEADERS);
     const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
-    const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + ".zip";
+    const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + (b.noVoice ? "_ボイスなし" : "") + ".zip";
     const dl = await getDownloads();
     if (dl) await dl.save({ filename: fname, data: blob });
     else {
@@ -310,7 +333,7 @@ async function exportGame() {
     const fontNote = !fi ? "" : fi.error ? `。フォントを絞り込めなかったため、そのまま入れました（${fi.error}）` : `。フォントは ${fi.chars}文字に絞って ${mb(fi.orig)} → ${mb(fi.size)}`;
     const hc = hostCheck(cfg.settings.host, b.u);
     if (hc && hc.problems.length) { notify(`書き出しましたが、${hc.host.name} にはこのままでは上げられません：${hc.problems.join("。")}`, "err"); return; }
-    notify(`書き出しました${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
+    notify(`${b.noVoice ? `ボイスなし版を書き出しました（ボイス ${b.u.voiceCut}件を外しました）` : "書き出しました"}${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
       (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote);
   } catch (e) {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
@@ -325,7 +348,7 @@ async function renderBuildInfo() {
   const box = $("#buildInfo"); if (!box) return;
   const seq = ++buildInfoSeq;
   try {
-    const u = analyzeUsage(), det = detectFeatures(prog, cfg, u);
+    const noVoice = exportNoVoice(), u = exportUsage(noVoice), det = applyExportMode(detectFeatures(prog, cfg, u), noVoice);
     const all = new Set(Object.keys(FEATURES));
     const [full, cut] = [stripFeatures($("#hagoromo-engine-src").textContent, all), stripFeatures($("#hagoromo-engine-src").textContent, det.on)];
     const rows = Object.entries(FEATURES).map(([k, name]) => `<tr class="${det.on.has(k) ? "" : "off"}"><td>${det.on.has(k) ? "入れる" : "外す"}</td><td>${esc(name)}</td><td class="sub2">${det.on.has(k) ? esc(det.why[k]) : "使っていません"}</td></tr>`).join("");
@@ -335,6 +358,7 @@ async function renderBuildInfo() {
         if (!hc) return `<p class="sub">公開先は決めていません。<code># 設定</code> に <code>- 公開先: itch</code> か <code>- 公開先: cloudflare</code> と書くと、その場所のファイル数・大きさの上限を確かめます。</p>`;
         return `<p class="${hc.problems.length ? "host-ng" : "sub"}">公開先：${hc.host.name}（${hc.count.toLocaleString()}ファイル・素材 ${mb(hc.total)}）。${hc.problems.length ? "上限を超えています：" + hc.problems.map(esc).join("。") : "上限の内に収まっています。"}${esc(hc.host.note)}。</p>`;
       })()}
+      ${noVoice ? `<p class="sub">ボイスなし版で書き出します（ボイス ${u.voiceCut}件と再生の仕組みを外します）。ヘッダーの「ボイスあり」で元に戻せます。</p>` : ""}
       <p class="sub" id="buildSize">エンジン本体（スクリプト）: ${mb(byteLen(cut))}（全機能では ${mb(byteLen(full))}）${cfg.settings.minify ? "・書き出し時にさらに圧縮します" : ""}</p>`;
     const [gc, gf] = await Promise.all([gzipLen(cut), gzipLen(full)]);
     if (seq === buildInfoSeq && gc != null) $("#buildSize").textContent += `。通信時の圧縮後はおよそ ${mb(gc)}（全機能では ${mb(gf)}）`;

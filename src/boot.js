@@ -3,6 +3,8 @@
   "use strict";
   var D = window.HAGOROMO_DATA;
   var prog = parseScript(D.scenario), cfg = parseConfig(D.config);
+  // ボイスなし版：台詞のボイス（[v 001]）を無視する（ファイルを探しに行かない）
+  if (D.noVoice) prog.nodes.forEach(function (n) { delete n.voice; });
   annotate(prog, cfg);
   // HAGOROMO_HOST：エディタで検証するときだけ、エディタが外から差し込む接続口。普段は存在しない
   var H = window.HAGOROMO_HOST || null;

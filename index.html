@@ -899,6 +899,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
+  <label class="layout-sel" id="exportVoiceBox" title="ボイスなし版は、ボイスのファイルと再生の仕組みを外して軽く書き出します（公開先に関係なく選べます）" hidden><span>書き出し</span><select id="exportVoice" aria-label="書き出すときのボイス"><option value="on">ボイスあり</option><option value="off">ボイスなし</option></select></label>
   <button class="btn primary" id="exportBtn" type="button">ゲームを書き出す</button>
 </header>
 <div class="notice" id="notice" role="status" hidden></div>
@@ -1136,6 +1137,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p>「プロジェクトを保存」で、シナリオのすべてのファイル・<code>config.md</code>・素材を、作業フォルダと同じ構成で1つの zip にします。別の端末で「プロジェクトを開く」を2回押して zip を選ぶと、続きから作れます（今の内容は置き換わります）。パソコンでは、zip を展開したフォルダを「作業フォルダを開く」で選んでも続けられます。</p>
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
+      <p><b>ボイスなし版</b>：ボイスを使う作品では、「ゲームを書き出す」の左で「ボイスあり／ボイスなし」を選べます。ボイスなしで書き出すと、ボイスのファイルと再生の仕組み（設定画面のボイスの音量・「もう一度」ボタン）を外し、ゲームもボイスを読みに行きません。ブラウザ版・ダウンロード版のどちらでも使え、zip の名前に <code>_ボイスなし</code> が付きます。シナリオはそのままで両方の版を書き出せます。</p>
       <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
       <h3>公開先</h3>
@@ -7025,6 +7027,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
   "use strict";
   var D = window.HAGOROMO_DATA;
   var prog = parseScript(D.scenario), cfg = parseConfig(D.config);
+  // ボイスなし版：台詞のボイス（[v 001]）を無視する（ファイルを探しに行かない）
+  if (D.noVoice) prog.nodes.forEach(function (n) { delete n.voice; });
   annotate(prog, cfg);
   // HAGOROMO_HOST：エディタで検証するときだけ、エディタが外から差し込む接続口。普段は存在しない
   var H = window.HAGOROMO_HOST || null;
@@ -7577,6 +7581,7 @@ function compile() {
   fillLabels();
   if (activeTab === "assets") renderAssets();
   if (activeTab === "outline") renderOutline();
+  if (typeof updateExportVoice === "function") updateExportVoice();
 }
 // ラベルや CG の名前を打っている途中に自動プレビューが走ると、打ちかけの名前で 通過.・見た. が記録されてブラウザに残る。
 // エディタでは、今のシナリオにないラベルの 通過. と、# CG にない 見た. を消す（書き出したゲームでは消さない）
@@ -8897,6 +8902,28 @@ const CF_HEADERS = `/assets/*
   Cache-Control: no-cache
 `;
 
+// ---- 書き出しの種類：ボイスあり・なし（ボイスを使う作品のときだけ選べる。公開先に関係なく選べる） ----
+const exportNoVoice = () => !$("#exportVoiceBox").hidden && $("#exportVoice").value === "off";
+function updateExportVoice() { $("#exportVoiceBox").hidden = !(prog && prog.nodes.some(n => n.voice)); }
+$("#exportVoice").value = store.get("hagoromo.exportVoice") === "off" ? "off" : "on";
+$("#exportVoice").addEventListener("change", () => {
+  store.set("hagoromo.exportVoice", $("#exportVoice").value);
+  if (activeTab === "assets") renderBuildInfo();
+  if ($("#liveBuild").checked) openLiveBuild(); // 「書き出しと同じ構成」のプレビューも合わせる
+});
+// ボイスなし版では、ボイスのファイルを書き出す素材から外す
+function exportUsage(noVoice) {
+  const u = analyzeUsage();
+  if (!noVoice) return u;
+  const used = new Map([...u.used].filter(([, k]) => k !== "voice"));
+  return { ...u, used, missing: u.missing.filter(p => used.has(p)), voiceCut: u.used.size - used.size };
+}
+// ボイスなし版：ボイスの機能を外す
+function applyExportMode(det, noVoice) {
+  if (noVoice && det.on.has("voice")) { det.on.delete("voice"); det.why.voice = "ボイスなし版で書き出す（書き出しの「ボイスなし」）"; det.voiceCut = true; }
+  return det;
+}
+
 // どの機能を使っているかと、その理由（最初に見つかった場所）
 function detectFeatures(prog, cfg, u) {
   const on = new Set(), why = {};
@@ -9087,10 +9114,10 @@ ${report ? `<div class="sheet" id="sheet" hidden><div class="sheet-box"><h2>${T(
 }
 
 // 今のエディタの内容から、書き出すときと同じものを作る（素材は zip 用の名前にするかを選べる）
-async function makeBuild({ hashNames }) {
+async function makeBuild({ hashNames, noVoice = exportNoVoice() }) {
   compile();
-  const u = analyzeUsage();
-  const det = detectFeatures(prog, cfg, u);
+  const u = exportUsage(noVoice);
+  const det = applyExportMode(detectFeatures(prog, cfg, u), noVoice);
   const manifest = {}, files = new Map(), named = new Map();
   const hashName = async (blob, p) => {
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
@@ -9124,10 +9151,11 @@ async function makeBuild({ hashNames }) {
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
     title, scenario: scnText(), config: edC.value, manifest };
+  if (noVoice) data.noVoice = true;
   // 複数のファイルに分けた作品は、エディタに読み込み直せるようにファイルごとの中身も入れる（ゲームはつなげた scenario を使う）
   if (scnMulti()) data.files = scnOrdered().map(fi => ({ name: SCN.files[fi].name, text: SCN.files[fi].text }));
   const built = await buildPlayerHtml(data, det.on, { minify: cfg.settings.minify });
-  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo };
+  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, noVoice };
 }
 
 async function exportGame() {
@@ -9140,7 +9168,7 @@ async function exportGame() {
     zip.file("index.html", b.html);
     if (cfg.settings.host === "cloudflare") zip.file("_headers", CF_HEADERS);
     const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
-    const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + ".zip";
+    const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + (b.noVoice ? "_ボイスなし" : "") + ".zip";
     const dl = await getDownloads();
     if (dl) await dl.save({ filename: fname, data: blob });
     else {
@@ -9152,7 +9180,7 @@ async function exportGame() {
     const fontNote = !fi ? "" : fi.error ? `。フォントを絞り込めなかったため、そのまま入れました（${fi.error}）` : `。フォントは ${fi.chars}文字に絞って ${mb(fi.orig)} → ${mb(fi.size)}`;
     const hc = hostCheck(cfg.settings.host, b.u);
     if (hc && hc.problems.length) { notify(`書き出しましたが、${hc.host.name} にはこのままでは上げられません：${hc.problems.join("。")}`, "err"); return; }
-    notify(`書き出しました${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
+    notify(`${b.noVoice ? `ボイスなし版を書き出しました（ボイス ${b.u.voiceCut}件を外しました）` : "書き出しました"}${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
       (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote);
   } catch (e) {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
@@ -9167,7 +9195,7 @@ async function renderBuildInfo() {
   const box = $("#buildInfo"); if (!box) return;
   const seq = ++buildInfoSeq;
   try {
-    const u = analyzeUsage(), det = detectFeatures(prog, cfg, u);
+    const noVoice = exportNoVoice(), u = exportUsage(noVoice), det = applyExportMode(detectFeatures(prog, cfg, u), noVoice);
     const all = new Set(Object.keys(FEATURES));
     const [full, cut] = [stripFeatures($("#hagoromo-engine-src").textContent, all), stripFeatures($("#hagoromo-engine-src").textContent, det.on)];
     const rows = Object.entries(FEATURES).map(([k, name]) => `<tr class="${det.on.has(k) ? "" : "off"}"><td>${det.on.has(k) ? "入れる" : "外す"}</td><td>${esc(name)}</td><td class="sub2">${det.on.has(k) ? esc(det.why[k]) : "使っていません"}</td></tr>`).join("");
@@ -9177,6 +9205,7 @@ async function renderBuildInfo() {
         if (!hc) return `<p class="sub">公開先は決めていません。<code># 設定</code> に <code>- 公開先: itch</code> か <code>- 公開先: cloudflare</code> と書くと、その場所のファイル数・大きさの上限を確かめます。</p>`;
         return `<p class="${hc.problems.length ? "host-ng" : "sub"}">公開先：${hc.host.name}（${hc.count.toLocaleString()}ファイル・素材 ${mb(hc.total)}）。${hc.problems.length ? "上限を超えています：" + hc.problems.map(esc).join("。") : "上限の内に収まっています。"}${esc(hc.host.note)}。</p>`;
       })()}
+      ${noVoice ? `<p class="sub">ボイスなし版で書き出します（ボイス ${u.voiceCut}件と再生の仕組みを外します）。ヘッダーの「ボイスあり」で元に戻せます。</p>` : ""}
       <p class="sub" id="buildSize">エンジン本体（スクリプト）: ${mb(byteLen(cut))}（全機能では ${mb(byteLen(full))}）${cfg.settings.minify ? "・書き出し時にさらに圧縮します" : ""}</p>`;
     const [gc, gf] = await Promise.all([gzipLen(cut), gzipLen(full)]);
     if (seq === buildInfoSeq && gc != null) $("#buildSize").textContent += `。通信時の圧縮後はおよそ ${mb(gc)}（全機能では ${mb(gf)}）`;
