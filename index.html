@@ -344,6 +344,8 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .vtable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .vtable td { padding: 2px 0; vertical-align: middle; }
 .vtable td:first-child { color: var(--fg); padding-right: 8px; overflow-wrap: anywhere; }
+.flagbulk { display: grid; gap: 4px; margin-top: 8px; }
+.flagbulk .row { flex-wrap: wrap; gap: 6px; }
 .vtable input, .vtable select, .addvar input { width: 100%; box-sizing: border-box; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 0 6px; font-family: var(--font-code); font-size: 12px; }
 .addvar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; margin-top: 6px; }
 .dbg-replay summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
@@ -1088,6 +1090,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <p>キーボードだけでも遊べます。Enter・スペースで進み、選択肢が出ると最初の選択肢にフォーカスが移ります（↑↓で移動、Enter で決定、数字キーでその番号を選択）。履歴や設定を閉じると、ゲーム画面にフォーカスが戻ります。表示した文章と名前は、画面には出ない形で読み上げソフトにも伝えます。端末で「視差効果を減らす（動きを減らす）」を選んでいる人には、画面の揺れを止め、フラッシュを弱くします。エディタで入力しているときは、プレビューがフォーカスを奪いません。</p>
       <p><code>共通.</code> で始まる変数（例：<code>@変数 共通.クリア = true</code>）は、ブラウザを閉じても残ります。クリア後の特典や、最初の画面の切り替えに使えます。</p>
       <p>クリア後のタイトル画面などを確かめるときは、プレビューの下の「デバッグ」の「変数」で値を変えます。条件で使っている <code>共通.</code>・<code>通過.</code>・<code>見た.</code> の変数は、まだ値がなくても一覧に出ます。値を変えると、表示中の画面にすぐ反映されます。<code>通過.</code>・<code>見た.</code> と、条件で「はい・いいえ」として使っている変数（<code>もし 共通.クリア</code> など）は、「未設定・true・false」から選びます。ブラウザに残るので、元に戻すときは「未設定」を選ぶか「既読と共通変数を消す」を押します。</p>
+      <p>CG モードや回想を確かめるときは、デバッグの「閲覧フラグを一括で」を使います。「CG をすべて見たことに」は <code># CG</code> のすべての CG の <code>見た.</code> を、「ラベルをすべて通過したことに」はすべてのラベルの <code>通過.</code> を、まとめて true にします（「未閲覧に」「未設定に」で消します）。表示中のタイトル画面やギャラリーはその場で描き直されます。最初に一括で変えたときの状態を覚えているので、確かめ終わったら「一括で変える前に戻す」で元に戻せます。</p>
       <h3>不具合報告の記録と再現</h3>
       <p>書き出したゲームは、遊んだ人が選んだ選択肢と直前の動作を記録しています。ゲーム中の右上のメニューかタイトル画面の「不具合報告用の記録」からコピーして送ってもらい、デバッグパネルの「不具合報告の記録から再現」に貼り付けると、同じ選択をたどって同じ場所まで一瞬で進みます。そこからは手で操作できます。変数の値が記録と食い違っていればログに出します。</p>
       <h3>書く人の補助</h3>
@@ -1172,6 +1175,18 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
               <button class="btn sm" id="dbgClear" type="button">素材キャッシュを消す</button>
             </div>
             <div class="row"><button class="btn sm" id="dbgForget" type="button">既読と共通変数を消す</button></div>
+            <div class="flagbulk">
+              <span class="sub">閲覧フラグを一括で（CG モード・回想の確認用）</span>
+              <div class="row">
+                <button class="btn sm" type="button" data-bulk="cg-on">CG をすべて見たことに</button>
+                <button class="btn sm" type="button" data-bulk="cg-off">CG を未閲覧に</button>
+              </div>
+              <div class="row">
+                <button class="btn sm" type="button" data-bulk="pass-on">ラベルをすべて通過したことに</button>
+                <button class="btn sm" type="button" data-bulk="pass-off">通過を未設定に</button>
+              </div>
+              <div class="row"><button class="btn sm" type="button" id="dbgBulkUndo" hidden>一括で変える前に戻す</button></div>
+            </div>
           </section>
           <section>
             <h5>変数</h5>
@@ -2350,8 +2365,20 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     
     this.emit("var", { name, from, to: undefined, by: "外部" });
-    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+    this.redrawScreen();
   }
+  // デバッグ用：変数をまとめて変える（値が undefined なら消す）。ブラウザに残す保存と画面の描き直しは1回だけ
+  setVars(map) {
+    const names = Object.keys(map);
+    for (const k of names) { if (map[k] === undefined) delete this.vars[k]; else this.vars[k] = map[k]; }
+    
+    if (names.some(isGlobalVar)) this.saveGlobals();
+    
+    this.emit("var", { name: `${names.length}件をまとめて`, by: "外部" });
+    this.redrawScreen();
+  }
+  // 表示中の画面を、今の変数で描き直す（ギャラリーやフローチャートは描いた時点の記録で作るため）
+  redrawScreen() { const c = this.screenCtx; if (c && !c.closed) { if (c.redraw) c.redraw(); else c.refresh(); } }
   setVar(name, value, line = null) {
     const from = hasVar(this.vars, name) ? this.vars[name] : undefined;
     this.vars[name] = value;
@@ -2359,7 +2386,7 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     
     this.emit("var", { name, from, to: value, line, by: line == null ? "外部" : null });
-    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+    this.redrawScreen();
   }
 
   // ----- 不具合報告用の記録と、その再現 -----
@@ -3318,7 +3345,8 @@ class Player {
     this.emit("screen", { line, name });
     // フォーカスがゲームの中にあるときだけ、最初のボタンに移す（エディタで入力中にプレビューが出し直しても、入力を邪魔しない）
     const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first && this.ownsFocus()) first.focus({ preventScroll: true });
-    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、「もし」をその場で当て直す
+    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、画面を描き直す
+    ctx.redraw = () => picked({ redraw: true });
     // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
     const w0 = await this.checkWhens(def, ctx, false);
     const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
@@ -3326,6 +3354,7 @@ class Player {
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
+    if (it.redraw) return { type: "redraw" };
     if (it.when) return it.when;
     this.trace.choices.push(it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
@@ -3368,6 +3397,7 @@ class Player {
       }
       if (act.type === "back" && stack.length) { name = stack.pop(); continue; }
       if (act.type === "settings") { await this.openSettings(); continue; } // 閉じたら同じ画面に戻る
+      if (act.type === "redraw") continue; // 同じ画面を描き直す（行き来の記録は変えない）
       return act.type === "recall" ? { ...act, screen: name } : act;
     }
     return { type: "back" };
@@ -5021,8 +5051,20 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     /*#end*/
     this.emit("var", { name, from, to: undefined, by: "外部" });
-    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+    this.redrawScreen();
   }
+  // デバッグ用：変数をまとめて変える（値が undefined なら消す）。ブラウザに残す保存と画面の描き直しは1回だけ
+  setVars(map) {
+    const names = Object.keys(map);
+    for (const k of names) { if (map[k] === undefined) delete this.vars[k]; else this.vars[k] = map[k]; }
+    /*#if flags*/
+    if (names.some(isGlobalVar)) this.saveGlobals();
+    /*#end*/
+    this.emit("var", { name: `${names.length}件をまとめて`, by: "外部" });
+    this.redrawScreen();
+  }
+  // 表示中の画面を、今の変数で描き直す（ギャラリーやフローチャートは描いた時点の記録で作るため）
+  redrawScreen() { const c = this.screenCtx; if (c && !c.closed) { if (c.redraw) c.redraw(); else c.refresh(); } }
   setVar(name, value, line = null) {
     const from = hasVar(this.vars, name) ? this.vars[name] : undefined;
     this.vars[name] = value;
@@ -5030,7 +5072,7 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     /*#end*/
     this.emit("var", { name, from, to: value, line, by: line == null ? "外部" : null });
-    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+    this.redrawScreen();
   }
 
   // ----- 不具合報告用の記録と、その再現 -----
@@ -6005,7 +6047,8 @@ class Player {
     this.emit("screen", { line, name });
     // フォーカスがゲームの中にあるときだけ、最初のボタンに移す（エディタで入力中にプレビューが出し直しても、入力を邪魔しない）
     const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first && this.ownsFocus()) first.focus({ preventScroll: true });
-    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、「もし」をその場で当て直す
+    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、画面を描き直す
+    ctx.redraw = () => picked({ redraw: true });
     // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
     const w0 = await this.checkWhens(def, ctx, false);
     const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
@@ -6013,6 +6056,7 @@ class Player {
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
+    if (it.redraw) return { type: "redraw" };
     if (it.when) return it.when;
     this.trace.choices.push(it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
@@ -6055,6 +6099,7 @@ class Player {
       }
       if (act.type === "back" && stack.length) { name = stack.pop(); continue; }
       if (act.type === "settings") { await this.openSettings(); continue; } // 閉じたら同じ画面に戻る
+      if (act.type === "redraw") continue; // 同じ画面を描き直す（行き来の記録は変えない）
       return act.type === "recall" ? { ...act, screen: name } : act;
     }
     return { type: "back" };
@@ -9107,6 +9152,7 @@ $("#dbgClear").addEventListener("click", () => dbgTarget.clearCache());
 $("#dbgForget").addEventListener("click", () => {
   const t = ((dbgTarget.prog && cfg.settings.title) || "") + "|";
   try { localStorage.removeItem("hagoromo.read." + t); localStorage.removeItem("hagoromo.global." + t); } catch {}
+  store.set(bulkKey(), ""); renderBulkUndo(); // 一括で変える前の状態も、もう戻さない
   notify("既読と共通変数を消しました。次に再生したときから反映されます。");
 });
 $("#dbgAssetLog").addEventListener("change", () => renderLog(true));
@@ -9165,6 +9211,47 @@ $("#dbgCopy").addEventListener("click", () => {
 let rel = null; // 読み込んだリリース版（release.js）
 setDebugTarget(editorTarget);
 showDock(store.get("hagoromo.dock") === "debug" ? "debug" : "problems");
+
+// ---------- 閲覧フラグの一括切り替え（CG モードや回想の確認用） ----------
+// 見た.（# CG の全部）と 通過.（ラベルの全部）をまとめて変える。最初に変えたときの状態を覚えておき、
+// 「一括で変える前に戻す」で元に戻せる（ブラウザに残る変数なので、確認のあとに戻すため）
+const bulkKey = () => "hagoromo.flagBackup." + ((dbgTarget.cfg && dbgTarget.cfg.settings.title) || "") + "|";
+function flagNames(kind) {
+  const cf = dbgTarget.cfg, pg = dbgTarget.prog;
+  if (kind === "cg") return Object.keys((cf && cf.cg) || {}).map(n => "見た." + n);
+  return Object.keys((pg && pg.labels) || {}).map(l => "通過." + l);
+}
+function renderBulkUndo() { $("#dbgBulkUndo").hidden = !store.get(bulkKey()); }
+function bulkFlags(kind, on) {
+  const p = dbgTarget.player, names = flagNames(kind);
+  if (!names.length) { notify(kind === "cg" ? "# CG に登録した CG がありません。" : "ラベルがありません。"); return; }
+  // 初めて一括で変えるときだけ、見た.・通過. の今の値を覚える（何度変えても、最初の状態に戻せる）
+  if (!store.get(bulkKey())) {
+    const snap = {};
+    for (const n of [...flagNames("cg"), ...flagNames("pass")]) snap[n] = hasVar(p.vars, n) ? p.vars[n] : null;
+    store.set(bulkKey(), JSON.stringify(snap));
+  }
+  const map = {}; for (const n of names) map[n] = on ? true : undefined;
+  if (p.setVars) p.setVars(map); else for (const n of names) on ? p.setVar(n, true) : (p.unsetVar ? p.unsetVar(n) : p.setVar(n, false));
+  renderBulkUndo(); renderDebug();
+  notify(`${kind === "cg" ? "CG" : "ラベル"} ${names.length}件を${on ? (kind === "cg" ? "見たこと" : "通過したこと") : "未設定"}にしました。「一括で変える前に戻す」で元に戻せます。`);
+}
+document.querySelectorAll("[data-bulk]").forEach(b => b.addEventListener("click", () => {
+  const [kind, mode] = b.dataset.bulk.split("-");
+  bulkFlags(kind, mode === "on");
+}));
+$("#dbgBulkUndo").addEventListener("click", () => {
+  let snap = null; try { snap = JSON.parse(store.get(bulkKey())); } catch {}
+  if (!snap) return renderBulkUndo();
+  const p = dbgTarget.player, map = {};
+  for (const [n, v] of Object.entries(snap)) map[n] = v === null ? undefined : v;
+  if (p.setVars) p.setVars(map); else for (const [n, v] of Object.entries(map)) v === undefined ? (p.unsetVar && p.unsetVar(n)) : p.setVar(n, v);
+  store.set(bulkKey(), "");
+  renderBulkUndo(); renderDebug();
+  notify("閲覧フラグを、一括で変える前の状態に戻しました。");
+});
+renderBulkUndo();
+
 
 
 // ---------- リリース版の検証（書き出したzipを読み込み、中のコードをそのまま動かす） ----------

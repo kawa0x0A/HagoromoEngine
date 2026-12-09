@@ -1090,3 +1090,33 @@ test("CG ギャラリーのページ式・スライド式と、ギャラリー�
   await expect.poll(() => grid.evaluate(e => e.scrollLeft)).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test("デバッグ：閲覧フラグ（CG・通過）を一括で切り替え、表示中の画面にすぐ反映し、一括で変える前に戻せる", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "# はじまり\n本編。\n@終了\n# 秘密\n秘密の話。\n@終了",
+    "# CG\n- 一: a.png\n- 二: b.png\n- 三: c.png\n# 画面\n## タイトル\n- ギャラリー: 列=3 縦=40\n- ボタン: はじめる 縦=75 → 開始\n- ボタン: 回想 縦=88 → 回想 秘密 もし 通過.秘密");
+  await expect(page.locator("#problems")).not.toContainText("エラー");
+  await page.click("#playTop"); await page.waitForTimeout(400);
+  const locked = () => page.locator("#stage .gal-cell.locked").count();
+  const btns = () => page.$$eval("#stage .screen .scr-btn", bs => bs.filter(b => !b.hidden).map(b => b.textContent));
+  expect(await locked()).toBe(3);
+  expect(await btns()).toEqual(["はじめる"]);
+  await page.click("#dtab-debug");
+  await expect(page.locator("#dbgBulkUndo")).toBeHidden();
+  // CG をすべて見たことに → ギャラリーがその場で開く
+  await page.click('[data-bulk="cg-on"]');
+  await expect.poll(locked).toBe(0);
+  // ラベルをすべて通過したことに → 回想のボタンが出る
+  await page.click('[data-bulk="pass-on"]');
+  await expect.poll(() => btns()).toContain("回想");
+  expect(await page.evaluate(() => [player.vars["見た.二"], player.vars["通過.秘密"]])).toEqual([true, true]);
+  // 一括で変える前に戻す
+  await expect(page.locator("#dbgBulkUndo")).toBeVisible();
+  await page.click("#dbgBulkUndo");
+  await expect.poll(locked).toBe(3);
+  expect(await btns()).not.toContain("回想");
+  expect(await page.evaluate(() => ["見た.一", "通過.秘密"].some(k => k in player.vars))).toBe(false);
+  await expect(page.locator("#dbgBulkUndo")).toBeHidden();
+  expect(errors).toEqual([]);
+});

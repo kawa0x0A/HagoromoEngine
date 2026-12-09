@@ -531,8 +531,20 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     /*#end*/
     this.emit("var", { name, from, to: undefined, by: "外部" });
-    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+    this.redrawScreen();
   }
+  // デバッグ用：変数をまとめて変える（値が undefined なら消す）。ブラウザに残す保存と画面の描き直しは1回だけ
+  setVars(map) {
+    const names = Object.keys(map);
+    for (const k of names) { if (map[k] === undefined) delete this.vars[k]; else this.vars[k] = map[k]; }
+    /*#if flags*/
+    if (names.some(isGlobalVar)) this.saveGlobals();
+    /*#end*/
+    this.emit("var", { name: `${names.length}件をまとめて`, by: "外部" });
+    this.redrawScreen();
+  }
+  // 表示中の画面を、今の変数で描き直す（ギャラリーやフローチャートは描いた時点の記録で作るため）
+  redrawScreen() { const c = this.screenCtx; if (c && !c.closed) { if (c.redraw) c.redraw(); else c.refresh(); } }
   setVar(name, value, line = null) {
     const from = hasVar(this.vars, name) ? this.vars[name] : undefined;
     this.vars[name] = value;
@@ -540,7 +552,7 @@ class Player {
     if (isGlobalVar(name)) this.saveGlobals();
     /*#end*/
     this.emit("var", { name, from, to: value, line, by: line == null ? "外部" : null });
-    if (this.screenCtx && !this.screenCtx.closed) this.screenCtx.refresh();
+    this.redrawScreen();
   }
 
   // ----- 不具合報告用の記録と、その再現 -----
@@ -1515,7 +1527,8 @@ class Player {
     this.emit("screen", { line, name });
     // フォーカスがゲームの中にあるときだけ、最初のボタンに移す（エディタで入力中にプレビューが出し直しても、入力を邪魔しない）
     const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first && this.ownsFocus()) first.focus({ preventScroll: true });
-    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、「もし」をその場で当て直す
+    this.screenCtx = ctx; // デバッグパネルで変数を変えたら、画面を描き直す
+    ctx.redraw = () => picked({ redraw: true });
     // 開いた時点で満たしている「いつ」と、くりかえしのアニメ
     const w0 = await this.checkWhens(def, ctx, false);
     const it = this.timerHit ? { timeout: true } : w0 ? { when: w0 } : await done;
@@ -1523,6 +1536,7 @@ class Player {
     this.cancelWait = null;
     box.remove(); this.el.classList.remove("screen-open"); this.setState("running");
     if (it.timeout) return { type: "timeout" };
+    if (it.redraw) return { type: "redraw" };
     if (it.when) return it.when;
     this.trace.choices.push(it.label ? { line, screen: name, bi: it.bi, text: it.text, label: it.label } : { line, screen: name, bi: it.bi, text: it.text });
     this.emit("screen-pick", { line, name, text: it.text || (it.opts && it.opts.image) || "領域" });
@@ -1565,6 +1579,7 @@ class Player {
       }
       if (act.type === "back" && stack.length) { name = stack.pop(); continue; }
       if (act.type === "settings") { await this.openSettings(); continue; } // 閉じたら同じ画面に戻る
+      if (act.type === "redraw") continue; // 同じ画面を描き直す（行き来の記録は変えない）
       return act.type === "recall" ? { ...act, screen: name } : act;
     }
     return { type: "back" };

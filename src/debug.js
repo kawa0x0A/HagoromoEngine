@@ -233,6 +233,7 @@ $("#dbgClear").addEventListener("click", () => dbgTarget.clearCache());
 $("#dbgForget").addEventListener("click", () => {
   const t = ((dbgTarget.prog && cfg.settings.title) || "") + "|";
   try { localStorage.removeItem("hagoromo.read." + t); localStorage.removeItem("hagoromo.global." + t); } catch {}
+  store.set(bulkKey(), ""); renderBulkUndo(); // 一括で変える前の状態も、もう戻さない
   notify("既読と共通変数を消しました。次に再生したときから反映されます。");
 });
 $("#dbgAssetLog").addEventListener("change", () => renderLog(true));
@@ -291,3 +292,44 @@ $("#dbgCopy").addEventListener("click", () => {
 let rel = null; // 読み込んだリリース版（release.js）
 setDebugTarget(editorTarget);
 showDock(store.get("hagoromo.dock") === "debug" ? "debug" : "problems");
+
+// ---------- 閲覧フラグの一括切り替え（CG モードや回想の確認用） ----------
+// 見た.（# CG の全部）と 通過.（ラベルの全部）をまとめて変える。最初に変えたときの状態を覚えておき、
+// 「一括で変える前に戻す」で元に戻せる（ブラウザに残る変数なので、確認のあとに戻すため）
+const bulkKey = () => "hagoromo.flagBackup." + ((dbgTarget.cfg && dbgTarget.cfg.settings.title) || "") + "|";
+function flagNames(kind) {
+  const cf = dbgTarget.cfg, pg = dbgTarget.prog;
+  if (kind === "cg") return Object.keys((cf && cf.cg) || {}).map(n => "見た." + n);
+  return Object.keys((pg && pg.labels) || {}).map(l => "通過." + l);
+}
+function renderBulkUndo() { $("#dbgBulkUndo").hidden = !store.get(bulkKey()); }
+function bulkFlags(kind, on) {
+  const p = dbgTarget.player, names = flagNames(kind);
+  if (!names.length) { notify(kind === "cg" ? "# CG に登録した CG がありません。" : "ラベルがありません。"); return; }
+  // 初めて一括で変えるときだけ、見た.・通過. の今の値を覚える（何度変えても、最初の状態に戻せる）
+  if (!store.get(bulkKey())) {
+    const snap = {};
+    for (const n of [...flagNames("cg"), ...flagNames("pass")]) snap[n] = hasVar(p.vars, n) ? p.vars[n] : null;
+    store.set(bulkKey(), JSON.stringify(snap));
+  }
+  const map = {}; for (const n of names) map[n] = on ? true : undefined;
+  if (p.setVars) p.setVars(map); else for (const n of names) on ? p.setVar(n, true) : (p.unsetVar ? p.unsetVar(n) : p.setVar(n, false));
+  renderBulkUndo(); renderDebug();
+  notify(`${kind === "cg" ? "CG" : "ラベル"} ${names.length}件を${on ? (kind === "cg" ? "見たこと" : "通過したこと") : "未設定"}にしました。「一括で変える前に戻す」で元に戻せます。`);
+}
+document.querySelectorAll("[data-bulk]").forEach(b => b.addEventListener("click", () => {
+  const [kind, mode] = b.dataset.bulk.split("-");
+  bulkFlags(kind, mode === "on");
+}));
+$("#dbgBulkUndo").addEventListener("click", () => {
+  let snap = null; try { snap = JSON.parse(store.get(bulkKey())); } catch {}
+  if (!snap) return renderBulkUndo();
+  const p = dbgTarget.player, map = {};
+  for (const [n, v] of Object.entries(snap)) map[n] = v === null ? undefined : v;
+  if (p.setVars) p.setVars(map); else for (const [n, v] of Object.entries(map)) v === undefined ? (p.unsetVar && p.unsetVar(n)) : p.setVar(n, v);
+  store.set(bulkKey(), "");
+  renderBulkUndo(); renderDebug();
+  notify("閲覧フラグを、一括で変える前の状態に戻しました。");
+});
+renderBulkUndo();
+

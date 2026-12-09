@@ -344,6 +344,8 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .vtable { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .vtable td { padding: 2px 0; vertical-align: middle; }
 .vtable td:first-child { color: var(--fg); padding-right: 8px; overflow-wrap: anywhere; }
+.flagbulk { display: grid; gap: 4px; margin-top: 8px; }
+.flagbulk .row { flex-wrap: wrap; gap: 6px; }
 .vtable input, .vtable select, .addvar input { width: 100%; box-sizing: border-box; height: 26px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 0 6px; font-family: var(--font-code); font-size: 12px; }
 .addvar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; margin-top: 6px; }
 .dbg-replay summary { cursor: pointer; font-size: 12.5px; color: var(--muted); }
