@@ -33,6 +33,7 @@
 }
 .stage.portrait .msg { min-height: 21%; }
 .msg.gone { visibility: hidden; }
+.stage.ui-fading .msg, .stage.ui-fading .qm { opacity: 0; transition: opacity var(--ui-fade, 300ms) ease; }
 .msg .name {
   position: absolute; top: 0; left: calc(var(--fs) * 1.1); transform: translateY(-62%);
   background: rgba(14,16,26,.92); border: 1px solid rgba(255,255,255,.16); border-bottom: 2px solid var(--nc, #c9d1e0);

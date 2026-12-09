@@ -762,6 +762,7 @@ class Player {
 
   reset() {
     this.stopBgm(0);
+    this.el.classList.remove("ui-fading");
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
@@ -1152,10 +1153,16 @@ class Player {
   setSpeaking(name) { for (const [n, c] of this.charas) c.el.classList.toggle("dim", !!name && n !== name); }
   /*#if effects*/
   async fade(to, ms, color) {
-    if (to === 1) { this.msg.classList.add("gone"); if (color) this.overlay.style.background = color; }
+    // 暗転：メッセージ枠とボタンも、画面と同じ速さで消していく（すぐ消すと、枠のあった所だけ先に明るくなってしまう）
+    const fadeUi = to === 1 && ms && !this.msg.classList.contains("gone");
+    if (to === 1) {
+      if (color) this.overlay.style.background = color;
+      if (fadeUi) { this.el.style.setProperty("--ui-fade", ms + "ms"); this.el.classList.add("ui-fading"); } else this.msg.classList.add("gone");
+    }
     this.overlay.style.transition = ms ? `opacity ${ms}ms ease` : "none";
     this.overlay.style.opacity = to;
     if (ms) await sleep(ms);
+    if (fadeUi) { this.msg.classList.add("gone"); this.el.classList.remove("ui-fading"); }
     if (to === 0) this.overlay.style.background = "#000";
   }
   async shake(power, ms) {

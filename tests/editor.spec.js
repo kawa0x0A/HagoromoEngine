@@ -1523,3 +1523,21 @@ test("暗転 → 全退場 → 明転 のあとの台詞で、前の文章が一
   expect(seen.filter(s => s.startsWith("あかね|"))).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("暗転：メッセージ枠は画面と一緒にフェードして消える（枠の所だけ先に明るくならない）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "@背景 教室\nあかね「台詞。」\n@暗転 800\n@明転 0\n次。", "# キャラクター\n## あかね\n### 表情\n- 通常: a.png\n# 背景\n- 教室: r.png");
+  await page.click("#playTop"); await page.waitForTimeout(300);
+  await advanceUntil(page, async () => (await stageText(page)) === "「台詞。」", { max: 3 });
+  const st = () => page.evaluate(() => { const s = document.querySelector("#stage"), m = s.querySelector(".msg"); return { gone: m.classList.contains("gone"), fading: s.classList.contains("ui-fading"), op: +getComputedStyle(m).opacity }; });
+  await page.locator("#stage").click();
+  await page.waitForTimeout(350);
+  const mid = await st();
+  expect(mid.gone).toBe(false); expect(mid.fading).toBe(true);
+  expect(mid.op).toBeGreaterThan(0.05); expect(mid.op).toBeLessThan(0.95); // 途中まで薄くなっている
+  await expect.poll(() => stageText(page), { timeout: 4000 }).toBe("次。");
+  const after = await st();
+  expect(after.fading).toBe(false); expect(after.op).toBe(1);
+  expect(errors).toEqual([]);
+});
