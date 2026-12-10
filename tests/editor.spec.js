@@ -1572,38 +1572,62 @@ test("ルビ：ルビのある所まで打ち進めても、文章の位置と�
   expect(errors).toEqual([]);
 });
 
-test("@ウィンドウ非表示：ウィンドウを消してクリックまで待ち、次の台詞で戻る（途中からの再生・スキップでは待たない）", async ({ page }) => {
+test("@ウィンドウ非表示：消してすぐ次へ進み、ウィンドウを戻す前にクリックを待つ。@クリック待ち（途中からの再生では待たない）", async ({ page }) => {
   const errors = await openEditor(page);
   await page.uncheck("#autoPreview");
   await setSources(page, `@背景 告白CG
 あかね「……ありがとう」
 @ウィンドウ非表示 200
+@待機 300
 @背景 告白CG_笑顔 0
-@ウィンドウ非表示
+@クリック待ち
+@背景 告白CG_涙 0
 あかね「これからも、よろしくね」
+@ウィンドウ非表示 0
+- はい → 終わり
+- いいえ → 終わり
+# 終わり
+@ウィンドウ非表示 0
 @ウィンドウ表示
-@終了`, `# キャラクター\n## あかね\n### 表情\n- 通常: a.png\n# CG\n- 告白CG: c1.png\n- 告白CG_笑顔: c2.png`);
+おしまい。`, `# キャラクター\n## あかね\n### 表情\n- 通常: a.png\n# CG\n- 告白CG: c1.png\n- 告白CG_笑顔: c2.png\n- 告白CG_涙: c3.png`);
   await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
   await page.click("#playTop"); await page.waitForTimeout(300);
   const st = () => page.evaluate(() => ({ gone: document.querySelector("#stage .msg").classList.contains("gone"), bg: player.snapshot().bg, state: player.snapshot().state }));
+  const click = () => page.locator("#stage").click({ position: { x: 50, y: 50 } });
   await advanceUntil(page, async () => (await stageText(page)) === "「……ありがとう」", { max: 3 });
-  await page.locator("#stage").click({ position: { x: 50, y: 50 } });
-  await expect.poll(st).toEqual({ gone: true, bg: "告白CG", state: "click" }); // 消してクリックを待つ（まだ差分にしない）
-  await page.waitForTimeout(400);
-  expect((await st()).bg).toBe("告白CG");
-  await page.locator("#stage").click({ position: { x: 50, y: 50 } });
-  await expect.poll(st).toEqual({ gone: true, bg: "告白CG_笑顔", state: "click" }); // 差分を見せて、もう一度待つ
-  await page.locator("#stage").click({ position: { x: 50, y: 50 } });
+  await click();
+  // 消したあと、待たずに 待機 → 差分 まで進み、@クリック待ち で止まる
+  await expect.poll(st, { timeout: 3000 }).toEqual({ gone: true, bg: "告白CG_笑顔", state: "click" });
+  await click();
+  // 次の差分まで進み、ウィンドウを戻す前にクリックを待つ
+  await expect.poll(st).toEqual({ gone: true, bg: "告白CG_涙", state: "click" });
+  await page.waitForTimeout(300);
+  expect((await st()).gone).toBe(true);
+  await click();
   await expect.poll(() => stageText(page)).toBe("「これからも、よろしくね」");
-  expect((await st()).gone).toBe(false); // 次の台詞で戻る
-  // 途中から再生したとき（状態の再現）は待たず、ウィンドウは消したまま
-  await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 6)).catch(() => {}); });
+  expect((await st()).gone).toBe(false);
+  // 選択肢の前でも待つ
+  await click();
+  await expect.poll(st).toMatchObject({ gone: true, state: "click" });
+  expect(await page.locator("#stage .choices button").count()).toBe(0);
+  await click();
+  await expect(page.locator("#stage .choices button")).toHaveCount(2);
+  await page.locator("#stage .choices button").first().click();
+  // @ウィンドウ表示 の前でも待ち、空のウィンドウを出す
+  await expect.poll(st).toMatchObject({ gone: true, state: "click" });
+  await click();
+  await expect.poll(() => stageText(page)).toBe("おしまい。");
+  // 途中から再生したとき（状態の再現）は待たない
+  await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 8)).catch(() => {}); });
   await expect.poll(() => stageText(page)).toBe("「これからも、よろしくね」");
-  expect((await st()).bg).toBe("告白CG_笑顔");
+  expect((await st()).bg).toBe("告白CG_涙");
   // 入力補完に出る
   const ta = page.locator("#src-scenario"); await ta.focus(); await page.keyboard.press("Control+End");
   await page.keyboard.type("\n@ウィンドウ");
   expect(await page.$$eval(".ac:not([hidden]) .ac-item b", bs => bs.map(b => b.textContent))).toEqual(["ウィンドウ非表示", "ウィンドウ表示"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("\n@クリ");
+  expect(await page.$$eval(".ac:not([hidden]) .ac-item b", bs => bs.map(b => b.textContent))).toEqual(["クリック待ち"]);
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
 });

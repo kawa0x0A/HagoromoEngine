@@ -609,7 +609,13 @@ class Player {
     }
     this.msg.classList.add("gone"); this.el.classList.remove("ui-fading");
   }
-  // ウィンドウを消したまま、クリックを待つ（スキップ中は待たない。オートでは少し見せてから進む）
+  // @ウィンドウ非表示 で消したウィンドウを戻す前に、1回クリックを待つ（消している間の演出を見せきるため）
+  async releaseWindow() {
+    if (!this.windowHeld) return;
+    this.windowHeld = false;
+    await this.waitWindowClick();
+  }
+  // クリックを待つ（スキップ中は待たない。オートでは少し見せてから進む）
   async waitWindowClick() {
     /*#if comfort*/
     if (this.skipMode || this.forceSkip) return;
@@ -778,7 +784,7 @@ class Player {
 
   reset() {
     this.stopBgm(0);
-    this.el.classList.remove("ui-fading");
+    this.el.classList.remove("ui-fading"); this.windowHeld = false;
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
@@ -1049,8 +1055,10 @@ class Player {
       case "stoptimer": this.stopTimer(); break;
       case "recallend": if (this.recall && !inst) return { end: true }; break;
       // テキストウィンドウを消して、遊ぶ人がクリックするまで待つ（CG を見せる）。次の台詞で自動的に戻る
-      case "hidewindow": await this.hideWindow(inst ? 0 : this.T(parseMs(o.time ?? a[0], 300))); this.check(tok); if (!inst) await this.waitWindowClick(); break;
-      case "showwindow": this.msg.classList.remove("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true; break;
+      // テキストウィンドウを消して、すぐ次へ進む。ウィンドウが戻る前（次の台詞・選択肢・@ウィンドウ表示）に1回クリックを待つ
+      case "hidewindow": await this.hideWindow(inst ? 0 : this.T(parseMs(o.time ?? a[0], 300))); if (!inst) this.windowHeld = true; break;
+      case "showwindow": if (!inst) await this.releaseWindow(); this.check(tok); this.msg.classList.remove("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true; break;
+      case "waitclick": if (!inst) await this.waitWindowClick(); break;
       case "scene": {
         for (const it of (this.cfg.scenes[a[0]] || [])) {
           const cc = parseCommand(it.text, it.line);
@@ -1867,6 +1875,7 @@ class Player {
 
   // ----- text & choices -----
   async say(n, tok, instant) {
+    await this.releaseWindow(); this.check(tok);
     // 前の文章と名前は、立ち絵を出すのを待つ前に消す（暗転のあとなどに、前の文章が一瞬見えないように）
     this.endEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true;
     const ch = n.speaker ? this.cfg.chars[n.speaker] : null;
@@ -1944,6 +1953,7 @@ class Player {
     await this.waitClick(); this.check(tok);
   }
   async choose(n, tok) {
+    await this.releaseWindow(); this.check(tok);
     let shown = n.options.filter(o => !o.cond || !!evalExpr(o.cond, this.vars));
     /*#if screens*/
     // 回想中：まだ通っていないラベルへ行く選択肢は「？？？」で押せなくする（設定で隠すこともできる）

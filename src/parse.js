@@ -29,6 +29,7 @@ defCmd("stoptimer", ["タイマー停止"]);
 defCmd("recallend", ["回想終わり"]);
 defCmd("hidewindow", ["ウィンドウ非表示"]);
 defCmd("showwindow", ["ウィンドウ表示"]);
+defCmd("waitclick", ["クリック待ち"]);
 defCmd("unlayer", ["レイヤー消去"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
