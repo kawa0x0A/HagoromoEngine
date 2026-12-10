@@ -95,6 +95,14 @@ function relFromCursor() {
   if (!rel.sameText) notify("エディタの内容は書き出し時と違うため、再生位置がずれている可能性があります。");
 }
 
+function relFromLabel(name) {
+  if (!rel || !rel.ctx) return;
+  const pg = rel.ctx.prog;
+  if (!(name in pg.labels)) return notify(`ラベル「${name}」は、検証中のゲームにありません`, "err");
+  rel.ctx.title.hidden = true;
+  rel.ctx.player.start(pg, rel.ctx.cfg, pg.labels[name]);
+}
+
 function closeRelease(silent) {
   if (!rel) return;
   $("#relFrame").srcdoc = ""; $("#relFrame").hidden = true; $("#relBar").hidden = true; $("#stage").hidden = false;

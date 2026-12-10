@@ -217,6 +217,9 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
   padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface);
 }
 .ptools .sp { flex: 1; }
+.playlabel { display: inline-flex; align-items: stretch; }
+.playlabel .btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.playlabel select { max-width: 11em; border: 1px solid var(--line); border-left: 0; border-radius: 0 6px 6px 0; background: var(--surface); color: var(--fg); padding: 0 4px; font-size: 12.5px; }
 /* ゲーム画面は幅に合わせた 16:9（スマホ表示は 9:16）の高さにし、余った高さはチェック・デバッグ欄に回す */
 .stage-wrap {
   flex: 0 1 auto; width: 100%; aspect-ratio: 16 / 9; min-height: 120px; container-type: size; display: grid; place-items: center;

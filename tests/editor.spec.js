@@ -1689,3 +1689,29 @@ test("@効果音 ループ / @効果音停止：止めるまで繰り返し、�
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
 });
+
+test("プレビュー：▶ ラベルから。選んだラベルから再生し、ボタンでもう一度そこから始める", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, `冒頭。
+@ジャンプ 二章
+# 一章
+一章の始まり。
+# 二章
+二章の始まり。
+次の行。`, `# 背景`);
+  await expect(page.locator("#playLabelSel option")).toHaveText(["一章", "二章"]);
+  await page.selectOption("#playLabelSel", "二章");
+  await expect.poll(() => stageText(page)).toBe("二章の始まり。");
+  await clickStage(page);
+  await expect.poll(() => stageText(page)).toBe("次の行。");
+  await page.click("#playLabel");
+  await expect.poll(() => stageText(page)).toBe("二章の始まり。");
+  await page.selectOption("#playLabelSel", "一章");
+  await expect.poll(() => stageText(page)).toBe("一章の始まり。");
+  // ラベルがなければ選べない
+  await setSources(page, `ラベルなし。`, `# 背景`);
+  await page.click("#playTop");
+  await expect(page.locator("#playLabel")).toBeDisabled();
+  expect(errors).toEqual([]);
+});

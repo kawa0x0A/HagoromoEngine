@@ -217,6 +217,9 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
   padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--surface);
 }
 .ptools .sp { flex: 1; }
+.playlabel { display: inline-flex; align-items: stretch; }
+.playlabel .btn { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.playlabel select { max-width: 11em; border: 1px solid var(--line); border-left: 0; border-radius: 0 6px 6px 0; background: var(--surface); color: var(--fg); padding: 0 4px; font-size: 12.5px; }
 /* ゲーム画面は幅に合わせた 16:9（スマホ表示は 9:16）の高さにし、余った高さはチェック・デバッグ欄に回す */
 .stage-wrap {
   flex: 0 1 auto; width: 100%; aspect-ratio: 16 / 9; min-height: 120px; container-type: size; display: grid; place-items: center;
@@ -1149,7 +1152,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <h3>リリース版の検証</h3>
       <p>「zipを検証」で書き出したzipを読み込むと、その中のゲームをそのままのコードでプレビュー欄で動かします。デバッグパネルはリリース版につながり、状態・ログ・ジャンプ・通信の再現が使えます。エディタの内容が書き出し時と同じなら、実行中の行もハイライトされます。</p>
       <h3>プレビュー</h3>
-      <p>書き換えると、カーソルのある行から自動で再生し直します。それより前の背景・立ち絵・BGMの状態は、上から順に辿って再現します。素材を読み込んでいない場合は仮の画像を表示します。<code>Ctrl</code>+<code>Enter</code> でもカーソル行から再生できます。</p>
+      <p>書き換えると、カーソルのある行から自動で再生し直します。それより前の背景・立ち絵・BGMの状態は、上から順に辿って再現します。素材を読み込んでいない場合は仮の画像を表示します。<code>Ctrl</code>+<code>Enter</code> でもカーソル行から再生できます。「▶ ラベルから」の右でラベルを選ぶと、そのラベルから再生します（もう一度同じラベルから始めるときはボタンを押します）。</p>
       <p>上の「配置」で、エディタとプレビューを左右・上下に並べるか、どちらかだけを出すかを選べます。「自動」では、横長の画面は左右、縦長の画面（スマホなど）は上下に並べます。上下のときは、プレビューの高さをゲーム画面に合わせます。エディタとプレビューの境目はドラッグ（または矢印キー）で動かせ、ダブルクリックで元に戻ります。選んだ配置と広さはブラウザに残ります（スマホ表示で左右に並べたときの広さは別に覚え、初めはエディタを広くします）。スマホの横向きのように高さの低い画面では、ボタンを1行にまとめ、チェック・デバッグ欄はタブだけにしてゲーム画面を広く使います。タブを押すと開き、もう一度押すと閉じます。</p>
     </div>
   </section>
@@ -1159,6 +1162,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
     <div class="ptools">
       <button class="btn primary" id="playTop" type="button">▶ 最初から</button>
       <button class="btn" id="playCursor" type="button">▶ カーソル行から <span class="k hide-narrow">Ctrl+Enter</span></button>
+      <span class="playlabel"><button class="btn" id="playLabel" type="button" title="右で選んだラベルから再生します">▶ ラベルから</button><select id="playLabelSel" aria-label="再生を始めるラベル（選ぶとそこから再生）"></select></span>
       <label class="toggle"><input type="checkbox" id="autoPreview" checked> 自動プレビュー</label>
       <label class="toggle" title="使わない機能を外した、書き出すときと同じゲームでプレビューします"><input type="checkbox" id="liveBuild"> 書き出しと同じ構成</label>
       <span class="sp"></span>
@@ -7763,7 +7767,7 @@ function compile() {
   renderProblems([...validate(prog, cfg), ...scnProblems()]);
   pruneStaleFlags();
   renderFileBar();
-  fillLabels();
+  fillLabels(); fillPlayLabels();
   if (activeTab === "assets") renderAssets();
   if (activeTab === "outline") renderOutline();
   if (typeof updateExportVoice === "function") updateExportVoice();
@@ -7786,6 +7790,24 @@ function play(line, instantFirst) {
   compile(); lastStartLine = line;
   if (line <= 1 && cfg.screens && cfg.screens["タイトル"]) player.showTitle(prog, cfg); // タイトル画面があればそこから
   else player.start(prog, cfg, line <= 1 ? 0 : indexForLine(line), { instantFirst });
+}
+// 選んだラベルから再生する（ラベル名は書き出したゲームでも同じなので、リリース版の検証中もそのラベルから）
+function playFromLabel(name = $("#playLabelSel").value) {
+  if (!name) return;
+  store.set("hagoromo.playLabel", name);
+  if (rel) return rel.live ? openLiveBuild({ label: name }) : relFromLabel(name);
+  compile();
+  if (!(name in prog.labels)) return notify(`ラベル「${name}」が見つかりません`, "err");
+  lastStartLine = prog.labelLines[name] || 1;
+  player.start(prog, cfg, prog.labels[name]);
+}
+function fillPlayLabels() {
+  const sel = $("#playLabelSel"), cur = sel.value || store.get("hagoromo.playLabel");
+  const names = Object.keys(prog.labels).sort((a, b) => prog.labels[a] - prog.labels[b]);
+  const html = names.length ? names.map(n => `<option>${esc(n)}</option>`).join("") : `<option value="">（ラベルなし）</option>`;
+  if (sel.innerHTML !== html) sel.innerHTML = html;
+  if (names.includes(cur)) sel.value = cur;
+  $("#playLabel").disabled = sel.disabled = !names.length;
 }
 function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(scnCaret(), true); }
 
@@ -7951,6 +7973,8 @@ for (const ed of [edS, edC]) {
 }
 $("#playTop").addEventListener("click", () => { if (rel) return rel.live ? openLiveBuild() : relReload(); play(1, false); $("#stage").focus(); });
 $("#playCursor").addEventListener("click", () => { if (rel) return playFromCursor(); playFromCursor(); $("#stage").focus(); });
+$("#playLabel").addEventListener("click", () => { playFromLabel(); if (!rel) $("#stage").focus(); });
+$("#playLabelSel").addEventListener("change", () => { playFromLabel(); if (!rel) $("#stage").focus(); });
 
 function setMode(sp) {
   $("#stage").classList.toggle("portrait", sp);
@@ -9398,10 +9422,10 @@ async function renderBuildInfo() {
 }
 
 // 「書き出しと同じ構成」：書き出すときと同じ index.html を作り、検証モードで動かす（zip は作らない）
-async function openLiveBuild({ fromCursor = false } = {}) {
+async function openLiveBuild({ fromCursor = false, label = null } = {}) {
   try {
     const b = await makeBuild({ hashNames: false });
-    enterRelease({ html: b.html, data: b.data, files: b.files, live: true }, fromCursor ? relFromCursor : null);
+    enterRelease({ html: b.html, data: b.data, files: b.files, live: true }, fromCursor ? relFromCursor : label ? () => relFromLabel(label) : null);
   } catch (e) {
     notify(`書き出しと同じ構成で動かせませんでした（${e.message}）`, "err");
     $("#liveBuild").checked = false;
@@ -10134,6 +10158,14 @@ function relFromCursor() {
   rel.ctx.title.hidden = true;
   rel.ctx.player.start(pg, rel.ctx.cfg, i, { instantFirst: true });
   if (!rel.sameText) notify("エディタの内容は書き出し時と違うため、再生位置がずれている可能性があります。");
+}
+
+function relFromLabel(name) {
+  if (!rel || !rel.ctx) return;
+  const pg = rel.ctx.prog;
+  if (!(name in pg.labels)) return notify(`ラベル「${name}」は、検証中のゲームにありません`, "err");
+  rel.ctx.title.hidden = true;
+  rel.ctx.player.start(pg, rel.ctx.cfg, pg.labels[name]);
 }
 
 function closeRelease(silent) {

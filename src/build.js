@@ -366,10 +366,10 @@ async function renderBuildInfo() {
 }
 
 // 「書き出しと同じ構成」：書き出すときと同じ index.html を作り、検証モードで動かす（zip は作らない）
-async function openLiveBuild({ fromCursor = false } = {}) {
+async function openLiveBuild({ fromCursor = false, label = null } = {}) {
   try {
     const b = await makeBuild({ hashNames: false });
-    enterRelease({ html: b.html, data: b.data, files: b.files, live: true }, fromCursor ? relFromCursor : null);
+    enterRelease({ html: b.html, data: b.data, files: b.files, live: true }, fromCursor ? relFromCursor : label ? () => relFromLabel(label) : null);
   } catch (e) {
     notify(`書き出しと同じ構成で動かせませんでした（${e.message}）`, "err");
     $("#liveBuild").checked = false;

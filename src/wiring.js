@@ -51,7 +51,7 @@ function compile() {
   renderProblems([...validate(prog, cfg), ...scnProblems()]);
   pruneStaleFlags();
   renderFileBar();
-  fillLabels();
+  fillLabels(); fillPlayLabels();
   if (activeTab === "assets") renderAssets();
   if (activeTab === "outline") renderOutline();
   if (typeof updateExportVoice === "function") updateExportVoice();
@@ -74,6 +74,24 @@ function play(line, instantFirst) {
   compile(); lastStartLine = line;
   if (line <= 1 && cfg.screens && cfg.screens["タイトル"]) player.showTitle(prog, cfg); // タイトル画面があればそこから
   else player.start(prog, cfg, line <= 1 ? 0 : indexForLine(line), { instantFirst });
+}
+// 選んだラベルから再生する（ラベル名は書き出したゲームでも同じなので、リリース版の検証中もそのラベルから）
+function playFromLabel(name = $("#playLabelSel").value) {
+  if (!name) return;
+  store.set("hagoromo.playLabel", name);
+  if (rel) return rel.live ? openLiveBuild({ label: name }) : relFromLabel(name);
+  compile();
+  if (!(name in prog.labels)) return notify(`ラベル「${name}」が見つかりません`, "err");
+  lastStartLine = prog.labelLines[name] || 1;
+  player.start(prog, cfg, prog.labels[name]);
+}
+function fillPlayLabels() {
+  const sel = $("#playLabelSel"), cur = sel.value || store.get("hagoromo.playLabel");
+  const names = Object.keys(prog.labels).sort((a, b) => prog.labels[a] - prog.labels[b]);
+  const html = names.length ? names.map(n => `<option>${esc(n)}</option>`).join("") : `<option value="">（ラベルなし）</option>`;
+  if (sel.innerHTML !== html) sel.innerHTML = html;
+  if (names.includes(cur)) sel.value = cur;
+  $("#playLabel").disabled = sel.disabled = !names.length;
 }
 function playFromCursor() { if (rel) return rel.live ? openLiveBuild({ fromCursor: true }) : relFromCursor(); play(scnCaret(), true); }
 
@@ -239,6 +257,8 @@ for (const ed of [edS, edC]) {
 }
 $("#playTop").addEventListener("click", () => { if (rel) return rel.live ? openLiveBuild() : relReload(); play(1, false); $("#stage").focus(); });
 $("#playCursor").addEventListener("click", () => { if (rel) return playFromCursor(); playFromCursor(); $("#stage").focus(); });
+$("#playLabel").addEventListener("click", () => { playFromLabel(); if (!rel) $("#stage").focus(); });
+$("#playLabelSel").addEventListener("change", () => { playFromLabel(); if (!rel) $("#stage").focus(); });
 
 function setMode(sp) {
   $("#stage").classList.toggle("portrait", sp);
