@@ -84,7 +84,7 @@ function detectFeatures(prog, cfg, u) {
   const hasText = t => { RE_INTERP.lastIndex = 0; return RE_INTERP.test(String(t)); };
   const seeCmd = (c, where) => {
     if (["set", "if", "elseif", "else", "endif"].includes(c.name)) mark("flags", `@${c.head}（${where}）`);
-    if (["bgm", "stopbgm", "se"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
+    if (["bgm", "stopbgm", "se", "stopse"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);

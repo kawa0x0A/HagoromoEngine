@@ -68,7 +68,7 @@ function renderDebug() {
     <dt>位置</dt><dd>${s.label ? `# ${esc(s.label)}　` : ""}${lineLink(s.line) || "—"}</dd>
     <dt>背景</dt><dd>${s.bg ? esc(s.bg) : "なし"}</dd>
     <dt>立ち絵</dt><dd>${charas}</dd>
-    <dt>BGM</dt><dd>${s.bgm ? esc(s.bgm) : "なし"}</dd>
+    <dt>BGM</dt><dd>${s.bgm ? esc(s.bgm) : "なし"}${s.seLoops && s.seLoops.length ? `　<span class="sub" style="display:inline">ループ中の効果音: ${s.seLoops.map(esc).join("、")}</span>` : ""}</dd>
     <dt>レイヤー</dt><dd>${s.layers && s.layers.length ? s.layers.map(esc).join("、") : "なし"}</dd>`;
   bindLineLinks($("#dbgState"));
   renderVars(s.vars);

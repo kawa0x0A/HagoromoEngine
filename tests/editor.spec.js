@@ -1631,3 +1631,61 @@ test("@ウィンドウ非表示：消してすぐ次へ進み、ウィンドウ�
   await page.keyboard.press("Escape");
   expect(errors).toEqual([]);
 });
+
+test("@効果音 ループ / @効果音停止：止めるまで繰り返し、名前ごとに止められる。途中からの再生で鳴らし直し、終わったら止まる", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["rain.wav", wav(400), "audio/wav"], ["clock.wav", wav(300), "audio/wav"], ["chime.wav", wav(200), "audio/wav"]]);
+  await setSources(page, `@効果音 雨音 ループ 音量=0.6
+@効果音 時計 ループ=あり
+@効果音 雨音 ループ
+@効果音 チャイム
+一つめ。
+@暗転 0
+@明転 0
+二つめ。
+@効果音停止 雨音
+三つめ。
+@効果音 雨音 ループ
+四つめ。
+@効果音停止 300
+五つめ。`, `# 効果音\n- 雨音: rain.wav\n- 時計: clock.wav\n- チャイム: chime.wav`);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop");
+  const loops = () => page.evaluate(() => player.snapshot().seLoops);
+  await expect.poll(() => stageText(page)).toBe("一つめ。");
+  expect(await loops()).toEqual(["雨音", "時計"]); // 同じ名前は重ねない
+  // 設定の音量がそのままかかる
+  await page.evaluate(() => player.setSetting("se", 0.5));
+  expect(await page.evaluate(() => player.seLoops.get("雨音").au.volume)).toBeCloseTo(0.5, 5); // 2回目の @効果音 雨音 ループ で音量は 1 に（重ねずに音量だけ変わる）×設定 0.5
+  await advanceUntil(page, async () => (await stageText(page)) === "二つめ。");
+  expect(await loops()).toEqual(["雨音", "時計"]); // 暗転では止まらない
+  await advanceUntil(page, async () => (await stageText(page)) === "三つめ。");
+  expect(await loops()).toEqual(["時計"]);
+  await advanceUntil(page, async () => (await stageText(page)) === "四つめ。");
+  expect(await loops()).toEqual(["時計", "雨音"]);
+  await advanceUntil(page, async () => (await stageText(page)) === "五つめ。");
+  expect(await loops()).toEqual([]);
+  // 途中から再生：その位置でループ中のはずのものを鳴らし直す
+  await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 10)).catch(() => {}); });
+  await expect.poll(() => stageText(page)).toBe("三つめ。");
+  expect(await loops()).toEqual(["時計"]);
+  await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 12)).catch(() => {}); });
+  await expect.poll(() => stageText(page)).toBe("四つめ。");
+  expect((await loops()).sort()).toEqual(["時計", "雨音"].sort());
+  // 最初からやり直すと止まる（タイトルへ戻るのと同じ）
+  await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 5)).catch(() => {}); });
+  await expect.poll(() => stageText(page)).toBe("一つめ。");
+  expect(await loops()).toEqual(["雨音", "時計"]);
+  await page.evaluate(() => player.reset());
+  expect(await loops()).toEqual([]);
+  // 入力補完に出る
+  const ta = page.locator("#src-scenario"); await ta.focus(); await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n@効果音停");
+  expect(await page.$$eval(".ac:not([hidden]) .ac-item b", bs => bs.map(b => b.textContent))).toEqual(["効果音停止"]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.type("\n@効果音 雨音 ル");
+  expect(await page.$$eval(".ac:not([hidden]) .ac-item b", bs => bs.map(b => b.textContent))).toContain("ループ");
+  await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});

@@ -971,7 +971,8 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
         <tr><td><code>@立ち絵</code> / <code>@chara</code></td><td><code>@chara みお 笑 right</code></td></tr>
         <tr><td><code>@退場</code> / <code>@hide</code></td><td><code>@退場 あかね</code>、<code>@hide all</code></td></tr>
         <tr><td><code>@BGM</code> / <code>@bgm</code></td><td><code>@bgm 日常 vol=0.6 fade=2000</code>、<code>@BGM 停止</code></td></tr>
-        <tr><td><code>@効果音</code> / <code>@se</code></td><td><code>@効果音 チャイム</code></td></tr>
+        <tr><td><code>@効果音</code> / <code>@se</code></td><td><code>@効果音 チャイム</code>、<code>@効果音 雨音 ループ</code>（止めるまで繰り返す）</td></tr>
+        <tr><td><code>@効果音停止</code> / <code>@stopse</code></td><td><code>@効果音停止 雨音 1000</code>（1秒でフェードアウト。名前を省くとループ中のものをすべて止める）</td></tr>
         <tr><td><code>@名前入力</code></td><td><code>@名前入力 主人公 既定=ユウ 最大=8</code></td></tr>
         <tr><td><code>@動画</code> / <code>@video</code></td><td><code>@動画 OP</code>、<code>@動画 OP スキップ=なし 音量=0.8</code></td></tr>
         <tr><td><code>@待機</code> / <code>@wait</code></td><td><code>@待機 1.5秒</code>、<code>@wait 800</code></td></tr>
@@ -1274,6 +1275,7 @@ defCmd("clear", ["全退場"]);
 defCmd("bgm", ["音楽"]);
 defCmd("stopbgm", ["bgm停止", "音楽停止"]);
 defCmd("se", ["効果音"]);
+defCmd("stopse", ["効果音停止"]);
 defCmd("wait", ["待機", "待つ"]);
 defCmd("shake", ["揺れ", "揺らす"]);
 defCmd("flash", ["フラッシュ"]);
@@ -2299,12 +2301,12 @@ function strHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePoi
 // <audio> と同じ使い方（volume・play・pause）にして、フェードや音量設定をそのまま使えるようにする
 let audioCtx = null;
 const getAudioCtx = () => audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
-const loopBufs = new Map(); // URL → 復号した音（直近の2曲だけ持つ）
+const loopBufs = new Map(); // URL → 復号した音（BGM とループの効果音の、直近のものだけ持つ）
 function loopBuffer(url) {
   if (!loopBufs.has(url)) {
     const ctx = getAudioCtx();
     loopBufs.set(url, fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))));
-    while (loopBufs.size > 2) loopBufs.delete(loopBufs.keys().next().value);
+    while (loopBufs.size > 6) loopBufs.delete(loopBufs.keys().next().value);
   }
   return loopBufs.get(url);
 }
@@ -2339,6 +2341,7 @@ const LOG_MAX = 500;
 class Player {
   constructor(el, { res, debug = false } = {}) {
     this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.costumes = {}; this.bgm = null;
+    this.seLoops = new Map(); this.seWant = new Map(); // ループ中の効果音（名前 → 音）と、途中から再生するときに鳴らし直すもの
     this.listeners = new Set(); this.log = []; this.ts = 1; this.auto = false;
     this.state = "idle"; this.pos = null; this.bgName = null;
     this.vars = Object.create(null); this.trace = null; this.rp = null;
@@ -2439,7 +2442,7 @@ class Player {
       label: idx == null ? null : this.labelAt(idx),
       bg: this.bgName,
       charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos, costume: c.costume || null })),
-      bgm: this.bgmName,
+      bgm: this.bgmName, seLoops: [...this.seLoops.keys()],
       layers: [...this.layers.keys()],
       timeScale: this.ts, auto: this.auto,
       vars: { ...this.vars }, replaying: !!this.rp,
@@ -2562,6 +2565,7 @@ class Player {
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
     if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
+    if (this.pendingSe) { this.pendingSe.forEach(au => au.play().catch(() => {})); this.pendingSe = null; }
     if (this.state === "screen" || this.state === "input" || this.settingsOpen) return;
     
     if (this.suppressClick) { this.suppressClick = false; return; }
@@ -2716,7 +2720,7 @@ class Player {
   }
 
   reset() {
-    this.stopBgm(0);
+    this.stopBgm(0); this.stopSe(null, 0); this.seWant.clear();
     this.el.classList.remove("ui-fading"); this.windowHeld = false;
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
@@ -2780,10 +2784,13 @@ class Player {
       await this.applyUi(); this.check(tok);
       for (const k of path) {
         const n = prog.nodes[k];
-        if (n.type === "cmd" && !["jump", "end", "se", "wait", "shake", "flash"].includes(n.name)) await this.exec(n, tok, true);
+        if (n.type === "cmd" && !["jump", "end", "wait", "shake", "flash"].includes(n.name)) await this.exec(n, tok, true); // 効果音は、ループのものだけ覚えておく
         else if (n.type === "text" && n.speaker && cfg.chars[n.speaker]) await this.speakerChara(n.speaker, n.face, 0);
         this.check(tok);
       }
+      // ループ中のはずの効果音を鳴らし直す
+      for (const [nm, vol] of this.seWant) this.playSeLoop(nm, vol);
+      this.seWant.clear();
       await this.loop(index, tok, instantFirst);
     } catch (e) {
       if (e !== CANCEL) { console.error(e); this.emit("error", { line: this.pos && this.pos.line, msg: e.message }); this.finish(`エラー: ${e.message}`); }
@@ -2930,6 +2937,7 @@ class Player {
     if (this.recall && !err) return this.endRecall();
     
     this.onLine && this.onLine(null);
+    this.stopSe(null, 0); // ループ中の効果音は、ゲームが終わったら止める
     this.setState("end");
     if (!err) this.emit("end", { line: this.pos && this.pos.line });
     this.endEl.innerHTML = `<b>${esc(tr(this.cfg, "おわり"))}</b>${err ? `<div class="err">${esc(err)}</div>` : ""}<button type="button">${esc(tr(this.cfg, "最初から"))}</button>`;
@@ -2956,7 +2964,20 @@ class Player {
         else this.playBgm(a[0], num(o.vol, 0.8), F(o.fade, 0));
         break;
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
-      case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
+      case "se": {
+        // 「ループ」（ループ=あり）なら、@効果音停止 まで繰り返す
+        const loop = a.slice(1).some(x => /^(ループ|loop)$/i.test(x)) || parseBool(o["ループ"] ?? o.loop ?? "", false);
+        if (loop) { if (inst) this.seWant.set(a[0], num(o.vol, 1)); else await this.playSeLoop(a[0], num(o.vol, 1)); }
+        else if (!inst) await this.playSe(a[0], num(o.vol, 1));
+        break;
+      }
+      case "stopse": {
+        // 名前を省くと、ループ中の効果音をすべて止める。時間を書くとフェードアウト
+        const nm = a[0] && !(isNum(a[0]) && !this.cfg.se[a[0]]) ? a[0] : null, t = nm ? a[1] : a[0];
+        if (inst) { if (nm) this.seWant.delete(nm); else this.seWant.clear(); }
+        this.stopSe(nm, F(o.fade ?? o.time ?? t, 0));
+        break;
+      }
       case "video": if (!inst) await this.playVideo(a[0], o); break;
       case "anime": await this.playAnime(a.join(" "), null, inst); break;
       case "nameinput": await this.nameInput(c, inst); break;
@@ -3311,6 +3332,7 @@ class Player {
   setSetting(k, v) {
     this.prefs[k] = Math.max(0, Math.min(1, v));
     lsSet(this.settingsKey(), JSON.stringify(this.prefs));
+    if (k === "se") for (const l of this.seLoops.values()) l.au.volume = l.base * this.prefs.se;
     if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm * (this.ducked ? this.cfg.voice.duck : 1);
     if ((k === "voice" || k.startsWith("v:")) && this.voiceEl) this.voiceEl.volume = this.voiceVolume(this.voiceSpeaker);
     this.emit("setting", { key: k, value: this.prefs[k] }, true);
@@ -3957,6 +3979,28 @@ class Player {
     if (!fade) { au.pause(); return; }
     this.ramp(au, 0, fade).then(() => au.pause());
   }
+  // ループする効果音：継ぎ目が出ないように Web Audio で鳴らす（BGM のループと同じ仕組み）。同じ名前は重ねない
+  async playSeLoop(name, vol) {
+    const base = Math.min(1, vol), cur = this.seLoops.get(name);
+    if (cur) { cur.base = base; cur.au.volume = base * this.volume("se"); return; }
+    const gen = this.tok, url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
+    if (gen !== this.tok || this.seLoops.has(name)) return;
+    if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
+    const au = (window.AudioContext || window.webkitAudioContext)
+      ? new LoopBgm(url, { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
+      : Object.assign(new Audio(url), { loop: true });
+    au.volume = base * this.volume("se");
+    this.seLoops.set(name, { au, base });
+    this.emit("se", { name, loop: true }, true);
+    au.play().catch(() => { (this.pendingSe = this.pendingSe || []).push(au); }); // 自動再生が止められたら、次のクリックで鳴らす
+  }
+  stopSe(name, fade) {
+    for (const nm of name ? [name] : [...this.seLoops.keys()]) {
+      const l = this.seLoops.get(nm); if (!l) continue;
+      this.seLoops.delete(nm);
+      if (!fade) l.au.pause(); else this.ramp(l.au, 0, fade).then(() => l.au.pause());
+    }
+  }
   async playSe(name, vol) {
     const url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
@@ -4154,6 +4198,7 @@ defCmd("clear", ["全退場"]);
 defCmd("bgm", ["音楽"]);
 defCmd("stopbgm", ["bgm停止", "音楽停止"]);
 defCmd("se", ["効果音"]);
+defCmd("stopse", ["効果音停止"]);
 defCmd("wait", ["待機", "待つ"]);
 defCmd("shake", ["揺れ", "揺らす"]);
 defCmd("flash", ["フラッシュ"]);
@@ -5190,12 +5235,12 @@ function strHash(s) { let h = 5381; for (const c of s) h = ((h * 33) ^ c.codePoi
 // <audio> と同じ使い方（volume・play・pause）にして、フェードや音量設定をそのまま使えるようにする
 let audioCtx = null;
 const getAudioCtx = () => audioCtx || (audioCtx = new (window.AudioContext || window.webkitAudioContext)());
-const loopBufs = new Map(); // URL → 復号した音（直近の2曲だけ持つ）
+const loopBufs = new Map(); // URL → 復号した音（BGM とループの効果音の、直近のものだけ持つ）
 function loopBuffer(url) {
   if (!loopBufs.has(url)) {
     const ctx = getAudioCtx();
     loopBufs.set(url, fetch(url).then(r => r.arrayBuffer()).then(b => new Promise((ok, ng) => ctx.decodeAudioData(b, ok, ng))));
-    while (loopBufs.size > 2) loopBufs.delete(loopBufs.keys().next().value);
+    while (loopBufs.size > 6) loopBufs.delete(loopBufs.keys().next().value);
   }
   return loopBufs.get(url);
 }
@@ -5230,6 +5275,7 @@ const LOG_MAX = 500;
 class Player {
   constructor(el, { res, debug = false } = {}) {
     this.el = el; this.debug = debug; this.tok = 0; this.charas = new Map(); this.costumes = {}; this.bgm = null;
+    this.seLoops = new Map(); this.seWant = new Map(); // ループ中の効果音（名前 → 音）と、途中から再生するときに鳴らし直すもの
     this.listeners = new Set(); this.log = []; this.ts = 1; this.auto = false;
     this.state = "idle"; this.pos = null; this.bgName = null;
     this.vars = Object.create(null); this.trace = null; this.rp = null;
@@ -5330,7 +5376,7 @@ class Player {
       label: idx == null ? null : this.labelAt(idx),
       bg: this.bgName,
       charas: [...this.charas].map(([name, c]) => ({ name, face: c.face, pos: c.pos, costume: c.costume || null })),
-      bgm: this.bgmName,
+      bgm: this.bgmName, seLoops: [...this.seLoops.keys()],
       layers: [...this.layers.keys()],
       timeScale: this.ts, auto: this.auto,
       vars: { ...this.vars }, replaying: !!this.rp,
@@ -5453,6 +5499,7 @@ class Player {
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
     if (this.pendingBgm) { this.pendingBgm.play().catch(() => {}); this.pendingBgm = null; }
+    if (this.pendingSe) { this.pendingSe.forEach(au => au.play().catch(() => {})); this.pendingSe = null; }
     if (this.state === "screen" || this.state === "input" || this.settingsOpen) return;
     /*#if comfort*/
     if (this.suppressClick) { this.suppressClick = false; return; }
@@ -5609,7 +5656,7 @@ class Player {
   }
 
   reset() {
-    this.stopBgm(0);
+    this.stopBgm(0); this.stopSe(null, 0); this.seWant.clear();
     this.el.classList.remove("ui-fading"); this.windowHeld = false;
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
@@ -5673,10 +5720,13 @@ class Player {
       await this.applyUi(); this.check(tok);
       for (const k of path) {
         const n = prog.nodes[k];
-        if (n.type === "cmd" && !["jump", "end", "se", "wait", "shake", "flash"].includes(n.name)) await this.exec(n, tok, true);
+        if (n.type === "cmd" && !["jump", "end", "wait", "shake", "flash"].includes(n.name)) await this.exec(n, tok, true); // 効果音は、ループのものだけ覚えておく
         else if (n.type === "text" && n.speaker && cfg.chars[n.speaker]) await this.speakerChara(n.speaker, n.face, 0);
         this.check(tok);
       }
+      // ループ中のはずの効果音を鳴らし直す
+      for (const [nm, vol] of this.seWant) this.playSeLoop(nm, vol);
+      this.seWant.clear();
       await this.loop(index, tok, instantFirst);
     } catch (e) {
       if (e !== CANCEL) { console.error(e); this.emit("error", { line: this.pos && this.pos.line, msg: e.message }); this.finish(`エラー: ${e.message}`); }
@@ -5825,6 +5875,7 @@ class Player {
     if (this.recall && !err) return this.endRecall();
     /*#end*/
     this.onLine && this.onLine(null);
+    this.stopSe(null, 0); // ループ中の効果音は、ゲームが終わったら止める
     this.setState("end");
     if (!err) this.emit("end", { line: this.pos && this.pos.line });
     this.endEl.innerHTML = `<b>${esc(tr(this.cfg, "おわり"))}</b>${err ? `<div class="err">${esc(err)}</div>` : ""}<button type="button">${esc(tr(this.cfg, "最初から"))}</button>`;
@@ -5851,7 +5902,20 @@ class Player {
         else this.playBgm(a[0], num(o.vol, 0.8), F(o.fade, 0));
         break;
       case "stopbgm": this.stopBgm(F(o.fade ?? a[0], 800)); break;
-      case "se": if (!inst) await this.playSe(a[0], num(o.vol, 1)); break;
+      case "se": {
+        // 「ループ」（ループ=あり）なら、@効果音停止 まで繰り返す
+        const loop = a.slice(1).some(x => /^(ループ|loop)$/i.test(x)) || parseBool(o["ループ"] ?? o.loop ?? "", false);
+        if (loop) { if (inst) this.seWant.set(a[0], num(o.vol, 1)); else await this.playSeLoop(a[0], num(o.vol, 1)); }
+        else if (!inst) await this.playSe(a[0], num(o.vol, 1));
+        break;
+      }
+      case "stopse": {
+        // 名前を省くと、ループ中の効果音をすべて止める。時間を書くとフェードアウト
+        const nm = a[0] && !(isNum(a[0]) && !this.cfg.se[a[0]]) ? a[0] : null, t = nm ? a[1] : a[0];
+        if (inst) { if (nm) this.seWant.delete(nm); else this.seWant.clear(); }
+        this.stopSe(nm, F(o.fade ?? o.time ?? t, 0));
+        break;
+      }
       case "video": if (!inst) await this.playVideo(a[0], o); break;
       case "anime": await this.playAnime(a.join(" "), null, inst); break;
       case "nameinput": await this.nameInput(c, inst); break;
@@ -6213,6 +6277,7 @@ class Player {
   setSetting(k, v) {
     this.prefs[k] = Math.max(0, Math.min(1, v));
     lsSet(this.settingsKey(), JSON.stringify(this.prefs));
+    if (k === "se") for (const l of this.seLoops.values()) l.au.volume = l.base * this.prefs.se;
     if (k === "bgm" && this.bgm) this.bgm.volume = (this.bgmBase ?? 1) * this.prefs.bgm * (this.ducked ? this.cfg.voice.duck : 1);
     if ((k === "voice" || k.startsWith("v:")) && this.voiceEl) this.voiceEl.volume = this.voiceVolume(this.voiceSpeaker);
     this.emit("setting", { key: k, value: this.prefs[k] }, true);
@@ -6875,13 +6940,35 @@ class Player {
     if (!fade) { au.pause(); return; }
     this.ramp(au, 0, fade).then(() => au.pause());
   }
+  // ループする効果音：継ぎ目が出ないように Web Audio で鳴らす（BGM のループと同じ仕組み）。同じ名前は重ねない
+  async playSeLoop(name, vol) {
+    const base = Math.min(1, vol), cur = this.seLoops.get(name);
+    if (cur) { cur.base = base; cur.au.volume = base * this.volume("se"); return; }
+    const gen = this.tok, url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
+    if (gen !== this.tok || this.seLoops.has(name)) return;
+    if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
+    const au = (window.AudioContext || window.webkitAudioContext)
+      ? new LoopBgm(url, { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
+      : Object.assign(new Audio(url), { loop: true });
+    au.volume = base * this.volume("se");
+    this.seLoops.set(name, { au, base });
+    this.emit("se", { name, loop: true }, true);
+    au.play().catch(() => { (this.pendingSe = this.pendingSe || []).push(au); }); // 自動再生が止められたら、次のクリックで鳴らす
+  }
+  stopSe(name, fade) {
+    for (const nm of name ? [name] : [...this.seLoops.keys()]) {
+      const l = this.seLoops.get(nm); if (!l) continue;
+      this.seLoops.delete(nm);
+      if (!fade) l.au.pause(); else this.ramp(l.au, 0, fade).then(() => l.au.pause());
+    }
+  }
   async playSe(name, vol) {
     const url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
     const au = new Audio(url); au.volume = Math.min(1, vol) * this.volume("se"); au.play().catch(() => {});
   }
   /*#else*/
-  playBgm() {} stopBgm() {} async playSe() {}
+  playBgm() {} stopBgm() {} async playSe() {} async playSeLoop() {} stopSe() {}
   /*#end*/
   /*#if video*/
   // ---- 動画：先読みせず、再生しながら読む。数ノード先に来たら冒頭だけ読ませておく ----
@@ -7291,6 +7378,7 @@ function validate(prog, cfg) {
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "名前を入れる変数がありません（例：@名前入力 主人公 既定=ユウ）" });
         else if (c.opts.max != null && !(num(c.opts.max, 0) >= 1)) P.push({ file, line: c.line, level: "warn", msg: "最大は 1 以上の数で書いてください" });
         break;
+      case "stopse": if (a0 && !isNum(a0) && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
       case "scene": if (!cfg.scenes[a0]) P.push({ file, line: c.line, level: "error", msg: `場面「${a0 || ""}」が config.md にありません` }); break;
@@ -8209,7 +8297,7 @@ scnLoad();
 // 命令の一覧（補完の候補と、その説明）。名前は CMD に登録した日本語名
 const CMD_HELP = [
   ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 服装 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
-  ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前"], ["待つ", "待つ ミリ秒"],
+  ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前（ループ で止めるまで繰り返す）"], ["効果音停止", "効果音停止 名前 時間（ループ中の効果音を止める）"], ["待つ", "待つ ミリ秒"],
   ["揺れ", "画面を揺らす"], ["フラッシュ", "画面を光らせる"], ["暗転", "暗くする"], ["明転", "明るくする"],
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
   ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
@@ -8236,7 +8324,7 @@ const CMD_OPTS = {
   bg: [["時間", "切り替えの時間（ミリ秒）"]], hidewindow: [["時間", "消すときのフェード（ミリ秒）"]],
   chara: [["位置", "左・中央・右", POSV], ["時間", "初めて出すときのフェード"]],
   hide: [["時間", "消すときのフェード"]], clear: [["時間", "消すときのフェード"]],
-  bgm: [["音量", "0〜1"], ["フェード", "ミリ秒"]], stopbgm: [["フェード", "ミリ秒"]], se: [["音量", "0〜1"]],
+  bgm: [["音量", "0〜1"], ["フェード", "ミリ秒"]], stopbgm: [["フェード", "ミリ秒"]], se: [["音量", "0〜1"]], stopse: [["時間", "フェードアウト（ミリ秒）"]],
   wait: [["時間", "ミリ秒"]], shake: [["強さ", "弱・中・強 か数値", ["弱", "中", "強"]], ["時間", "揺れている時間"]],
   flash: [["色", "#fff など"], ["時間", "ミリ秒"]], fadeout: [["時間", "ミリ秒"], ["色", "#000 など"]], fadein: [["時間", "ミリ秒"]],
   layer: [["横", "中心の位置（%）"], ["縦", "中心の位置（%）"], ["拡大", "倍率"], ["回転", "角度（度）"], ["透明度", "0〜1"],
@@ -8306,7 +8394,7 @@ function completionsFor(which, before, above) {
     const list = {
       bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
       chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, ...c.chars[toks[0]].costumes.filter(Boolean), "左", "中央", "右"] : ["左", "中央", "右"],
-      hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
+      hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 ? Object.keys(c.se) : ["ループ"], stopse: k === 0 && Object.keys(c.se),
       jump: k === 0 && N.labels, video: k === 0 && Object.keys(c.videos), anime: k === 0 && Object.keys(c.animes), scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
       set: k === 0 && N.vars, nameinput: k === 0 && N.vars, if: N.vars, elseif: N.vars,
@@ -9028,7 +9116,7 @@ function detectFeatures(prog, cfg, u) {
   const hasText = t => { RE_INTERP.lastIndex = 0; return RE_INTERP.test(String(t)); };
   const seeCmd = (c, where) => {
     if (["set", "if", "elseif", "else", "endif"].includes(c.name)) mark("flags", `@${c.head}（${where}）`);
-    if (["bgm", "stopbgm", "se"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
+    if (["bgm", "stopbgm", "se", "stopse"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
@@ -9659,7 +9747,7 @@ function renderDebug() {
     <dt>位置</dt><dd>${s.label ? `# ${esc(s.label)}　` : ""}${lineLink(s.line) || "—"}</dd>
     <dt>背景</dt><dd>${s.bg ? esc(s.bg) : "なし"}</dd>
     <dt>立ち絵</dt><dd>${charas}</dd>
-    <dt>BGM</dt><dd>${s.bgm ? esc(s.bgm) : "なし"}</dd>
+    <dt>BGM</dt><dd>${s.bgm ? esc(s.bgm) : "なし"}${s.seLoops && s.seLoops.length ? `　<span class="sub" style="display:inline">ループ中の効果音: ${s.seLoops.map(esc).join("、")}</span>` : ""}</dd>
     <dt>レイヤー</dt><dd>${s.layers && s.layers.length ? s.layers.map(esc).join("、") : "なし"}</dd>`;
   bindLineLinks($("#dbgState"));
   renderVars(s.vars);

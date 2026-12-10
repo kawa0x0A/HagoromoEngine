@@ -35,6 +35,7 @@ function validate(prog, cfg) {
         if (!a0) P.push({ file, line: c.line, level: "error", msg: "名前を入れる変数がありません（例：@名前入力 主人公 既定=ユウ）" });
         else if (c.opts.max != null && !(num(c.opts.max, 0) >= 1)) P.push({ file, line: c.line, level: "warn", msg: "最大は 1 以上の数で書いてください" });
         break;
+      case "stopse": if (a0 && !isNum(a0) && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "se": if (a0 && !cfg.se[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `効果音「${a0}」が config.md にありません` }); break;
       case "jump": if (!a0) P.push({ file, line: c.line, level: "error", msg: "ジャンプ先がありません" }); else if (file === "scenario") label(a0, c.line); break;
       case "scene": if (!cfg.scenes[a0]) P.push({ file, line: c.line, level: "error", msg: `場面「${a0 || ""}」が config.md にありません` }); break;

@@ -8,6 +8,7 @@ defCmd("clear", ["全退場"]);
 defCmd("bgm", ["音楽"]);
 defCmd("stopbgm", ["bgm停止", "音楽停止"]);
 defCmd("se", ["効果音"]);
+defCmd("stopse", ["効果音停止"]);
 defCmd("wait", ["待機", "待つ"]);
 defCmd("shake", ["揺れ", "揺らす"]);
 defCmd("flash", ["フラッシュ"]);

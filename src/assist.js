@@ -3,7 +3,7 @@
 // 命令の一覧（補完の候補と、その説明）。名前は CMD に登録した日本語名
 const CMD_HELP = [
   ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 服装 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
-  ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前"], ["待つ", "待つ ミリ秒"],
+  ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前（ループ で止めるまで繰り返す）"], ["効果音停止", "効果音停止 名前 時間（ループ中の効果音を止める）"], ["待つ", "待つ ミリ秒"],
   ["揺れ", "画面を揺らす"], ["フラッシュ", "画面を光らせる"], ["暗転", "暗くする"], ["明転", "明るくする"],
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
   ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
@@ -30,7 +30,7 @@ const CMD_OPTS = {
   bg: [["時間", "切り替えの時間（ミリ秒）"]], hidewindow: [["時間", "消すときのフェード（ミリ秒）"]],
   chara: [["位置", "左・中央・右", POSV], ["時間", "初めて出すときのフェード"]],
   hide: [["時間", "消すときのフェード"]], clear: [["時間", "消すときのフェード"]],
-  bgm: [["音量", "0〜1"], ["フェード", "ミリ秒"]], stopbgm: [["フェード", "ミリ秒"]], se: [["音量", "0〜1"]],
+  bgm: [["音量", "0〜1"], ["フェード", "ミリ秒"]], stopbgm: [["フェード", "ミリ秒"]], se: [["音量", "0〜1"]], stopse: [["時間", "フェードアウト（ミリ秒）"]],
   wait: [["時間", "ミリ秒"]], shake: [["強さ", "弱・中・強 か数値", ["弱", "中", "強"]], ["時間", "揺れている時間"]],
   flash: [["色", "#fff など"], ["時間", "ミリ秒"]], fadeout: [["時間", "ミリ秒"], ["色", "#000 など"]], fadein: [["時間", "ミリ秒"]],
   layer: [["横", "中心の位置（%）"], ["縦", "中心の位置（%）"], ["拡大", "倍率"], ["回転", "角度（度）"], ["透明度", "0〜1"],
@@ -100,7 +100,7 @@ function completionsFor(which, before, above) {
     const list = {
       bg: k === 0 && [...Object.keys(c.bg), ...Object.keys(c.cg)],
       chara: k === 0 ? cs : c.chars[toks[0]] ? [...c.chars[toks[0]].order, ...c.chars[toks[0]].costumes.filter(Boolean), "左", "中央", "右"] : ["左", "中央", "右"],
-      hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 && Object.keys(c.se),
+      hide: k === 0 && cs, bgm: k === 0 && [...Object.keys(c.bgm), "停止"], se: k === 0 ? Object.keys(c.se) : ["ループ"], stopse: k === 0 && Object.keys(c.se),
       jump: k === 0 && N.labels, video: k === 0 && Object.keys(c.videos), anime: k === 0 && Object.keys(c.animes), scene: k === 0 && Object.keys(c.scenes), screen: k === 0 && Object.keys(c.screens),
       layer: k === 0 ? N.layers : k === 1 && [...Object.keys(c.images), ...Object.keys(c.cg)], unlayer: k === 0 && N.layers,
       set: k === 0 && N.vars, nameinput: k === 0 && N.vars, if: N.vars, elseif: N.vars,
