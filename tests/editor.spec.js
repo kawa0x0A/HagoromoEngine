@@ -1571,3 +1571,39 @@ test("ルビ：ルビのある所まで打ち進めても、文章の位置と�
   expect(await page.$$eval("#stage .msg ruby", rs => rs.map(r => r.innerHTML))).toEqual(["何曜日<rt>なんようび</rt>", "土曜日<rt>どようび</rt>"]);
   expect(errors).toEqual([]);
 });
+
+test("@ウィンドウ非表示：ウィンドウを消してクリックまで待ち、次の台詞で戻る（途中からの再生・スキップでは待たない）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, `@背景 告白CG
+あかね「……ありがとう」
+@ウィンドウ非表示 200
+@背景 告白CG_笑顔 0
+@ウィンドウ非表示
+あかね「これからも、よろしくね」
+@ウィンドウ表示
+@終了`, `# キャラクター\n## あかね\n### 表情\n- 通常: a.png\n# CG\n- 告白CG: c1.png\n- 告白CG_笑顔: c2.png`);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop"); await page.waitForTimeout(300);
+  const st = () => page.evaluate(() => ({ gone: document.querySelector("#stage .msg").classList.contains("gone"), bg: player.snapshot().bg, state: player.snapshot().state }));
+  await advanceUntil(page, async () => (await stageText(page)) === "「……ありがとう」", { max: 3 });
+  await page.locator("#stage").click({ position: { x: 50, y: 50 } });
+  await expect.poll(st).toEqual({ gone: true, bg: "告白CG", state: "click" }); // 消してクリックを待つ（まだ差分にしない）
+  await page.waitForTimeout(400);
+  expect((await st()).bg).toBe("告白CG");
+  await page.locator("#stage").click({ position: { x: 50, y: 50 } });
+  await expect.poll(st).toEqual({ gone: true, bg: "告白CG_笑顔", state: "click" }); // 差分を見せて、もう一度待つ
+  await page.locator("#stage").click({ position: { x: 50, y: 50 } });
+  await expect.poll(() => stageText(page)).toBe("「これからも、よろしくね」");
+  expect((await st()).gone).toBe(false); // 次の台詞で戻る
+  // 途中から再生したとき（状態の再現）は待たず、ウィンドウは消したまま
+  await page.evaluate(() => { player.start(player.prog, player.cfg, player.prog.nodes.findIndex(n => n.line === 6)).catch(() => {}); });
+  await expect.poll(() => stageText(page)).toBe("「これからも、よろしくね」");
+  expect((await st()).bg).toBe("告白CG_笑顔");
+  // 入力補完に出る
+  const ta = page.locator("#src-scenario"); await ta.focus(); await page.keyboard.press("Control+End");
+  await page.keyboard.type("\n@ウィンドウ");
+  expect(await page.$$eval(".ac:not([hidden]) .ac-item b", bs => bs.map(b => b.textContent))).toEqual(["ウィンドウ非表示", "ウィンドウ表示"]);
+  await page.keyboard.press("Escape");
+  expect(errors).toEqual([]);
+});

@@ -601,6 +601,22 @@ class Player {
     this.emit("control", { timeScale: this.ts, auto: this.auto }, true);
   }
 
+  // テキストウィンドウ（と枠の上のボタン）を、暗転のときと同じようにフェードで消す
+  async hideWindow(ms) {
+    if (!this.msg.classList.contains("gone") && ms) {
+      this.el.style.setProperty("--ui-fade", ms + "ms"); this.el.classList.add("ui-fading");
+      await sleep(ms);
+    }
+    this.msg.classList.add("gone"); this.el.classList.remove("ui-fading");
+  }
+  // ウィンドウを消したまま、クリックを待つ（スキップ中は待たない。オートでは少し見せてから進む）
+  async waitWindowClick() {
+    /*#if comfort*/
+    if (this.skipMode || this.forceSkip) return;
+    /*#end*/
+    this.lastLen = 0;
+    await this.waitClick();
+  }
   // ----- 進行 -----
   check(tok) { if (tok !== this.tok) throw CANCEL; }
   advance() {
@@ -1032,6 +1048,9 @@ class Player {
       case "timer": this.startTimer(c, inst); break;
       case "stoptimer": this.stopTimer(); break;
       case "recallend": if (this.recall && !inst) return { end: true }; break;
+      // テキストウィンドウを消して、遊ぶ人がクリックするまで待つ（CG を見せる）。次の台詞で自動的に戻る
+      case "hidewindow": await this.hideWindow(inst ? 0 : this.T(parseMs(o.time ?? a[0], 300))); this.check(tok); if (!inst) await this.waitWindowClick(); break;
+      case "showwindow": this.msg.classList.remove("gone"); this.nameEl.hidden = true; this.textEl.textContent = ""; this.nextEl.hidden = true; break;
       case "scene": {
         for (const it of (this.cfg.scenes[a[0]] || [])) {
           const cc = parseCommand(it.text, it.line);

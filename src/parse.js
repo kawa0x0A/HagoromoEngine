@@ -27,6 +27,8 @@ defCmd("screen", ["画面"]);
 defCmd("timer", ["タイマー"]);
 defCmd("stoptimer", ["タイマー停止"]);
 defCmd("recallend", ["回想終わり"]);
+defCmd("hidewindow", ["ウィンドウ非表示"]);
+defCmd("showwindow", ["ウィンドウ表示"]);
 defCmd("unlayer", ["レイヤー消去"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
