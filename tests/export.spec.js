@@ -297,10 +297,10 @@ test("ボイスなし版：書き出しで選ぶと、ボイスのファイル�
   const requested = []; game.on("request", r => requested.push(new URL(r.url()).pathname));
   await game.goto(out.url); await game.waitForTimeout(400);
   await game.click("#startBtn");
-  await expect.poll(() => game.textContent("#stage .msg .text")).toBe("「おはよう。」");
+  await expect.poll(() => stageText(game)).toBe("「おはよう。」");
   await expect(game.locator('.qm [data-qm="voice"]')).toHaveCount(0);
   await game.click("#stage .msg", { force: true });
-  await expect.poll(() => game.textContent("#stage .msg .text")).toBe("おしまい。");
+  await expect.poll(() => stageText(game)).toBe("おしまい。");
   expect(requested.filter(p => p.includes("/assets/") && !p.endsWith(".png"))).toEqual([]); // ボイスは読みに行かない
   expect(errors).toEqual([]);
   // 選んだ種類は覚えておく。「ボイスあり」に戻すと元どおり

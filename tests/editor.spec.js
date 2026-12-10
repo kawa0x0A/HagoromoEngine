@@ -1541,3 +1541,33 @@ test("暗転：メッセージ枠は画面と一緒にフェードして消え�
   expect(after.fading).toBe(false); expect(after.op).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test("ルビ：ルビのある所まで打ち進めても、文章の位置と折り返しがずれない（横書き・縦書き）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  for (const dir of ["横", "縦"]) {
+    await setSources(page, "あかね「今日は朝から雨が降っていて、窓の外を眺めながら｜何曜日《なんようび》だったかを考えていた。明日はきっと土曜日《どようび》で、学校は休みのはずだ。」",
+      `# 設定\n- 文字速度: 40\n# UI\n- 書字方向: ${dir}`);
+    await page.click("#playTop");
+    // 打っている間、最初の文字と、文章の各文字の位置を記録する
+    const samples = await page.evaluate(async () => {
+      const t = document.querySelector("#stage .msg .text"), out = [];
+      const pos = () => {
+        const first = t.firstChild && t.firstChild.nodeType === 3 && t.firstChild.length ? t.firstChild : null;
+        if (!first) return null;
+        const r = document.createRange(); r.setStart(first, 0); r.setEnd(first, 1); const b = r.getBoundingClientRect();
+        return Math.round(b.left) + "," + Math.round(b.top);
+      };
+      const t0 = performance.now();
+      while (performance.now() - t0 < 4500) { const p = pos(); if (p) out.push({ p, ruby: t.querySelectorAll("ruby rt:not(.unrev)").length, len: t.textContent.length }); await new Promise(r => setTimeout(r, 25)); }
+      return out;
+    });
+    expect(samples.some(s => s.ruby === 0)).toBe(true); // ルビの前から
+    expect(samples.some(s => s.ruby === 2)).toBe(true); // 2つ目のルビのあとまで見た
+    expect(new Set(samples.map(s => s.p)).size).toBe(1); // 最初の文字の位置は一度も変わらない
+  }
+  // 打ち終わった文章は、ルビと文字だけ（見えない文字は残らない）
+  expect(await page.$$eval("#stage .msg .unrev", e => e.length)).toBe(0);
+  expect(await page.$$eval("#stage .msg ruby", rs => rs.map(r => r.innerHTML))).toEqual(["何曜日<rt>なんようび</rt>", "土曜日<rt>どようび</rt>"]);
+  expect(errors).toEqual([]);
+});

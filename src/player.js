@@ -1876,22 +1876,37 @@ class Player {
     if (n.voice && !skipping && !this.rp) this.playVoice(voicePath(this.cfg, n), n.speaker);
     this.showVoiceButton(n.voice && !skipping ? voicePath(this.cfg, n) : null, n.speaker);
     const speed = this.T(this.cfg.settings.speed) * this.textFactor();
-    for (const s of n.segs) {
-      if (s.t === "s" || s.t === "r") {
-        const tn = document.createTextNode("");
-        if (s.t === "r") {
-          // ルビ：振り仮名は最初から出し、親文字を1文字ずつ表示する
-          const rb = document.createElement("ruby"), rt = document.createElement("rt");
-          rt.textContent = s.ruby; rb.append(tn, rt); this.textEl.append(rb);
-        } else this.textEl.append(tn);
-        const chars = Array.from(s.t === "r" ? s.base : interp(s.s, this.vars));
+    // 文章は最初に全部並べておき（まだの文字は見えなくしておく）、1文字ずつ見せていく。
+    // 打ちながら要素を足すと、ルビの行が途中で高くなって文章全体が下にずれたり、行の折り返しが途中で変わったりするため
+    const units = n.segs.map(s => {
+      if (s.t !== "s" && s.t !== "r") {
+        if (s.c.name === "br") this.textEl.append(document.createElement("br"));
+        return null;
+      }
+      const shown = document.createTextNode(""), rest = document.createElement("span");
+      rest.className = "unrev"; rest.textContent = s.t === "r" ? s.base : interp(s.s, this.vars);
+      if (s.t === "r") {
+        const rb = document.createElement("ruby"), rt = document.createElement("rt");
+        rt.textContent = s.ruby; rt.className = "unrev"; rb.append(shown, rest, rt); this.textEl.append(rb);
+        return { shown, rest, rt };
+      }
+      this.textEl.append(shown, rest);
+      return { shown, rest };
+    });
+    for (let si = 0; si < n.segs.length; si++) {
+      const s = n.segs[si], u = units[si];
+      if (u) {
+        if (u.rt) u.rt.removeAttribute("class"); // ルビ：振り仮名は親文字を出し始めるときに出す
+        else u.rest.textContent = interp(s.s, this.vars); // 途中の命令で変数が変わったときのために、読み直す
+        const chars = Array.from(u.rest.textContent);
         for (let k = 0; k < chars.length; k++) {
-          if (this.skip || !speed) { tn.data += chars.slice(k).join(""); break; }
-          tn.data += chars[k]; await sleep(speed); this.check(tok);
+          if (this.skip || !speed) { u.shown.data += chars.slice(k).join(""); break; }
+          u.shown.data += chars[k]; u.rest.textContent = chars.slice(k + 1).join(""); await sleep(speed); this.check(tok);
         }
+        u.rest.remove();
       } else {
         const c = s.c;
-        if (c.name === "br") this.textEl.append(document.createElement("br"));
+        if (c.name === "br") { /* 改行は最初に並べてある */ }
         else if (c.name === "wait") { if (!this.skip && this.ts) { await sleep(this.T(parseMs(c.args[0] ?? c.opts.time, 500))); this.check(tok); } }
         else if (c.name === "shake" || c.name === "flash" || c.name === "se") { this.exec(c, tok, false).catch(() => {}); }
         else if (!["jump", "end", "scene"].includes(c.name)) await this.exec(c, tok, false);

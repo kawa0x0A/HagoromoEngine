@@ -82,7 +82,8 @@ function gameData(dir) {
   return JSON.parse(html.match(/window\.HAGOROMO_DATA = (\{[\s\S]*?\});<\/script>/)[1]);
 }
 
-const stageText = page => page.textContent("#stage .msg .text");
+// 見えている文章（まだ打っていない文字は、場所だけ取って見えなくしてあるので数えない）
+const stageText = (page, sel = "#stage .msg .text") => page.$eval(sel, t => { const c = t.cloneNode(true); c.querySelectorAll(".unrev").forEach(x => x.remove()); return c.textContent; });
 async function clickStage(page, scope = "#stage") { await page.click(`${scope} .msg`, { force: true }); await page.waitForTimeout(200); }
 // 条件を満たすまでメッセージ枠をクリックして進める
 async function advanceUntil(page, pred, { max = 30, scope = "#stage" } = {}) {
