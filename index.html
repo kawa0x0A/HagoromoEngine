@@ -443,7 +443,11 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
   font-size: calc(var(--fs) * .85); font-weight: 700; color: #fff;
 }
 .msg .text { white-space: pre-wrap; text-shadow: 0 1px 2px rgba(0,0,0,.5); line-break: strict; word-break: normal; overflow-wrap: break-word; hanging-punctuation: allow-end; }
-.msg .text rt { font-size: .5em; letter-spacing: 0; }
+/* ルビ：大きさと本文からの間隔は # UI の ルビの大きさ・ルビの間隔（どちらも本文の文字の大きさに対する割合）。
+   離すときは行の高さごと広げ、近づけるときは位置だけずらす（横書き・縦書きのどちらも、行の進む向きで効く） */
+.msg .text rt, .bl-item rt { font-size: calc(var(--ruby-size, .5) * 1em); letter-spacing: 0; position: relative;
+  padding-block-end: max(0em, calc(var(--ruby-gap, 0) / var(--ruby-size, .5) * 1em));
+  inset-block-start: max(0em, calc(var(--ruby-gap, 0) / var(--ruby-size, .5) * -1em)); }
 .msg .text .unrev { visibility: hidden; } /* まだ出していない文字（場所だけ取っておく） */
 .msg .next.inline { position: static; display: inline-block; vertical-align: middle; margin-inline-start: .25em; }
 /* 縦書き：横長の画面では右側に縦長の枠、縦長の画面では下側に枠を置き、右から左へ書く */
@@ -526,7 +530,6 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .bl-item { padding: .5em 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .bl-item b { display: block; font-size: .8em; color: #c9d1e0; }
 .bl-item p { margin: 0; white-space: pre-wrap; }
-.bl-item rt { font-size: .5em; }
 .bl-voice { float: right; font: inherit; font-size: .75em; color: #f4f1ea; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 0 .7em; cursor: pointer; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
 
@@ -685,7 +688,11 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
   font-size: calc(var(--fs) * .85); font-weight: 700; color: #fff;
 }
 .msg .text { white-space: pre-wrap; text-shadow: 0 1px 2px rgba(0,0,0,.5); line-break: strict; word-break: normal; overflow-wrap: break-word; hanging-punctuation: allow-end; }
-.msg .text rt { font-size: .5em; letter-spacing: 0; }
+/* ルビ：大きさと本文からの間隔は # UI の ルビの大きさ・ルビの間隔（どちらも本文の文字の大きさに対する割合）。
+   離すときは行の高さごと広げ、近づけるときは位置だけずらす（横書き・縦書きのどちらも、行の進む向きで効く） */
+.msg .text rt, .bl-item rt { font-size: calc(var(--ruby-size, .5) * 1em); letter-spacing: 0; position: relative;
+  padding-block-end: max(0em, calc(var(--ruby-gap, 0) / var(--ruby-size, .5) * 1em));
+  inset-block-start: max(0em, calc(var(--ruby-gap, 0) / var(--ruby-size, .5) * -1em)); }
 .msg .text .unrev { visibility: hidden; } /* まだ出していない文字（場所だけ取っておく） */
 .msg .next.inline { position: static; display: inline-block; vertical-align: middle; margin-inline-start: .25em; }
 /* 縦書き：横長の画面では右側に縦長の枠、縦長の画面では下側に枠を置き、右から左へ書く */
@@ -768,7 +775,6 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .bl-item { padding: .5em 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .bl-item b { display: block; font-size: .8em; color: #c9d1e0; }
 .bl-item p { margin: 0; white-space: pre-wrap; }
-.bl-item rt { font-size: .5em; }
 .bl-voice { float: right; font: inherit; font-size: .75em; color: #f4f1ea; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 0 .7em; cursor: pointer; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
 /*#end*/
@@ -1106,6 +1112,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
         <tr><td><code>- 書字方向: 縦</code></td><td>縦書き。横長の画面では右側、縦長の画面では下側に枠を置きます</td></tr>
         <tr><td><code>- クリック待ち位置: 文末</code></td><td>クリック待ちのアイコンを文章の直後に出します（既定は枠の右下）</td></tr>
         <tr><td><code>- 文字色: #ffffff</code>　<code>- 文字サイズ: 1.2</code></td><td>文章の色と大きさ（標準を 1 とした倍率）</td></tr>
+        <tr><td><code>- ルビの間隔: 0.1</code>　<code>- ルビの大きさ: 0.5</code></td><td>ルビと本文の間（本文の文字の大きさに対する割合。マイナスで近づける）と、ルビの大きさ（本文に対する割合）</td></tr>
         <tr><td><code>- フォント: fonts/MyFont.ttf</code></td><td>同梱するフォント。書き出すときに、このゲームで使う文字だけに絞ります（.ttf / .otf）。フォントにない文字は端末のフォントで表示します。フォントのライセンスで Web への埋め込みが許されているか確認してください</td></tr>
       </table></div>
       <p>画像の大きさは、画面の高さ 720 を基準にした大きさで表示します（「伸ばさない幅 24」なら、高さ 720 の画面で 24 ピクセル分）。</p>
@@ -1407,7 +1414,8 @@ function parseScreenItem(kindRaw, rest, line) {
 // # UI の項目
 const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name", name: "name", "選択肢": "choice", choice: "choice",
   "選択肢（選択中）": "choiceOn", "選択肢(選択中)": "choiceOn", "choice-hover": "choiceOn", "クリック待ち": "wait", wait: "wait",
-  "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font" };
+  "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font",
+  "ルビの間隔": "rubyGap", "ルビ間隔": "rubyGap", "ruby-gap": "rubyGap", "ルビの大きさ": "rubySize", "ルビサイズ": "rubySize", "ruby-size": "rubySize" };
 const UI_IMAGE_KEYS = ["msg", "name", "choice", "choiceOn", "wait"];
 // エンジン側の文言。キーは日本語の既定の文言そのもの。config.md の # 文言 で差し替えられる
 const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻す", "「{name}」でよろしいですか？", "はい", "いいえ", "はじめる", "最初から", "おわり", "読み込み中…", "メニュー", "タイトルに戻る", "閉じる", "コピー",
@@ -1875,6 +1883,12 @@ function parseConfig(src) {
         cfg.ui[uk] = { path, slice: nums.length === 4 ? nums : [nums[0] || 0, nums[0] || 0, nums[0] || 0, nums[0] || 0], line };
       } else if (uk === "font") cfg.ui.font = { path: v, line };
       else if (uk === "size") cfg.ui.size = Math.max(0.3, Math.min(3, num(v, 1)));
+      else if (uk === "rubyGap" || uk === "rubySize") {
+        // ルビの間隔は本文の文字の大きさに対する割合（-0.5〜1。マイナスで近づける）。ルビの大きさも本文に対する割合（0.2〜1）
+        const n = Number(v);
+        if (v === "" || isNaN(n)) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は数で書いてください（${uk === "rubyGap" ? "例：0.1 で文字の大きさの1割だけ離す。マイナスで近づける" : "例：0.5 で本文の半分の大きさ"}）` });
+        else cfg.ui[uk] = uk === "rubyGap" ? Math.max(-0.5, Math.min(1, n)) : Math.max(0.2, Math.min(1, n));
+      }
       else if (uk === "dir") cfg.ui.dir = /^(縦|縦書き|vertical|v)$/i.test(v) ? "v" : "h";
       else if (uk === "waitPos") cfg.ui.waitPos = /^(文末|inline|end)$/i.test(v) ? "inline" : "corner";
       else cfg.ui[uk] = v;
@@ -2692,6 +2706,7 @@ class Player {
   async applyUi() {
     const ui = this.cfg.ui || {}, st = this.el.style, cl = this.el.classList;
     cl.toggle("vertical", ui.dir === "v");
+    st.setProperty("--ruby-gap", ui.rubyGap || 0); st.setProperty("--ruby-size", ui.rubySize || 0.5);
     
     const unit = n => `calc(${n} * 100cqmin / 720)`;
     for (const k of UI_IMAGE_KEYS) {
@@ -4330,7 +4345,8 @@ function parseScreenItem(kindRaw, rest, line) {
 // # UI の項目
 const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name", name: "name", "選択肢": "choice", choice: "choice",
   "選択肢（選択中）": "choiceOn", "選択肢(選択中)": "choiceOn", "choice-hover": "choiceOn", "クリック待ち": "wait", wait: "wait",
-  "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font" };
+  "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font",
+  "ルビの間隔": "rubyGap", "ルビ間隔": "rubyGap", "ruby-gap": "rubyGap", "ルビの大きさ": "rubySize", "ルビサイズ": "rubySize", "ruby-size": "rubySize" };
 const UI_IMAGE_KEYS = ["msg", "name", "choice", "choiceOn", "wait"];
 // エンジン側の文言。キーは日本語の既定の文言そのもの。config.md の # 文言 で差し替えられる
 const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻す", "「{name}」でよろしいですか？", "はい", "いいえ", "はじめる", "最初から", "おわり", "読み込み中…", "メニュー", "タイトルに戻る", "閉じる", "コピー",
@@ -4803,6 +4819,12 @@ function parseConfig(src) {
         cfg.ui[uk] = { path, slice: nums.length === 4 ? nums : [nums[0] || 0, nums[0] || 0, nums[0] || 0, nums[0] || 0], line };
       } else if (uk === "font") cfg.ui.font = { path: v, line };
       else if (uk === "size") cfg.ui.size = Math.max(0.3, Math.min(3, num(v, 1)));
+      else if (uk === "rubyGap" || uk === "rubySize") {
+        // ルビの間隔は本文の文字の大きさに対する割合（-0.5〜1。マイナスで近づける）。ルビの大きさも本文に対する割合（0.2〜1）
+        const n = Number(v);
+        if (v === "" || isNaN(n)) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は数で書いてください（${uk === "rubyGap" ? "例：0.1 で文字の大きさの1割だけ離す。マイナスで近づける" : "例：0.5 で本文の半分の大きさ"}）` });
+        else cfg.ui[uk] = uk === "rubyGap" ? Math.max(-0.5, Math.min(1, n)) : Math.max(0.2, Math.min(1, n));
+      }
       else if (uk === "dir") cfg.ui.dir = /^(縦|縦書き|vertical|v)$/i.test(v) ? "v" : "h";
       else if (uk === "waitPos") cfg.ui.waitPos = /^(文末|inline|end)$/i.test(v) ? "inline" : "corner";
       else cfg.ui[uk] = v;
@@ -5628,6 +5650,7 @@ class Player {
   async applyUi() {
     const ui = this.cfg.ui || {}, st = this.el.style, cl = this.el.classList;
     cl.toggle("vertical", ui.dir === "v");
+    st.setProperty("--ruby-gap", ui.rubyGap || 0); st.setProperty("--ruby-size", ui.rubySize || 0.5);
     /*#if skin*/
     const unit = n => `calc(${n} * 100cqmin / 720)`;
     for (const k of UI_IMAGE_KEYS) {
@@ -8361,7 +8384,7 @@ const CMD_OPTS = {
 const SET_VALUES = { offline: BOOL, videoOffline: BOOL, report: BOOL, minify: BOOL, comfort: BOOL, settingsScreen: BOOL,
   host: ["itch", "cloudflare", "なし"], recallLocked: ["？？？", "隠す"], lang: ["ja", "en"] };
 const VOICE_VALUES = { stop: BOOL, offline: BOOL, duck: ["あり", "なし", "0.5"], ext: ["m4a", "ogg", "mp3"] };
-const UI_VALUES = { dir: ["横", "縦"], waitPos: ["右下", "文末"] };
+const UI_VALUES = { dir: ["横", "縦"], waitPos: ["右下", "文末"], rubyGap: ["0.1", "0.05", "0", "-0.05"], rubySize: ["0.5", "0.4", "0.6"] };
 // 画面の部品ごとの項目。[名前, 説明, 値の候補]（値の候補の "images" などは、登録した名前から作る）
 const PART_OPTS = (() => {
   const xy = [["横", "位置（%）"], ["縦", "位置（%）"]], wh = [["幅", "%"], ["高さ", "%"]], img = [["画像", "画像の名前", "images"], ["選択中", "選んでいるときの画像", "images"]];

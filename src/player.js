@@ -753,6 +753,7 @@ class Player {
   async applyUi() {
     const ui = this.cfg.ui || {}, st = this.el.style, cl = this.el.classList;
     cl.toggle("vertical", ui.dir === "v");
+    st.setProperty("--ruby-gap", ui.rubyGap || 0); st.setProperty("--ruby-size", ui.rubySize || 0.5);
     /*#if skin*/
     const unit = n => `calc(${n} * 100cqmin / 720)`;
     for (const k of UI_IMAGE_KEYS) {

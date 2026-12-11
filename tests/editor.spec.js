@@ -1715,3 +1715,34 @@ test("プレビュー：▶ ラベルから。選んだラベルから再生し�
   await expect(page.locator("#playLabel")).toBeDisabled();
   expect(errors).toEqual([]);
 });
+
+test("# UI の ルビの間隔・ルビの大きさ：本文からの距離と大きさが変わる（横書き・縦書き）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  const measure = async (dir, extra) => {
+    await setSources(page, "｜漢字《かんじ》のテスト。", `# 設定\n- 文字速度: 0\n# UI\n- 書字方向: ${dir}\n${extra}`);
+    await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+    await page.click("#playTop");
+    await expect.poll(() => stageText(page)).toContain("テスト");
+    return page.evaluate(v => {
+      const rt = document.querySelector("#stage .msg rt"), base = document.querySelector("#stage .msg ruby").firstChild;
+      const rg = document.createRange(); rg.selectNodeContents(rt); const a = rg.getBoundingClientRect();
+      const rb = document.createRange(); rb.selectNodeContents(base); const b = rb.getBoundingClientRect();
+      const fs = parseFloat(getComputedStyle(rt.parentElement).fontSize);
+      return { gap: (v ? a.left - b.right : b.top - a.bottom) / fs, size: parseFloat(getComputedStyle(rt).fontSize) / fs };
+    }, dir === "縦");
+  };
+  for (const dir of ["横", "縦"]) {
+    const d0 = await measure(dir, "");
+    const far = await measure(dir, "- ルビの間隔: 0.2");
+    const near = await measure(dir, "- ルビの間隔: -0.1\n- ルビの大きさ: 0.4");
+    expect(d0.size).toBeCloseTo(0.5, 2);
+    expect(far.gap - d0.gap).toBeCloseTo(0.2, 1);
+    expect(near.gap - d0.gap).toBeCloseTo(-0.1, 1);
+    expect(near.size).toBeCloseTo(0.4, 2);
+  }
+  // 数でなければ注意を出す
+  await setSources(page, "あ", "# UI\n- ルビの間隔: 広め");
+  await expect(page.locator("#problems")).toContainText("「ルビの間隔」は数で書いてください");
+  expect(errors).toEqual([]);
+});

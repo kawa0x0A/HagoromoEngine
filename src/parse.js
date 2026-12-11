@@ -136,7 +136,8 @@ function parseScreenItem(kindRaw, rest, line) {
 // # UI の項目
 const UIKEY = { "メッセージ枠": "msg", message: "msg", "名前欄": "name", name: "name", "選択肢": "choice", choice: "choice",
   "選択肢（選択中）": "choiceOn", "選択肢(選択中)": "choiceOn", "choice-hover": "choiceOn", "クリック待ち": "wait", wait: "wait",
-  "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font" };
+  "文字色": "color", color: "color", "書字方向": "dir", direction: "dir", "クリック待ち位置": "waitPos", "wait-position": "waitPos", "文字サイズ": "size", size: "size", "フォント": "font", font: "font",
+  "ルビの間隔": "rubyGap", "ルビ間隔": "rubyGap", "ruby-gap": "rubyGap", "ルビの大きさ": "rubySize", "ルビサイズ": "rubySize", "ruby-size": "rubySize" };
 const UI_IMAGE_KEYS = ["msg", "name", "choice", "choiceOn", "wait"];
 // エンジン側の文言。キーは日本語の既定の文言そのもの。config.md の # 文言 で差し替えられる
 const UI_TEXT_KEYS = ["名前を入力してください", "決定", "元に戻す", "「{name}」でよろしいですか？", "はい", "いいえ", "はじめる", "最初から", "おわり", "読み込み中…", "メニュー", "タイトルに戻る", "閉じる", "コピー",
@@ -609,6 +610,12 @@ function parseConfig(src) {
         cfg.ui[uk] = { path, slice: nums.length === 4 ? nums : [nums[0] || 0, nums[0] || 0, nums[0] || 0, nums[0] || 0], line };
       } else if (uk === "font") cfg.ui.font = { path: v, line };
       else if (uk === "size") cfg.ui.size = Math.max(0.3, Math.min(3, num(v, 1)));
+      else if (uk === "rubyGap" || uk === "rubySize") {
+        // ルビの間隔は本文の文字の大きさに対する割合（-0.5〜1。マイナスで近づける）。ルビの大きさも本文に対する割合（0.2〜1）
+        const n = Number(v);
+        if (v === "" || isNaN(n)) cfg.problems.push({ file: "config", line, level: "warn", msg: `「${k}」は数で書いてください（${uk === "rubyGap" ? "例：0.1 で文字の大きさの1割だけ離す。マイナスで近づける" : "例：0.5 で本文の半分の大きさ"}）` });
+        else cfg.ui[uk] = uk === "rubyGap" ? Math.max(-0.5, Math.min(1, n)) : Math.max(0.2, Math.min(1, n));
+      }
       else if (uk === "dir") cfg.ui.dir = /^(縦|縦書き|vertical|v)$/i.test(v) ? "v" : "h";
       else if (uk === "waitPos") cfg.ui.waitPos = /^(文末|inline|end)$/i.test(v) ? "inline" : "corner";
       else cfg.ui[uk] = v;

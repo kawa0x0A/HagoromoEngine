@@ -43,7 +43,7 @@ const CMD_OPTS = {
 const SET_VALUES = { offline: BOOL, videoOffline: BOOL, report: BOOL, minify: BOOL, comfort: BOOL, settingsScreen: BOOL,
   host: ["itch", "cloudflare", "なし"], recallLocked: ["？？？", "隠す"], lang: ["ja", "en"] };
 const VOICE_VALUES = { stop: BOOL, offline: BOOL, duck: ["あり", "なし", "0.5"], ext: ["m4a", "ogg", "mp3"] };
-const UI_VALUES = { dir: ["横", "縦"], waitPos: ["右下", "文末"] };
+const UI_VALUES = { dir: ["横", "縦"], waitPos: ["右下", "文末"], rubyGap: ["0.1", "0.05", "0", "-0.05"], rubySize: ["0.5", "0.4", "0.6"] };
 // 画面の部品ごとの項目。[名前, 説明, 値の候補]（値の候補の "images" などは、登録した名前から作る）
 const PART_OPTS = (() => {
   const xy = [["横", "位置（%）"], ["縦", "位置（%）"]], wh = [["幅", "%"], ["高さ", "%"]], img = [["画像", "画像の名前", "images"], ["選択中", "選んでいるときの画像", "images"]];

@@ -41,7 +41,11 @@
   font-size: calc(var(--fs) * .85); font-weight: 700; color: #fff;
 }
 .msg .text { white-space: pre-wrap; text-shadow: 0 1px 2px rgba(0,0,0,.5); line-break: strict; word-break: normal; overflow-wrap: break-word; hanging-punctuation: allow-end; }
-.msg .text rt { font-size: .5em; letter-spacing: 0; }
+/* ルビ：大きさと本文からの間隔は # UI の ルビの大きさ・ルビの間隔（どちらも本文の文字の大きさに対する割合）。
+   離すときは行の高さごと広げ、近づけるときは位置だけずらす（横書き・縦書きのどちらも、行の進む向きで効く） */
+.msg .text rt, .bl-item rt { font-size: calc(var(--ruby-size, .5) * 1em); letter-spacing: 0; position: relative;
+  padding-block-end: max(0em, calc(var(--ruby-gap, 0) / var(--ruby-size, .5) * 1em));
+  inset-block-start: max(0em, calc(var(--ruby-gap, 0) / var(--ruby-size, .5) * -1em)); }
 .msg .text .unrev { visibility: hidden; } /* まだ出していない文字（場所だけ取っておく） */
 .msg .next.inline { position: static; display: inline-block; vertical-align: middle; margin-inline-start: .25em; }
 /* 縦書き：横長の画面では右側に縦長の枠、縦長の画面では下側に枠を置き、右から左へ書く */
@@ -124,7 +128,6 @@
 .bl-item { padding: .5em 0; border-bottom: 1px solid rgba(255,255,255,.08); }
 .bl-item b { display: block; font-size: .8em; color: #c9d1e0; }
 .bl-item p { margin: 0; white-space: pre-wrap; }
-.bl-item rt { font-size: .5em; }
 .bl-voice { float: right; font: inherit; font-size: .75em; color: #f4f1ea; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.3); border-radius: 99px; padding: 0 .7em; cursor: pointer; }
 .bl-close { justify-self: center; margin: 2% 0 3%; font: inherit; font-size: calc(var(--fs) * .6); color: #fff; background: none; border: 1px solid rgba(255,255,255,.5); border-radius: 99px; padding: .3em 1.4em; cursor: pointer; }
 /*#end*/
