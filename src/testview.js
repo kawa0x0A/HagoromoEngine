@@ -58,3 +58,68 @@ async function tvShow() {
   const box = $("#tvInfo");
   if (box) box.innerHTML = info + `<div>立ち絵は、画像の大きさに関係なく画面の高さの${portrait ? "68" : "90"}%に合わせ、下を揃えて出します。</div>`;
 }
+
+// ---------- 音の試し再生：BGM・効果音を鳴らしながら音量を決め、そのまま書ける命令を出す ----------
+const ST = { key: "", as: "", vol: null, au: null, playing: false };
+// 鳴らせる音：# BGM・# 効果音 に登録した名前（ファイルを読み込んだもの）と、登録していない音声ファイル
+function stItems() {
+  const out = [], regd = new Set();
+  for (const [sec, kind] of [["bgm", "bgm"], ["se", "se"]]) for (const [name, p] of Object.entries(cfg[sec] || {})) {
+    const a = lookupAsset(p); if (!a) continue;
+    regd.add(a.file); out.push({ key: kind + ":" + name, kind, name, path: a.path, label: name });
+  }
+  const seen = new Set();
+  for (const a of assets.values()) if (AUDIO_EXT.test(a.path) && !regd.has(a.file) && !seen.has(a.file)) { seen.add(a.file); out.push({ key: "file:" + a.path, kind: null, name: a.path, path: a.path, label: a.path }); }
+  return out;
+}
+const stDefault = kind => kind === "bgm" ? 0.8 : 1; // 命令の音量の初期値（@BGM は 0.8、@効果音 は 1）
+function stCommand(it, as, vol) {
+  const v = Math.round(vol * 100) / 100, def = stDefault(as);
+  return `${as === "bgm" ? "@BGM" : "@効果音"} ${it.name}${v === def ? "" : ` 音量=${v}`}`;
+}
+function renderSoundTest() {
+  const box = $("#soundTest"); if (!box) return;
+  const items = stItems();
+  if (!items.length) { box.innerHTML = `<p class="sub">BGM・効果音のファイルを読み込むと、ここから試しに鳴らせます。</p>`; return; }
+  let it = items.find(x => x.key === ST.key);
+  if (!it) { it = items[0]; ST.key = it.key; ST.as = ""; ST.vol = null; }
+  if (!ST.as) ST.as = it.kind || "se";
+  if (ST.vol == null) ST.vol = stDefault(ST.as);
+  const group = (k, label) => { const xs = items.filter(x => (x.kind || "file") === k); return xs.length ? `<optgroup label="${label}">${xs.map(x => `<option value="${esc(x.key)}"${x.key === ST.key ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</optgroup>` : ""; };
+  box.innerHTML = `<div class="parts tv st">
+    <div class="row"><label>音 <select id="stItem">${group("bgm", "BGM")}${group("se", "効果音")}${group("file", "登録していないファイル")}</select></label>
+      <label>鳴らし方 <select id="stAs"><option value="bgm"${ST.as === "bgm" ? " selected" : ""}>BGM（くりかえし）</option><option value="se"${ST.as === "se" ? " selected" : ""}>効果音（1回）</option></select></label></div>
+    <div class="row"><label class="stvol">音量 <input type="range" id="stVol" min="0" max="1" step="0.05" value="${ST.vol}"> <b id="stVolN">${ST.vol.toFixed(2)}</b></label></div>
+    <div class="row"><button type="button" class="btn sm primary" id="stPlay">${ST.playing ? "■ 止める" : "▶ 鳴らす"}</button>
+      <code id="stCmd">${esc(stCommand(it, ST.as, ST.vol))}</code><button type="button" class="btn sm" id="stCopy">命令をコピー</button></div>
+    <p class="sub">音量は、命令に書く <code>音量=</code> の値です（${ST.as === "bgm" ? "@BGM は書かなければ 0.8" : "@効果音 は書かなければ 1"}）。ゲームでは、さらに設定画面の音量がかかります。BGM のループ位置は使わず、曲の最後まで流して頭に戻ります。</p></div>`;
+  $("#stItem").addEventListener("change", e => { stStop(); ST.key = e.target.value; ST.as = ""; ST.vol = null; renderSoundTest(); });
+  $("#stAs").addEventListener("change", e => { const was = ST.playing; stStop(); ST.as = e.target.value; ST.vol = stDefault(ST.as); renderSoundTest(); if (was) stPlay(); });
+  $("#stVol").addEventListener("input", e => {
+    ST.vol = +e.target.value; if (ST.au) ST.au.volume = ST.vol;
+    $("#stVolN").textContent = ST.vol.toFixed(2); $("#stCmd").textContent = stCommand(it, ST.as, ST.vol);
+  });
+  $("#stPlay").addEventListener("click", () => { if (ST.playing) stStop(); else stPlay(); renderSoundTest(); });
+  $("#stCopy").addEventListener("click", () => {
+    const t = $("#stCmd").textContent;
+    try { navigator.clipboard.writeText(t).then(() => notify(`「${t}」をコピーしました。`), () => notify("コピーできませんでした。命令を選択してコピーしてください。", "err")); }
+    catch (e) { notify("コピーできませんでした。命令を選択してコピーしてください。", "err"); }
+  });
+}
+function stPlay() {
+  const it = stItems().find(x => x.key === ST.key); if (!it) return;
+  const a = lookupAsset(it.path); if (!a) return;
+  stStop();
+  if (typeof player !== "undefined" && player.stopBgm) player.stopBgm(200); // プレビューの BGM と重ならないように止める
+  const au = new Audio(a.url); au.loop = ST.as === "bgm"; au.volume = ST.vol;
+  au.addEventListener("ended", () => { if (ST.au === au) { ST.playing = false; ST.au = null; renderSoundTest(); } });
+  ST.au = au; ST.playing = true;
+  au.play().catch(e => { ST.playing = false; ST.au = null; notify(`鳴らせませんでした（${e.message}）`, "err"); renderSoundTest(); });
+}
+function stStop() { if (ST.au) { ST.au.pause(); ST.au = null; } ST.playing = false; }
+// 「素材」タブの音のファイル名を押したら、それを選んで鳴らす
+function stPlayPath(path) {
+  const it = stItems().find(x => x.path.toLowerCase() === path.toLowerCase()); if (!it) return;
+  ST.key = it.key; ST.as = ""; ST.vol = null; renderSoundTest(); stPlay(); renderSoundTest();
+  const b = $("#soundTest"); if (b) b.scrollIntoView({ block: "nearest" });
+}

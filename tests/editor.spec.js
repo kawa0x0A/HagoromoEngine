@@ -1816,3 +1816,42 @@ test("画像を試しに表示：読み込んだ画像を立ち絵としてプ�
   expect(await page.inputValue("#tvA")).toBe("tall.png");
   expect(errors).toEqual([]);
 });
+
+test("音を試しに再生：BGM・効果音を鳴らし、音量を変えると鳴っている音にかかり、その音量の命令をコピーできる", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["daily.wav", wav(3000), "audio/wav"], ["chime.wav", wav(300), "audio/wav"], ["extra.wav", wav(300), "audio/wav"]]);
+  await setSources(page, "@BGM 日常\n@効果音 チャイム\nはじまり。", "# BGM\n- 日常: daily.wav\n# 効果音\n- チャイム: chime.wav");
+  await page.click("#tab-assets");
+  await expect(page.locator("#stItem optgroup")).toHaveCount(3);
+  await expect(page.locator("#stCmd")).toHaveText("@BGM 日常"); // 初期値の 0.8 なら 音量= は書かない
+  await page.click("#stPlay");
+  await expect(page.locator("#stPlay")).toHaveText("■ 止める");
+  expect(await page.evaluate(() => ({ loop: ST.au.loop, vol: ST.au.volume, paused: ST.au.paused }))).toEqual({ loop: true, vol: 0.8, paused: false });
+  // 音量を変えると、鳴っている音にすぐかかる
+  await page.locator("#stVol").evaluate(el => { el.value = "0.35"; el.dispatchEvent(new Event("input", { bubbles: true })); });
+  await expect(page.locator("#stVolN")).toHaveText("0.35");
+  await expect(page.locator("#stCmd")).toHaveText("@BGM 日常 音量=0.35");
+  expect(await page.evaluate(() => ST.au.volume)).toBeCloseTo(0.35, 5);
+  await page.click("#stCopy");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("@BGM 日常 音量=0.35");
+  await page.click("#stPlay");
+  await expect(page.locator("#stPlay")).toHaveText("▶ 鳴らす");
+  expect(await page.evaluate(() => ST.au)).toBe(null);
+  // 効果音は1回だけ鳴らし、終わったらボタンが戻る
+  await page.selectOption("#stItem", "se:チャイム");
+  await expect(page.locator("#stCmd")).toHaveText("@効果音 チャイム");
+  await page.click("#stPlay");
+  expect(await page.evaluate(() => ST.au.loop)).toBe(false);
+  await expect(page.locator("#stPlay")).toHaveText("▶ 鳴らす", { timeout: 5000 });
+  // 登録していないファイルは、ファイル名で書く。鳴らし方を選べる
+  await page.selectOption("#stItem", "file:extra.wav");
+  await page.selectOption("#stAs", "bgm");
+  await expect(page.locator("#stCmd")).toHaveText("@BGM extra.wav");
+  // 一覧の音のファイル名を押しても鳴らせる
+  await page.locator("#ed-assets code.tvl[data-snd]", { hasText: "chime.wav" }).first().click();
+  await expect(page.locator("#stItem")).toHaveValue("se:チャイム");
+  await page.evaluate(() => stStop());
+  expect(errors).toEqual([]);
+});

@@ -196,6 +196,9 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 code.tvl { cursor: pointer; text-decoration: underline dotted; }
 .tv #tvInfo div { margin-top: 4px; }
 .tv select { max-width: 16em; }
+.st .stvol { display: flex; align-items: center; gap: 8px; flex: 1; }
+.st .stvol input { flex: 1; max-width: 18rem; }
+.st #stCmd { font-family: var(--font-code); font-size: 12.5px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; }
 .parts { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .parts .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .parts select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
@@ -1163,7 +1166,7 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
       <p><b>素材の種類を外す（立ち絵なし版・ボイスなし版など）</b>：「ゲームを書き出す」の左の「書き出す素材」で、立ち絵・背景・CG・BGM・効果音・動画・ボイスのうち、入れる種類を選べます。チェックを外した種類はファイルを入れず、ゲームも読みに行きません。立ち絵は出さず、背景・CG は黒い画面になり、音と動画は鳴らしません（ボイスは再生の仕組みも外します）。生成AIで作った立ち絵を外した版を配布するときなどに使えます。zip の名前に <code>_立ち絵なし</code> のように外した種類が付きます。シナリオはそのままで、どの組み合わせの版も書き出せます。プレビュー欄の「書き出しと同じ構成」で、その版の見え方を確かめられます。</p>
-      <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。同じタブの「画像を試しに表示」では、読み込んだ画像をシナリオを書き換えずにプレビューへ立ち絵として出し（2枚まで・背景とメッセージ枠つき）、元の大きさと画面に出したときの大きさ・倍率を確かめられます。一覧の画像のファイル名を押しても出せます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
+      <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。同じタブの「画像を試しに表示」では、読み込んだ画像をシナリオを書き換えずにプレビューへ立ち絵として出し（2枚まで・背景とメッセージ枠つき）、元の大きさと画面に出したときの大きさ・倍率を確かめられます。一覧の画像のファイル名を押しても出せます。「音を試しに再生」では、BGM・効果音を鳴らしながら音量を決め、その音量で書いた命令（例：<code>@BGM 日常 音量=0.6</code>）をコピーできます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
       <h3>公開先</h3>
       <p><code># 設定</code> に <code>- 公開先: itch</code>（itch.io）か <code>- 公開先: cloudflare</code>（Cloudflare Pages）と書くと、書き出すときと「素材」タブで、その場所のファイル数・1ファイルの大きさの上限に収まっているかを確かめます。<code>cloudflare</code> では、素材を長くキャッシュする設定ファイル <code>_headers</code> も zip に入れます。公開の手順はリポジトリの <code>docs/publishing.md</code> にあります。</p>
@@ -7917,14 +7920,14 @@ function analyzeUsage() {
   return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
 }
 const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス", video: "動画" };
-const tvPathOf = f => { for (const a of assets.values()) if (a.file === f && IMG_EXT.test(a.path)) return a.path; return null; };
+const tvPathOf = f => { for (const a of assets.values()) if (a.file === f && (IMG_EXT.test(a.path) || AUDIO_EXT.test(a.path))) return a.path; return null; };
 function renderAssets() {
   const u = analyzeUsage();
   const box = $("#ed-assets");
   const rows = u.regions.map(r => {
     let size = 0, miss = 0;
     for (const p of r.paths.keys()) { const f = resolveFile(p); if (f) size += f.size; else miss++; }
-    const names = [...r.paths.keys()].map(p => `<code${resolveFile(p) ? (IMG_EXT.test(p) ? ` class="tvl" data-img="${esc(p)}" title="押すと試しに表示"` : "") : ' class="miss"'}>${esc(p.split("/").pop())}</code>`).join(" ");
+    const names = [...r.paths.keys()].map(p => `<code${resolveFile(p) ? (IMG_EXT.test(p) ? ` class="tvl" data-img="${esc(p)}" title="押すと試しに表示"` : AUDIO_EXT.test(p) ? ` class="tvl" data-snd="${esc(p)}" title="押すと試しに鳴らす"` : "") : ' class="miss"'}>${esc(p.split("/").pop())}</code>`).join(" ");
     return `<tr><td>${r.line ? `<button type="button" class="lbl" data-line="${r.line}">${esc(r.name)}</button>` : esc(r.name)}</td>
       <td class="n">${r.paths.size}件</td><td class="n">${size ? mb(size) : "—"}${miss ? `<span class="sub">未読込 ${miss}</span>` : ""}</td><td class="files">${names || '<span class="sub">なし</span>'}</td></tr>`;
   }).join("");
@@ -7944,6 +7947,9 @@ function renderAssets() {
     <h3>画像を試しに表示</h3>
     <p>読み込んだ画像を、シナリオを書き換えずにプレビューに立ち絵として出し、大きさや位置を確かめます。下の一覧の画像のファイル名を押しても出せます。</p>
     <div id="testView"></div>
+    <h3>音を試しに再生</h3>
+    <p>BGM・効果音を鳴らしながら音量を決め、その音量で書いた命令をコピーできます。下の一覧の音のファイル名を押しても鳴らせます。</p>
+    <div id="soundTest"></div>
     <h3>音声と動画</h3>
     <p>長さと 1秒あたりのデータ量から、重すぎるものを調べます。目安は BGM 128kbps、効果音 96kbps、ボイス 48〜64kbps（モノラル）、動画 720p・2000〜3000kbps です。</p>
     <div id="mediaInfo"></div>
@@ -7963,7 +7969,7 @@ function renderAssets() {
     ${list(u.unusedDeclared, p => `<code>${esc(p)}</code>`)}
     <h4>読み込んだが使っていない</h4>
     ${inFolder || !u.unusedLoaded.length ? "" : `<p class="sub">要らない素材は「外す」で読み込みをやめられます（ブラウザに保存したものも消えます）。 <button type="button" class="btn sm" id="removeUnused">使っていない素材をまとめて外す（${u.unusedLoaded.length}件）</button></p>`}
-    ${list(u.unusedLoaded, f => `<code${tvPathOf(f) ? ` class="tvl" data-img="${esc(tvPathOf(f))}" title="押すと試しに表示"` : ""}>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>${inFolder ? "" : ` <button type="button" class="btn sm rm-asset" data-i="${u.unusedLoaded.indexOf(f)}">外す</button>`}`)}
+    ${list(u.unusedLoaded, f => `<code${tvPathOf(f) ? ` class="tvl" data-${IMG_EXT.test(tvPathOf(f)) ? "img" : "snd"}="${esc(tvPathOf(f))}" title="${IMG_EXT.test(tvPathOf(f)) ? "押すと試しに表示" : "押すと試しに鳴らす"}"` : ""}>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>${inFolder ? "" : ` <button type="button" class="btn sm rm-asset" data-i="${u.unusedLoaded.indexOf(f)}">外す</button>`}`)}
     ${inFolder && u.unusedLoaded.length ? `<p class="sub">作業フォルダの素材は、フォルダからファイルを消すと外れます。</p>` : ""}
   `;
   const afterRemove = n => { notify(`素材 ${n}件を外しました。`); compile(); };
@@ -7984,8 +7990,8 @@ function renderAssets() {
   renderVoiceInfo();
   renderPartsInfo();
   renderMediaInfo();
-  renderTestView();
-  box.querySelectorAll(".tvl").forEach(c => c.addEventListener("click", () => tvShowPath(c.dataset.img)));
+  renderTestView(); renderSoundTest();
+  box.querySelectorAll(".tvl").forEach(c => c.addEventListener("click", () => c.dataset.img ? tvShowPath(c.dataset.img) : stPlayPath(c.dataset.snd)));
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
 }
 
@@ -9769,6 +9775,71 @@ async function tvShow() {
   }).join("");
   const box = $("#tvInfo");
   if (box) box.innerHTML = info + `<div>立ち絵は、画像の大きさに関係なく画面の高さの${portrait ? "68" : "90"}%に合わせ、下を揃えて出します。</div>`;
+}
+
+// ---------- 音の試し再生：BGM・効果音を鳴らしながら音量を決め、そのまま書ける命令を出す ----------
+const ST = { key: "", as: "", vol: null, au: null, playing: false };
+// 鳴らせる音：# BGM・# 効果音 に登録した名前（ファイルを読み込んだもの）と、登録していない音声ファイル
+function stItems() {
+  const out = [], regd = new Set();
+  for (const [sec, kind] of [["bgm", "bgm"], ["se", "se"]]) for (const [name, p] of Object.entries(cfg[sec] || {})) {
+    const a = lookupAsset(p); if (!a) continue;
+    regd.add(a.file); out.push({ key: kind + ":" + name, kind, name, path: a.path, label: name });
+  }
+  const seen = new Set();
+  for (const a of assets.values()) if (AUDIO_EXT.test(a.path) && !regd.has(a.file) && !seen.has(a.file)) { seen.add(a.file); out.push({ key: "file:" + a.path, kind: null, name: a.path, path: a.path, label: a.path }); }
+  return out;
+}
+const stDefault = kind => kind === "bgm" ? 0.8 : 1; // 命令の音量の初期値（@BGM は 0.8、@効果音 は 1）
+function stCommand(it, as, vol) {
+  const v = Math.round(vol * 100) / 100, def = stDefault(as);
+  return `${as === "bgm" ? "@BGM" : "@効果音"} ${it.name}${v === def ? "" : ` 音量=${v}`}`;
+}
+function renderSoundTest() {
+  const box = $("#soundTest"); if (!box) return;
+  const items = stItems();
+  if (!items.length) { box.innerHTML = `<p class="sub">BGM・効果音のファイルを読み込むと、ここから試しに鳴らせます。</p>`; return; }
+  let it = items.find(x => x.key === ST.key);
+  if (!it) { it = items[0]; ST.key = it.key; ST.as = ""; ST.vol = null; }
+  if (!ST.as) ST.as = it.kind || "se";
+  if (ST.vol == null) ST.vol = stDefault(ST.as);
+  const group = (k, label) => { const xs = items.filter(x => (x.kind || "file") === k); return xs.length ? `<optgroup label="${label}">${xs.map(x => `<option value="${esc(x.key)}"${x.key === ST.key ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</optgroup>` : ""; };
+  box.innerHTML = `<div class="parts tv st">
+    <div class="row"><label>音 <select id="stItem">${group("bgm", "BGM")}${group("se", "効果音")}${group("file", "登録していないファイル")}</select></label>
+      <label>鳴らし方 <select id="stAs"><option value="bgm"${ST.as === "bgm" ? " selected" : ""}>BGM（くりかえし）</option><option value="se"${ST.as === "se" ? " selected" : ""}>効果音（1回）</option></select></label></div>
+    <div class="row"><label class="stvol">音量 <input type="range" id="stVol" min="0" max="1" step="0.05" value="${ST.vol}"> <b id="stVolN">${ST.vol.toFixed(2)}</b></label></div>
+    <div class="row"><button type="button" class="btn sm primary" id="stPlay">${ST.playing ? "■ 止める" : "▶ 鳴らす"}</button>
+      <code id="stCmd">${esc(stCommand(it, ST.as, ST.vol))}</code><button type="button" class="btn sm" id="stCopy">命令をコピー</button></div>
+    <p class="sub">音量は、命令に書く <code>音量=</code> の値です（${ST.as === "bgm" ? "@BGM は書かなければ 0.8" : "@効果音 は書かなければ 1"}）。ゲームでは、さらに設定画面の音量がかかります。BGM のループ位置は使わず、曲の最後まで流して頭に戻ります。</p></div>`;
+  $("#stItem").addEventListener("change", e => { stStop(); ST.key = e.target.value; ST.as = ""; ST.vol = null; renderSoundTest(); });
+  $("#stAs").addEventListener("change", e => { const was = ST.playing; stStop(); ST.as = e.target.value; ST.vol = stDefault(ST.as); renderSoundTest(); if (was) stPlay(); });
+  $("#stVol").addEventListener("input", e => {
+    ST.vol = +e.target.value; if (ST.au) ST.au.volume = ST.vol;
+    $("#stVolN").textContent = ST.vol.toFixed(2); $("#stCmd").textContent = stCommand(it, ST.as, ST.vol);
+  });
+  $("#stPlay").addEventListener("click", () => { if (ST.playing) stStop(); else stPlay(); renderSoundTest(); });
+  $("#stCopy").addEventListener("click", () => {
+    const t = $("#stCmd").textContent;
+    try { navigator.clipboard.writeText(t).then(() => notify(`「${t}」をコピーしました。`), () => notify("コピーできませんでした。命令を選択してコピーしてください。", "err")); }
+    catch (e) { notify("コピーできませんでした。命令を選択してコピーしてください。", "err"); }
+  });
+}
+function stPlay() {
+  const it = stItems().find(x => x.key === ST.key); if (!it) return;
+  const a = lookupAsset(it.path); if (!a) return;
+  stStop();
+  if (typeof player !== "undefined" && player.stopBgm) player.stopBgm(200); // プレビューの BGM と重ならないように止める
+  const au = new Audio(a.url); au.loop = ST.as === "bgm"; au.volume = ST.vol;
+  au.addEventListener("ended", () => { if (ST.au === au) { ST.playing = false; ST.au = null; renderSoundTest(); } });
+  ST.au = au; ST.playing = true;
+  au.play().catch(e => { ST.playing = false; ST.au = null; notify(`鳴らせませんでした（${e.message}）`, "err"); renderSoundTest(); });
+}
+function stStop() { if (ST.au) { ST.au.pause(); ST.au = null; } ST.playing = false; }
+// 「素材」タブの音のファイル名を押したら、それを選んで鳴らす
+function stPlayPath(path) {
+  const it = stItems().find(x => x.path.toLowerCase() === path.toLowerCase()); if (!it) return;
+  ST.key = it.key; ST.as = ""; ST.vol = null; renderSoundTest(); stPlay(); renderSoundTest();
+  const b = $("#soundTest"); if (b) b.scrollIntoView({ block: "nearest" });
 }
 
 
