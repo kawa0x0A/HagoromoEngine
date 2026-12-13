@@ -111,6 +111,14 @@ main[data-layout="editor"] .gutter, main[data-layout="preview"] .gutter { displa
 main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .gutter:hover, .gutter.drag { background: var(--accent-soft); }
 .gutter:hover::after, .gutter.drag::after { background: var(--accent); opacity: 1; }
+.omitsel { position: relative; }
+.omitsel summary { list-style: none; cursor: pointer; }
+.omitsel summary::-webkit-details-marker { display: none; }
+.omitsel summary b { font-weight: 600; }
+.omitpop { position: fixed; z-index: 50; width: min(17rem, calc(100vw - 16px)); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.omitpop .sub { margin: 0 0 6px; font-size: 12px; }
+.omitpop label { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13.5px; }
+.omitpop label .sub { margin: 0 0 0 auto; }
 .layout-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .layout-sel select { height: 32px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); padding: 0 6px; }
 .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }

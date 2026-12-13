@@ -18,6 +18,8 @@ function voicePath(cfg, n) {
   return normPath(v.folder.replace(/\{キャラ\}/g, n.speaker || "地の文") + n.voice + "." + v.ext);
 }
 // 背景として出せる画像：# 背景、# CG、またはファイル名
+// 書き出しで外した画像（立ち絵なし版の背景・CG など）の代わりに出す黒い画像
+const OMIT_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9'/%3E%3C/svg%3E";
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 // 立ち絵：体（服装）があるキャラは、体の上に顔だけの画像を重ねる。ないキャラは表情ごとの1枚絵
 const hasBody = ch => !!(ch && ch.costumes && ch.costumes.length);
@@ -255,6 +257,8 @@ class AssetLoader {
     if (!it) return undefined;
     return it.state === "done" ? it.url : it.state === "missing" ? null : undefined;
   }
+  // 書き出しで外した素材：読みに行かず、決まった URL（黒い画像）を返す
+  preset(p, url) { p = normPath(p); if (p) this.items.set(p, { state: "done", url, promise: Promise.resolve(url) }); }
   streamUrl(p) { p = normPath(p); return p ? (this.stream ? this.stream(p) : this.href(p)) : null; }
   get(p) { p = normPath(p); return p ? this.load(p, true) : Promise.resolve(null); }
   load(p, urgent) {
@@ -1119,8 +1123,10 @@ class Player {
     await this.showChara(name, face, null, fade);
   }
   onCg() { return !!(this.bgName && this.cfg.cg && Object.prototype.hasOwnProperty.call(this.cfg.cg, this.bgName)); }
+  // 書き出しで外した種類か（立ち絵なし版など。chara bg cg bgm se video voice）
+  omitted(k) { return !!(this.cfg && this.cfg.omit && this.cfg.omit.indexOf(k) >= 0); }
   async showChara(name, face, pos, fade, costume) {
-    if (!name) return;
+    if (!name || this.omitted("chara")) return; // 立ち絵なし版では出さない
     const def = this.cfg.chars[name];
     let c = this.charas.get(name);
     // CG の間に台詞で変えた表情は、次に立ち絵を出すときに使う
@@ -2048,6 +2054,7 @@ class Player {
     if (this.bgmName === name && this.bgm) return;
     this.stopBgm(300);
     this.bgmName = name;
+    if (this.omitted("bgm")) return;
     const file = normPath(this.cfg.bgm[name] ?? (looksFile(name) ? name : null));
     // 読み込み済みならそれを使い、まだなら通信しながら再生（全部読み終わるのを待たない）
     const peek = file ? this.res.peek(file) : null;
@@ -2072,6 +2079,7 @@ class Player {
   }
   // ループする効果音：継ぎ目が出ないように Web Audio で鳴らす（BGM のループと同じ仕組み）。同じ名前は重ねない
   async playSeLoop(name, vol) {
+    if (this.omitted("se")) return;
     const base = Math.min(1, vol), cur = this.seLoops.get(name);
     if (cur) { cur.base = base; cur.au.volume = base * this.volume("se"); return; }
     const gen = this.tok, url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
@@ -2093,6 +2101,7 @@ class Player {
     }
   }
   async playSe(name, vol) {
+    if (this.omitted("se")) return;
     const url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
     const au = new Audio(url); au.volume = Math.min(1, vol) * this.volume("se"); au.play().catch(() => {});
@@ -2105,6 +2114,7 @@ class Player {
   videoFile(name) { return normPath((this.cfg.videos || {})[name] ?? (looksFile(name) ? name : null)); }
   videoUrl(p) { const peek = this.res.peek(p); return peek === undefined ? this.res.streamUrl(p) : peek; }
   prepareVideos(i) {
+    if (this.omitted("video")) return;
     this.videoPrep = this.videoPrep || new Map();
     const near = new Set();
     for (let k = i; k < Math.min(i + 8, this.prog.nodes.length); k++) for (const a of this.prog.assets[k] || []) if (a.kind === "video") near.add(a.path);
@@ -2117,6 +2127,7 @@ class Player {
     }
   }
   async playVideo(name, o) {
+    if (this.omitted("video")) return; // 動画なし版では飛ばす
     const path = this.videoFile(name), url = path && this.videoUrl(path);
     this.emit("video", { name, path, line: this.pos && this.pos.line, ok: !!url });
     if (!url) { this.toast(`動画: ${name}（動画ファイル未読み込み）`); return; }

@@ -274,14 +274,17 @@ test("ボイス：書き出したゲームで流れ、オフライン用のダ�
 
 test("ボイスなし版：書き出しで選ぶと、ボイスのファイルと仕組みを外し、ゲームはボイスを読みに行かない", async ({ page, context }) => {
   await openEditor(page);
-  await expect(page.locator("#exportVoiceBox")).toBeHidden(); // ボイスを使わない作品では出さない
+  await expect(page.locator("#exportOmitBox")).toBeHidden(); // 素材を使わない作品では出さない
   await addAssets(page, [["road.png", dummyPng(1000)], ["001.wav", wav(60000), "audio/wav"]]);
   await setSources(page, "@背景 road.png\nあかね「おはよう。」[v 001]\nおしまい。", "# ボイス\n- 形式: wav");
-  await expect(page.locator("#exportVoiceBox")).toBeVisible();
-  await page.selectOption("#exportVoice", "off");
+  await expect(page.locator("#exportOmitBox")).toBeVisible();
+  await page.click("#exportOmitBox summary");
+  await expect(page.locator("#exportOmitList label")).toHaveText([/背景\s*1件/, /ボイス\s*1件/]);
+  await page.uncheck('#exportOmitList input[data-k="voice"]');
+  await expect(page.locator("#exportOmitSum")).toHaveText("ボイスなし");
   // 素材タブの「書き出しの構成」にも出る
   await page.click("#tab-assets");
-  await expect(page.locator("#buildInfo")).toContainText("ボイスなし版で書き出します（ボイス 1件");
+  await expect(page.locator("#buildInfo")).toContainText("ボイスなし版で書き出します（ボイス 1件を外します");
   const out = await exportGame(page, "novoice");
   expect(out.notice).toContain("ボイスなし版を書き出しました");
   expect(out.notice).toContain("_ボイスなし.zip");
@@ -305,8 +308,10 @@ test("ボイスなし版：書き出しで選ぶと、ボイスのファイル�
   expect(errors).toEqual([]);
   // 選んだ種類は覚えておく。「ボイスあり」に戻すと元どおり
   await page.reload(); await page.waitForTimeout(300);
-  await expect(page.locator("#exportVoice")).toHaveValue("off");
-  await page.selectOption("#exportVoice", "on");
+  await expect(page.locator("#exportOmitSum")).toHaveText("ボイスなし");
+  await page.click("#exportOmitBox summary");
+  await page.check('#exportOmitList input[data-k="voice"]');
+  await expect(page.locator("#exportOmitSum")).toHaveText("すべて入れる");
 });
 
 test("立ち絵の重ね合わせ：使う服装と顔だけを書き出し、ゲームでも顔を重ねる", async ({ page, context }) => {
@@ -510,4 +515,46 @@ test("シーン回想：書き出したゲームで、通ったラベルの場�
   await expect.poll(() => stageText(game)).toBe("告白の場面。");
   await advanceUntil(game, async () => (await game.locator(".screen .rec-cell").count()) > 0, { max: 4 }); // 次のラベル（その後）に入ったら一覧に戻る
   expect(errors).toEqual([]);
+});
+
+test("立ち絵なし版：書き出す素材で立ち絵・CG を外すと、ファイルを入れず、立ち絵は出さず CG は黒い画面になる", async ({ page, context }) => {
+  await openEditor(page);
+  await addAssets(page, [["road.png", png(32, 18, () => [120, 160, 200, 255])], ["akane_n.png", png(20, 40, () => [250, 0, 0, 255])],
+    ["akane_s.png", png(20, 40, () => [0, 250, 0, 255])], ["kiss.png", png(32, 18, () => [255, 200, 0, 255])], ["bell.wav", wav(300), "audio/wav"]]);
+  await setSources(page, "@背景 通学路\n@キャラ あかね 通常\nあかね「おはよう。」\nあかね（笑顔）「ふふ。」\n@効果音 ベル\n@背景 告白\n「……」\nおしまい。",
+    "# キャラクター\n## あかね\n### 表情\n- 通常: akane_n.png\n- 笑顔: akane_s.png\n# 背景\n- 通学路: road.png\n# CG\n- 告白: kiss.png\n# 効果音\n- ベル: bell.wav");
+  await page.click("#exportOmitBox summary");
+  await expect(page.locator("#exportOmitList label")).toHaveText([/立ち絵\s*2件/, /背景\s*1件/, /CG\s*1件/, /効果音\s*1件/]);
+  await page.uncheck('#exportOmitList input[data-k="chara"]');
+  await page.uncheck('#exportOmitList input[data-k="cg"]');
+  await expect(page.locator("#exportOmitSum")).toHaveText("立ち絵・CGなし");
+  await page.click("#tab-assets"); // 外側を押すと閉じる
+  await expect(page.locator("#exportOmitBox")).not.toHaveAttribute("open", "");
+  await expect(page.locator("#buildInfo")).toContainText("立ち絵・CGなし版で書き出します（立ち絵 2件・CG 1件を外します");
+  const out = await exportGame(page, "nochara");
+  expect(out.notice).toContain("立ち絵・CGなし版を書き出しました（立ち絵 2件・CG 1件を外しました）");
+  expect(out.notice).toContain("_立ち絵・CGなし.zip");
+  const D = gameData(out.dir);
+  expect(D.omit.sort()).toEqual(["cg", "chara"]);
+  expect(Object.keys(D.manifest).sort()).toEqual(["bell.wav", "road.png"]);
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  const requested = []; game.on("request", r => requested.push(new URL(r.url()).pathname));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  await expect.poll(() => stageText(game)).toBe("「おはよう。」");
+  await expect(game.locator("#stage .msg .name")).toHaveText("あかね"); // 名前は出す
+  expect(await game.locator("#stage .chara").count()).toBe(0); // 立ち絵は出さない
+  await game.click("#stage .msg", { force: true });
+  await expect.poll(() => stageText(game)).toBe("「ふふ。」");
+  expect(await game.locator("#stage .chara").count()).toBe(0);
+  await game.click("#stage .msg", { force: true });
+  await expect.poll(() => stageText(game)).toBe("「……」");
+  // CG は黒い画面
+  await expect.poll(() => game.evaluate(() => { const l = [...document.querySelectorAll("#stage .bgimg")].pop(); return l && l.style.backgroundImage; })).toContain("data:image/svg+xml");
+  expect(requested.filter(p => p.includes("/assets/") && !/\.(png|wav)$/.test(p))).toEqual([]);
+  expect(requested.filter(p => /akane|kiss/.test(p))).toEqual([]); // 外したファイルは読みに行かない
+  expect(errors).toEqual([]);
+  await page.click("#exportOmitBox summary");
+  await page.check('#exportOmitList input[data-k="chara"]'); await page.check('#exportOmitList input[data-k="cg"]');
 });

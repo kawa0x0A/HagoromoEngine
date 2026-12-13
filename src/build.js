@@ -55,25 +55,70 @@ const CF_HEADERS = `/assets/*
   Cache-Control: no-cache
 `;
 
-// ---- 書き出しの種類：ボイスあり・なし（ボイスを使う作品のときだけ選べる。公開先に関係なく選べる） ----
-const exportNoVoice = () => !$("#exportVoiceBox").hidden && $("#exportVoice").value === "off";
-function updateExportVoice() { $("#exportVoiceBox").hidden = !(prog && prog.nodes.some(n => n.voice)); }
-$("#exportVoice").value = store.get("hagoromo.exportVoice") === "off" ? "off" : "on";
-$("#exportVoice").addEventListener("change", () => {
-  store.set("hagoromo.exportVoice", $("#exportVoice").value);
+// ---- 書き出す素材の種類：立ち絵・背景・CG・BGM・効果音・動画・ボイスを、種類ごとに外せる（AI 不使用版・ボイスなし版など） ----
+const OMIT_KINDS = [["chara", "立ち絵"], ["bg", "背景"], ["cg", "CG"], ["bgm", "BGM"], ["se", "効果音"], ["video", "動画"], ["voice", "ボイス"]];
+const OMIT_NAME = Object.fromEntries(OMIT_KINDS);
+function loadExportOmit() {
+  try { const v = JSON.parse(store.get("hagoromo.exportOmit") || "null"); if (Array.isArray(v)) return new Set(v.filter(k => OMIT_NAME[k])); } catch (e) {}
+  return new Set(store.get("hagoromo.exportVoice") === "off" ? ["voice"] : []); // 以前の「ボイスなし」の選択を引き継ぐ
+}
+let exportOmitSel = loadExportOmit();
+// 素材のファイルがどの種類か（# キャラクター の画像は立ち絵、# CG は CG、# 背景 と @背景 に直接書いたファイルは背景）
+function assetKinds(u) {
+  const chara = new Set(), cg = new Set(), bg = new Set(), out = new Map();
+  const add = (set, p) => { p = normPath(p); if (p) set.add(p); };
+  for (const ch of Object.values(cfg.chars)) { Object.values(ch.faces || {}).forEach(p => add(chara, p)); Object.values(ch.bodies || {}).forEach(p => add(chara, p)); }
+  Object.values(cfg.cg || {}).forEach(p => add(cg, p));
+  Object.values(cfg.bg || {}).forEach(p => add(bg, p));
+  prog.nodes.forEach(n => { if (n.type === "cmd" && n.name === "bg" && n.args[0] && !(cfg.cg && n.args[0] in cfg.cg)) add(bg, bgFileOf(cfg, n.args[0])); });
+  for (const [p, k] of u.used) {
+    const t = k === "voice" || k === "bgm" || k === "se" || k === "video" ? k : k === "img" ? (chara.has(p) ? "chara" : cg.has(p) ? "cg" : bg.has(p) ? "bg" : null) : null;
+    if (t) out.set(p, t);
+  }
+  return out;
+}
+// 今の作品にある種類だけを選べるようにし、外す種類はその中から
+function exportOmit() { const u = analyzeUsage(), have = new Set(assetKinds(u).values()); return new Set([...exportOmitSel].filter(k => have.has(k))); }
+const omitLabel = omit => OMIT_KINDS.filter(([k]) => omit.has(k)).map(([, n]) => n).join("・") + "なし";
+function updateExportOmit() {
+  const box = $("#exportOmitBox"); if (!prog) return;
+  const kinds = assetKinds(analyzeUsage()), count = {};
+  for (const [p, t] of kinds) if (resolveFile(p)) count[t] = (count[t] || 0) + 1; // 読み込んだファイルだけを数える
+  box.hidden = !Object.keys(count).length;
+  const omit = new Set([...exportOmitSel].filter(k => count[k]));
+  $("#exportOmitSum").textContent = omit.size ? omitLabel(omit) : "すべて入れる";
+  const html = OMIT_KINDS.filter(([k]) => count[k]).map(([k, n]) => `<label><input type="checkbox" data-k="${k}"${omit.has(k) ? "" : " checked"}> ${n}<span class="sub">${count[k]}件</span></label>`).join("");
+  const list = $("#exportOmitList");
+  if (list.dataset.html !== html) { list.dataset.html = html; list.innerHTML = html; }
+}
+$("#exportOmitList").addEventListener("change", e => {
+  const k = e.target.dataset.k; if (!k) return;
+  if (e.target.checked) exportOmitSel.delete(k); else exportOmitSel.add(k);
+  store.set("hagoromo.exportOmit", JSON.stringify([...exportOmitSel]));
+  updateExportOmit();
   if (activeTab === "assets") renderBuildInfo();
   if ($("#liveBuild").checked) openLiveBuild(); // 「書き出しと同じ構成」のプレビューも合わせる
 });
-// ボイスなし版では、ボイスのファイルを書き出す素材から外す
-function exportUsage(noVoice) {
+// ヘッダーが横にスクロールする狭い画面でも切れないように、開いたときに画面に対して置く
+$("#exportOmitBox").addEventListener("toggle", e => {
+  const d = e.currentTarget; if (!d.open) return;
+  const r = d.querySelector("summary").getBoundingClientRect(), pop = d.querySelector(".omitpop");
+  const w = pop.offsetWidth;
+  pop.style.top = Math.round(r.bottom + 4) + "px"; pop.style.left = Math.round(Math.max(8, Math.min(r.right - w, innerWidth - w - 8))) + "px";
+});
+document.addEventListener("click", e => { const d = $("#exportOmitBox"); if (d.open && !d.contains(e.target)) d.open = false; });
+// 外す種類のファイルを、書き出す素材から外す（ほかの種類でも使っているファイルは残る）
+function exportUsage(omit) {
   const u = analyzeUsage();
-  if (!noVoice) return u;
-  const used = new Map([...u.used].filter(([, k]) => k !== "voice"));
-  return { ...u, used, missing: u.missing.filter(p => used.has(p)), voiceCut: u.used.size - used.size };
+  if (!omit.size) return { ...u, omit, cut: {}, omitPaths: [] };
+  const kinds = assetKinds(u), cut = {}, omitPaths = [];
+  const used = new Map([...u.used].filter(([p]) => { const t = kinds.get(p); if (t && omit.has(t)) { cut[t] = (cut[t] || 0) + 1; omitPaths.push(p); return false; } return true; }));
+  return { ...u, used, missing: u.missing.filter(p => used.has(p)), omit, cut, omitPaths, voiceCut: cut.voice || 0 };
 }
-// ボイスなし版：ボイスの機能を外す
-function applyExportMode(det, noVoice) {
-  if (noVoice && det.on.has("voice")) { det.on.delete("voice"); det.why.voice = "ボイスなし版で書き出す（書き出しの「ボイスなし」）"; det.voiceCut = true; }
+const cutText = u => OMIT_KINDS.filter(([k]) => u.cut[k]).map(([k, n]) => `${n} ${u.cut[k]}件`).join("・");
+// ボイスなし：ボイスの機能を外す
+function applyExportMode(det, omit) {
+  if (omit.has("voice") && det.on.has("voice")) { det.on.delete("voice"); det.why.voice = "ボイスを外して書き出す（書き出す素材の「ボイス」）"; det.voiceCut = true; }
   return det;
 }
 
@@ -267,10 +312,10 @@ ${report ? `<div class="sheet" id="sheet" hidden><div class="sheet-box"><h2>${T(
 }
 
 // 今のエディタの内容から、書き出すときと同じものを作る（素材は zip 用の名前にするかを選べる）
-async function makeBuild({ hashNames, noVoice = exportNoVoice() }) {
+async function makeBuild({ hashNames, omit = exportOmit() }) {
   compile();
-  const u = exportUsage(noVoice);
-  const det = applyExportMode(detectFeatures(prog, cfg, u), noVoice);
+  const u = exportUsage(omit), noVoice = omit.has("voice");
+  const det = applyExportMode(detectFeatures(prog, cfg, u), omit);
   const manifest = {}, files = new Map(), named = new Map();
   const hashName = async (blob, p) => {
     const h = new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()));
@@ -305,10 +350,11 @@ async function makeBuild({ hashNames, noVoice = exportNoVoice() }) {
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
     title, scenario: scnText(), config: edC.value, manifest };
   if (noVoice) data.noVoice = true;
+  if (omit.size) { data.omit = [...omit]; data.omitPaths = u.omitPaths; }
   // 複数のファイルに分けた作品は、エディタに読み込み直せるようにファイルごとの中身も入れる（ゲームはつなげた scenario を使う）
   if (scnMulti()) data.files = scnOrdered().map(fi => ({ name: SCN.files[fi].name, text: SCN.files[fi].text }));
   const built = await buildPlayerHtml(data, det.on, { minify: cfg.settings.minify });
-  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, noVoice };
+  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, omit };
 }
 
 async function exportGame() {
@@ -321,7 +367,7 @@ async function exportGame() {
     zip.file("index.html", b.html);
     if (cfg.settings.host === "cloudflare") zip.file("_headers", CF_HEADERS);
     const blob = await zip.generateAsync({ type: "blob", compression: "DEFLATE" });
-    const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + (b.noVoice ? "_ボイスなし" : "") + ".zip";
+    const fname = (b.title.replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "novel") + (b.omit.size ? "_" + omitLabel(b.omit) : "") + ".zip";
     const dl = await getDownloads();
     if (dl) await dl.save({ filename: fname, data: blob });
     else {
@@ -333,7 +379,7 @@ async function exportGame() {
     const fontNote = !fi ? "" : fi.error ? `。フォントを絞り込めなかったため、そのまま入れました（${fi.error}）` : `。フォントは ${fi.chars}文字に絞って ${mb(fi.orig)} → ${mb(fi.size)}`;
     const hc = hostCheck(cfg.settings.host, b.u);
     if (hc && hc.problems.length) { notify(`書き出しましたが、${hc.host.name} にはこのままでは上げられません：${hc.problems.join("。")}`, "err"); return; }
-    notify(`${b.noVoice ? `ボイスなし版を書き出しました（ボイス ${b.u.voiceCut}件を外しました）` : "書き出しました"}${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
+    notify(`${b.omit.size ? `${omitLabel(b.omit)}版を書き出しました（${cutText(b.u)}を外しました）` : "書き出しました"}${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
       (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote);
   } catch (e) {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
@@ -348,7 +394,7 @@ async function renderBuildInfo() {
   const box = $("#buildInfo"); if (!box) return;
   const seq = ++buildInfoSeq;
   try {
-    const noVoice = exportNoVoice(), u = exportUsage(noVoice), det = applyExportMode(detectFeatures(prog, cfg, u), noVoice);
+    const omit = exportOmit(), u = exportUsage(omit), det = applyExportMode(detectFeatures(prog, cfg, u), omit);
     const all = new Set(Object.keys(FEATURES));
     const [full, cut] = [stripFeatures($("#hagoromo-engine-src").textContent, all), stripFeatures($("#hagoromo-engine-src").textContent, det.on)];
     const rows = Object.entries(FEATURES).map(([k, name]) => `<tr class="${det.on.has(k) ? "" : "off"}"><td>${det.on.has(k) ? "入れる" : "外す"}</td><td>${esc(name)}</td><td class="sub2">${det.on.has(k) ? esc(det.why[k]) : "使っていません"}</td></tr>`).join("");
@@ -358,7 +404,7 @@ async function renderBuildInfo() {
         if (!hc) return `<p class="sub">公開先は決めていません。<code># 設定</code> に <code>- 公開先: itch</code> か <code>- 公開先: cloudflare</code> と書くと、その場所のファイル数・大きさの上限を確かめます。</p>`;
         return `<p class="${hc.problems.length ? "host-ng" : "sub"}">公開先：${hc.host.name}（${hc.count.toLocaleString()}ファイル・素材 ${mb(hc.total)}）。${hc.problems.length ? "上限を超えています：" + hc.problems.map(esc).join("。") : "上限の内に収まっています。"}${esc(hc.host.note)}。</p>`;
       })()}
-      ${noVoice ? `<p class="sub">ボイスなし版で書き出します（ボイス ${u.voiceCut}件と再生の仕組みを外します）。ヘッダーの「ボイスあり」で元に戻せます。</p>` : ""}
+      ${omit.size ? `<p class="sub">${omitLabel(omit)}版で書き出します（${cutText(u)}を外します${omit.has("voice") ? "。ボイスは再生の仕組みも外します" : ""}）。外した背景・CG は黒い画面になり、立ち絵は出さず、音と動画は鳴らしません。ヘッダーの「ゲームを書き出す」の左で元に戻せます。</p>` : ""}
       <p class="sub" id="buildSize">エンジン本体（スクリプト）: ${mb(byteLen(cut))}（全機能では ${mb(byteLen(full))}）${cfg.settings.minify ? "・書き出し時にさらに圧縮します" : ""}</p>`;
     const [gc, gf] = await Promise.all([gzipLen(cut), gzipLen(full)]);
     if (seq === buildInfoSeq && gc != null) $("#buildSize").textContent += `。通信時の圧縮後はおよそ ${mb(gc)}（全機能では ${mb(gf)}）`;
