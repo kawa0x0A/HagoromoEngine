@@ -67,7 +67,7 @@ let exportOmitSel = loadExportOmit();
 function assetKinds(u) {
   const chara = new Set(), cg = new Set(), bg = new Set(), out = new Map();
   const add = (set, p) => { p = normPath(p); if (p) set.add(p); };
-  for (const ch of Object.values(cfg.chars)) { Object.values(ch.faces || {}).forEach(p => add(chara, p)); Object.values(ch.bodies || {}).forEach(p => add(chara, p)); }
+  for (const ch of Object.values(cfg.chars)) { Object.values(ch.faces || {}).forEach(p => add(chara, p)); Object.values(ch.bodies || {}).forEach(p => add(chara, p)); [ch.front, ch.restore].forEach(o => o && add(chara, o.path)); }
   Object.values(cfg.cg || {}).forEach(p => add(cg, p));
   Object.values(cfg.bg || {}).forEach(p => add(bg, p));
   prog.nodes.forEach(n => { if (n.type === "cmd" && n.name === "bg" && n.args[0] && !(cfg.cg && n.args[0] in cfg.cg)) add(bg, bgFileOf(cfg, n.args[0])); });

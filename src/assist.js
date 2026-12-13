@@ -246,7 +246,7 @@ function configCompletions(before, above, N, words, at) {
     const ck = CHARKEY[key.toLowerCase()];
     if (ck === "pos") return vals(POSV);
     if (ck === "default") return vals(((c.chars || {})[X.cur] || { order: [] }).order);
-    if (ck !== "body") return null;
+    if (ck !== "body" && ck !== "front" && ck !== "restore") return null;
   }
   if (["settings", "voice", "proof", "texts", "scenarios", "scenes", "recalls", "animes", "screens"].includes(X.sec)) return null;
   // 素材のファイル（背景・BGM・CG・表情など）

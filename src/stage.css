@@ -18,6 +18,7 @@
 .chara img { height: 100%; width: auto; display: block; pointer-events: none; }
 /*#if parts*/
 .chara img.face { position: absolute; height: auto; }
+.chara img.over { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
 /*#end*/
 .chara.pos-left { left: 24%; } .chara.pos-center { left: 50%; } .chara.pos-right { left: 76%; }
 .stage.portrait .chara.pos-left { left: 28%; } .stage.portrait .chara.pos-right { left: 72%; }

@@ -127,7 +127,7 @@ python3 tools/assemble.py   # src/ から index.html を作り直す
 | `src/files.js` | シナリオのファイル（複数のファイルをつなげる、行の場所の変換） |
 | `src/build.js` | 書き出し（機能の判定、フォントの絞り込み、zip の作成） |
 | `src/voice.js` | ボイス ID の付与、収録台本の書き出し |
-| `src/parts.js` | 立ち絵の重ね合わせの見本と、顔の位置合わせ |
+| `src/parts.js` | 立ち絵の重ね合わせの見本と、顔の位置合わせ、表情差分ツールの manifest.json からの登録 |
 | `src/link.js` | 端末とつなぐ（WebRTC で作品を送り合う・QR コード） |
 | `src/testview.js` | 素材の画像を立ち絵として試しに表示する・音を試しに鳴らす |
 | `src/media.js` | 音声と動画の診断 |

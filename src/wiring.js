@@ -132,7 +132,7 @@ function analyzeUsage() {
   Object.values(cfg.bg).forEach(add); Object.values(cfg.bgm).forEach(add); Object.values(cfg.videos).forEach(add); Object.values(cfg.se).forEach(add); Object.values(cfg.images).forEach(add); Object.values(cfg.cg).forEach(add);
   Object.keys(cfg.screens).forEach(n => screenAssets(cfg, n).forEach(a => add(a.path)));
   uiAssets(cfg).forEach(a => add(a.path));
-  Object.values(cfg.chars).forEach(c => { Object.values(c.faces).forEach(add); Object.values(c.bodies).forEach(add); });
+  Object.values(cfg.chars).forEach(c => { Object.values(c.faces).forEach(add); Object.values(c.bodies).forEach(add); [c.front, c.restore].forEach(o => o && add(o.path)); });
   const unusedDeclared = [...declared].filter(p => !used.has(p));
   const usedFiles = new Set([...used.keys()].map(resolveFile).filter(Boolean));
   const loadedFiles = new Set([...assets.values()].map(a => a.file));

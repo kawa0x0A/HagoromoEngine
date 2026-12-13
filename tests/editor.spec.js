@@ -527,6 +527,64 @@ test("立ち絵の重ね合わせ：体＋顔、顔だけの切り替え、服�
   expect(errors).toEqual([]);
 });
 
+test("表情差分ツールの重ね方：manifest.json から登録、下地→表情→前髪→復元、表情ごとの位置", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  const W = 200, H = 400, clear = [0, 0, 0, 0];
+  const manifest = { format: "hagoromo-diff", version: 2, width: W, height: H, base: "base.png",
+    layers: { mode: "seethrough", under: "layers/under.png", over: ["layers/front_hair.png", "layers/restore.png"] },
+    expressions: [
+      { name: "smile", full: "expressions/smile.png", part: { file: "parts/expression_smile.png", x: 70, y: 50, w: 40, h: 40 } },
+      { name: "neutral", original: true, full: "expressions/neutral.png", part: { file: "parts/expression_neutral.png", x: 80, y: 40, w: 40, h: 40 } }],
+    outfits: [{ name: "casual", full: "outfits/casual.png", under: "outfits/under/casual.png" }], combinations: [] };
+  await addAssets(page, [["under.png", png(W, H, () => [60, 80, 160, 255])], ["casual.png", png(W, H, () => [160, 120, 60, 255])],
+    ["front_hair.png", png(W, H, (x, y) => y < 20 ? [20, 20, 20, 255] : clear)], ["restore.png", png(W, H, (x, y) => y >= H - 10 ? [200, 200, 0, 255] : clear)],
+    ["expression_neutral.png", png(40, 40, () => [250, 220, 200, 255])], ["expression_smile.png", png(40, 40, () => [255, 180, 180, 255])],
+    ["manifest.json", Buffer.from(JSON.stringify(manifest)), "application/json"]]);
+  await setSources(page, "@キャラ あかね\nあかね「通常」\nあかね(smile)「笑」\n@キャラ あかね casual\nあかね「私服」",
+    "# 設定\n- タイトル: てすと\n\n# キャラクター\n\n## あかね\n- 色: #e8707e\n- 体: old.png\n### 表情\n- 通常: old_face.png\n\n# 背景\n");
+  // 素材タブで manifest.json から登録（同じ名前のキャラは置き換え、色の行は残す）
+  await page.click("#tab-assets");
+  const imp = page.locator("#diffImport .diff-imp");
+  await expect(imp).toContainText("See-through レイヤー・表情 2・衣装 1");
+  await expect(imp).toContainText("ひとつ上のフォルダごと");
+  await imp.locator(".diff-name").fill("あかね");
+  await expect(imp.locator(".diff-reg")).toHaveText("「あかね」を置き換える");
+  await imp.locator(".diff-reg").click();
+  await expect.poll(() => page.inputValue("#src-config")).toBe("# 設定\n- タイトル: てすと\n\n# キャラクター\n\n## あかね\n- 色: #e8707e\n- 下地: layers/under.png\n- 前髪: layers/front_hair.png\n- 復元: layers/restore.png\n"
+    + "### 服装\n- casual: outfits/under/casual.png\n### 表情\n- neutral: parts/expression_neutral.png 横=80 縦=40\n- smile: parts/expression_smile.png 横=70 縦=50\n\n# 背景\n");
+  await page.waitForTimeout(700);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  // 見本：前髪・復元も重ね、表情ごとの位置を使う。ドラッグするとその表情の行が変わる
+  const view = page.locator('#partsInfo .parts[data-char="あかね"]');
+  await expect(view.locator("img.over")).toHaveCount(2);
+  await expect(view.locator(".parts-xy")).toHaveText("横 80・縦 40");
+  await view.locator('select[data-k="face"]').selectOption("smile");
+  await expect(view.locator(".parts-xy")).toHaveText("横 70・縦 50");
+  await view.locator("img.face").focus(); await page.keyboard.press("ArrowRight");
+  await expect.poll(() => page.inputValue("#src-config")).toContain("- smile: parts/expression_smile.png 横=71 縦=50");
+  expect(await page.inputValue("#src-config")).toContain("- neutral: parts/expression_neutral.png 横=80 縦=40");
+
+  // 画面：下地 → 表情 → 前髪 → 復元 の順に重なる
+  const look = () => page.evaluate(() => {
+    const el = document.querySelector("#stage .chara"); if (!el) return null;
+    const name = img => { const c = document.createElement("canvas"); c.width = c.height = 1; const g = c.getContext("2d"); g.drawImage(img, img.naturalWidth / 2, img.naturalHeight / 2, 1, 1, 0, 0, 1, 1);
+      const k = [...g.getImageData(0, 0, 1, 1).data.slice(0, 3)].join(",");
+      if (img.naturalHeight === 400 && k === "0,0,0") { const c2 = document.createElement("canvas"); c2.width = c2.height = 1; const g2 = c2.getContext("2d"); g2.drawImage(img, 100, 5, 1, 1, 0, 0, 1, 1); return g2.getImageData(0, 0, 1, 1).data[3] ? "front_hair" : "restore"; }
+      return { "60,80,160": "under", "160,120,60": "casual", "250,220,200": "neutral", "255,180,180": "smile" }[k] || k; };
+    const imgs = [...el.querySelectorAll("img")].filter(i => !i.hidden && i.style.display !== "none");
+    const f = el.querySelector("img.face");
+    return { order: imgs.map(name), pos: f ? [f.style.left, f.style.top] : null };
+  });
+  await page.click("#playTop");
+  await expect.poll(look).toEqual({ order: ["under", "neutral", "front_hair", "restore"], pos: ["40%", "10%"] });
+  await advanceUntil(page, async () => (await stageText(page)).includes("笑"), { max: 4 });
+  await expect.poll(look).toEqual({ order: ["under", "smile", "front_hair", "restore"], pos: ["35.5%", "12.5%"] });
+  await advanceUntil(page, async () => (await stageText(page)).includes("私服"), { max: 4 });
+  await expect.poll(look).toEqual({ order: ["casual", "smile", "front_hair", "restore"], pos: ["35.5%", "12.5%"] });
+  expect(errors).toEqual([]);
+});
+
 test("BGM のループ位置・動画（飛ばす／飛ばせない）・音声と動画の診断", async ({ page }) => {
   const errors = await openEditor(page);
   await page.uncheck("#autoPreview");

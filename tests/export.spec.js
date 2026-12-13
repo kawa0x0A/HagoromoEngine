@@ -333,6 +333,36 @@ test("立ち絵の重ね合わせ：使う服装と顔だけを書き出し、�
   expect(errors).toEqual([]);
 });
 
+test("表情差分ツールの重ね方：前髪・復元も書き出し、「なし」の表情は下地の顔のまま", async ({ page, context }) => {
+  await openEditor(page);
+  const clear = [0, 0, 0, 0];
+  await addAssets(page, [["base.png", png(200, 400, () => [60, 80, 160, 255])], ["front_hair.png", png(200, 400, (x, y) => y < 20 ? [20, 20, 20, 255] : clear)],
+    ["restore.png", png(200, 400, (x, y) => y >= 390 ? [200, 200, 0, 255] : clear)], ["expression_smile.png", png(40, 40, () => [255, 180, 180, 255])]]);
+  await setSources(page, "あかね「おはよう」\nあかね(smile)「ふふ」\nおしまい。",
+    "# キャラクター\n## あかね\n- 下地: base.png\n- 前髪: front_hair.png\n- 復元: restore.png\n### 表情\n- neutral: なし\n- smile: expression_smile.png 横=70 縦=50");
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#exportOmitBox summary");
+  await expect(page.locator("#exportOmitList label")).toHaveText([/立ち絵\s*4件/]);
+  await page.click("#exportOmitBox summary");
+  // 通常モードの manifest からは「なし」の表情を作る
+  const block = await page.evaluate(() => diffConfigBlock({ format: "hagoromo-diff", version: 1, base: "base.png",
+    expressions: [{ name: "smile", full: "expressions/smile.png", part: { file: "parts/expression_smile.png", x: 70, y: 50 } }], outfits: [{ name: "casual", full: "outfits/casual.png" }] }, "akane", "あかね"));
+  expect(block).toBe("## あかね\n- 下地: akane/base.png\n### 服装\n- casual: akane/outfits/casual.png\n### 表情\n- neutral: なし\n- smile: akane/parts/expression_smile.png 横=70 縦=50");
+  const out = await exportGame(page, "diff");
+  const D = gameData(out.dir);
+  expect(Object.keys(D.manifest).sort()).toEqual(["base.png", "expression_smile.png", "front_hair.png", "restore.png"]);
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  const classes = () => game.locator(".chara img").evaluateAll(a => a.filter(i => !i.hidden && i.style.display !== "none").map(i => i.className));
+  await expect.poll(classes).toEqual(["body", "over", "over"]);
+  await advanceUntil(game, async () => (await stageText(game)).includes("ふふ"), { max: 4 });
+  await expect.poll(classes).toEqual(["body", "face", "over", "over"]);
+  expect(await game.locator(".chara img.face").evaluate(f => [f.style.left, f.style.top])).toEqual(["35%", "12.5%"]);
+  expect(errors).toEqual([]);
+});
+
 test("動画と BGM のループ：書き出したゲームで流れ、動画はオフライン用のダウンロードから外せる", async ({ page, context }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", dummyPng(600000)], ["loop.wav", wav(2000), "audio/wav"], ["clip.webm", media("clip.webm"), "video/webm"]]);

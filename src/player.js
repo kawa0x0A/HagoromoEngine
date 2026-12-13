@@ -38,7 +38,7 @@ const costumeOf = (ch, costume) => costume != null && Object.prototype.hasOwnPro
 function charaFiles(ch, face, costume) {
   if (!ch) return [];
   const f = ch.faces[face || ch.def || ch.order[0]];
-  return hasBody(ch) ? [ch.bodies[costumeOf(ch, costume)], f] : [f];
+  return hasBody(ch) ? [ch.bodies[costumeOf(ch, costume)], f, ch.front && ch.front.path, ch.restore && ch.restore.path].filter(Boolean) : [f];
 }
 function cmdAssets(c, cfg, out) {
   const a0 = c.args[0];
@@ -1179,18 +1179,24 @@ class Player {
     if (face2 && !c.ph) {
       await Promise.all([c.img.decode(), face2.decode()].map(p => p.catch(() => {})));
       if (gen !== this.tok) return;
-      const W = c.img.naturalWidth || 1, H = c.img.naturalHeight || 1, xy = def.bodyPos[costume] || def.facePos;
+      const W = c.img.naturalWidth || 1, H = c.img.naturalHeight || 1, xy = (def.faceXY && def.faceXY[face]) || def.bodyPos[costume] || def.facePos;
       const same = !xy || (face2.naturalWidth === W && face2.naturalHeight === H);
       Object.assign(face2.style, same ? { left: "0", top: "0", width: "100%" }
         : { left: (xy.x / W * 100) + "%", top: (xy.y / H * 100) + "%", width: (face2.naturalWidth / W * 100) + "%" });
       const old = c.faceImg, ms = old && fade !== 0 ? this.T(160) : 0;
-      c.el.append(face2); c.faceImg = face2;
+      c.el.insertBefore(face2, (c.overs && c.overs[0]) || null); c.faceImg = face2; // 前髪・復元より下に入れる
       if (old && ms) {
         face2.style.opacity = 0; face2.getBoundingClientRect();
         face2.style.transition = `opacity ${ms}ms ease`; face2.style.opacity = 1;
         setTimeout(() => old.remove(), ms + 30);
       } else if (old) old.remove();
     } else if (newFace && !face2 && c.faceImg) { c.faceImg.remove(); c.faceImg = null; }
+    // 前髪・復元：表情の上に重ねる（下地と同じ大きさの画像。キャラごとに1回だけ作る）
+    if (!c.ph && !c.overs && (def.front || def.restore)) {
+      const urls = await Promise.all([def.front, def.restore].filter(Boolean).map(o => this.url(o.path)));
+      if (gen !== this.tok) return;
+      c.overs = urls.filter(Boolean).map(u => { const im = Object.assign(new Image(), { alt: "", className: "over", src: u }); c.el.append(im); return im; });
+    }
     c.face = face; c.costume = costume;
     this.placeChara(c, pos);
     await this.charaIn(c, fade);

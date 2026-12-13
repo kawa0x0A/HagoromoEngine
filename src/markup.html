@@ -7,7 +7,7 @@
   <label class="btn hide-narrow" for="assetDir" title="素材フォルダを丸ごと読み込みます（PC向け）">フォルダを読み込む</label>
   <input class="file-in" type="file" id="assetDir" webkitdirectory multiple>
   <label class="btn" for="assetFiles"><span>素材<span class="hide-narrow">ファイル</span>を追加</span></label>
-  <input class="file-in" type="file" id="assetFiles" multiple accept="image/*,audio/*,video/*">
+  <input class="file-in" type="file" id="assetFiles" multiple accept="image/*,audio/*,video/*,.json">
   <label class="layout-sel" title="エディタとプレビューの並べ方"><span>配置</span><select id="layoutSel" aria-label="画面の配置">
     <option value="auto">自動</option><option value="cols">左右</option><option value="rows">上下</option><option value="editor">エディタだけ</option><option value="preview">プレビューだけ</option>
   </select></label>
@@ -125,6 +125,16 @@
 - 私服: chara/akane_casual.webp
 ### 表情
 - 通常: chara/akane_face_normal.webp</code></pre>
+      <h3>表情差分ツールの立ち絵（下地・表情・前髪・復元）</h3>
+      <p>表情差分ツール（Hagoromo Diff）の See-through レイヤーモードの出力は、下地 → 表情 → 前髪 → 復元 の順に重ねます。出力フォルダを（ひとつ上のフォルダごと）読み込むと、「素材」タブの「立ち絵の重ね合わせ」に <code>manifest.json</code> が出るので、キャラ名を入れて「config.md に登録」を押すと次のように書き込みます。</p>
+      <pre><code>## あかね
+- 下地: akane/layers/under.png
+- 前髪: akane/layers/front_hair.png
+- 復元: akane/layers/restore.png
+### 表情
+- neutral: akane/parts/expression_neutral.png 横=340 縦=180
+- smile: akane/parts/expression_smile.png 横=338 縦=176</code></pre>
+      <p>表情の後ろの <code>横=… 縦=…</code> は、その表情だけの顔の位置です。<code>- 通常: なし</code> と書くと顔を重ねず、下地の顔のままにします（通常モードの出力の <code>base.png</code> を下地にするとき）。<code>下地</code> は <code>体</code> と同じ意味です。</p>
       <h3>レイヤー演出</h3>
       <p>画像を自由に置いて、位置・大きさ・回転・透明度・合成方法を変えられます。<code>時間=</code> を付けるとその時間をかけて変化します。</p>
       <div class="tw"><table>

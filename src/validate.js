@@ -53,7 +53,9 @@ function validate(prog, cfg) {
   // 立ち絵の重ね合わせ：服装と表情の名前が重なると、@キャラ でどちらの意味か決められない
   for (const [name, ch] of Object.entries(cfg.chars)) {
     for (const k of ch.costumes) if (k && k in ch.faces) P.push({ file: "config", line: ch.bodyLines[k], level: "warn", msg: `${name}の服装「${k}」が表情の名前と同じです（@キャラ では服装として扱います）` });
-    if (!hasBody(ch) && ch.facePos) P.push({ file: "config", line: ch.facePos.line, level: "warn", msg: `${name}には「体」がないため、顔の位置は使われません` });
+    for (const o of [ch.front, ch.restore]) if (o && !hasBody(ch)) P.push({ file: "config", line: o.line, level: "warn", msg: `${name}には「下地」（体）がないため、前髪・復元は重ねません` });
+    if (!hasBody(ch) && Object.keys(ch.faceXY || {}).length) P.push({ file: "config", line: ch.faceLines[Object.keys(ch.faceXY)[0]], level: "warn", msg: `${name}には「下地」（体）がないため、表情の位置は使われません` });
+    if (!hasBody(ch) && ch.facePos) P.push({ file: "config", line: ch.facePos.line, level: "warn", msg: `${name}には「下地」（体）がないため、顔の位置は使われません` });
   }
   // 原稿：かっこの対応、たどり着けないラベル
   const PAIRS = [["「", "」"], ["『", "』"], ["（", "）"]];

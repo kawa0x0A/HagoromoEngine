@@ -154,7 +154,9 @@ function tr(cfg, key, args) {
   return s;
 }
 const CHARKEY = { "色": "color", color: "color", "位置": "pos", pos: "pos", "既定": "default", default: "default",
-  "表示名": "display", display: "display", "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos" };
+  "表示名": "display", display: "display", "体": "body", body: "body", "顔の位置": "facepos", "face-pos": "facepos", facepos: "facepos",
+  // 表情差分ツール（Hagoromo Diff）の重ね方：下地（体）→ 表情 → 前髪 → 復元
+  "下地": "body", under: "body", "前髪": "front", "front-hair": "front", front_hair: "front", fronthair: "front", "復元": "restore", restore: "restore" };
 // BGM のループ位置と、時刻（秒・分:秒）
 const RE_LOOP = /\s*(?:ループ|loop)\s*[=＝]\s*([\d.:：]+)(?:\s*[-~〜～]\s*([\d.:：]+))?/i;
 function parseTime(t) {
@@ -451,7 +453,7 @@ function parseConfig(src) {
     }
     if ((m = s.match(/^##\s+(.+)$/))) {
       cur = m[1].trim(); sub = null;
-      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {} };
+      if (sec === "chars") cfg.chars[cur] = { color: null, pos: null, def: null, faces: {}, order: [], line, bodies: {}, costumes: [], bodyPos: {}, facePos: null, bodyLines: {}, faceXY: {}, faceLines: {}, front: null, restore: null };
       if (sec === "scenes") cfg.scenes[cur] = [];
       if (sec === "animes") {
         // 見出しに（くりかえし）を付けると、ずっと繰り返す
@@ -563,11 +565,17 @@ function parseConfig(src) {
         const xy = parseXY(v);
         if (xy) c.facePos = { ...xy, line }; else cfg.problems.push({ file: "config", line, level: "warn", msg: "顔の位置は「横=412 縦=180」の形で書いてください" });
       }
+      else if (sub !== "faces" && (pk === "front" || pk === "restore")) c[pk] = { path: v, line }; // 表情の上に重ねる（前髪 → 復元の順）
       else if (sub !== "faces" && pk === "display") c.display = v;
       else if (sub !== "faces" && pk === "color") c.color = v;
       else if (sub !== "faces" && pk === "pos") c.pos = POS[v] || null;
       else if (sub !== "faces" && pk === "default") c.def = v;
-      else { c.faces[k] = v; c.order.push(k); }
+      else {
+        // 表情：後ろに 横=… 縦=… を書くと、この表情だけ置く位置を変えられる。「なし」は顔を重ねない（下地の顔のまま）
+        const path = v.split(/\s+/)[0], xy = parseXY(v.slice(path.length));
+        c.faces[k] = /^(なし|none)$/i.test(v) ? "" : xy ? path : v; c.faceLines[k] = line; if (xy) c.faceXY[k] = xy;
+        if (!c.order.includes(k)) c.order.push(k);
+      }
     } else if (sec === "bgm") {
       // - 日常: bgm/daily.m4a ループ=12.5-95.3（イントロのあと、この区間を繰り返す。秒か 分:秒）
       const lm = v.match(RE_LOOP);

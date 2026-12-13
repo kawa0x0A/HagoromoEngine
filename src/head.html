@@ -221,6 +221,9 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
 .parts-box img.face { position: absolute; height: auto; cursor: move; outline: 1px dashed var(--accent); outline-offset: 0; touch-action: none; user-select: none; }
 .parts-box img.face.fixed { cursor: default; outline: 0; }
 .parts-box img.face:focus-visible { outline: 2px solid var(--accent); }
+.parts-box img.over { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+.diff-imp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 10px; }
+.diff-imp .warn { color: var(--warn, #c60); }
 .otable .lbl { margin-right: 4px; }
 
 /* 構成・素材・書き方：残りの高さに収めてスクロールする（中身が長くても、タブやファイルの欄を押し縮めない） */
