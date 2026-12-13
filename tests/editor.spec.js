@@ -1780,3 +1780,39 @@ test("素材を外す：使っていない素材を1件ずつ・まとめて外�
   await expect(page.locator("#assetCount")).toHaveText(/素材 0件/);
   expect(errors).toEqual([]);
 });
+
+test("画像を試しに表示：読み込んだ画像を立ち絵としてプレビューに出し、元の大きさと表示の倍率を出す", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["tall.png", png(100, 400, () => [200, 60, 60, 255])], ["big.png", png(600, 1200, () => [60, 60, 200, 255])],
+    ["room.png", png(64, 36, () => [90, 90, 90, 255])]]);
+  await setSources(page, "@背景 部屋\n@キャラ あかね\nあかね「やあ」", "# キャラクター\n## あかね\n### 表情\n- 通常: tall.png\n# 背景\n- 部屋: room.png");
+  await page.click("#playTop");
+  await expect.poll(() => stageText(page)).toBe("「やあ」");
+  await page.click("#tab-assets");
+  await page.selectOption("#tvA", "big.png");
+  await page.selectOption("#tvB", "tall.png"); await page.selectOption("#tvBpos", "left");
+  await page.selectOption("#tvBg", "room.png");
+  await page.click("#tvShow");
+  await expect(page.locator("#stage .chara[data-test]")).toHaveCount(2);
+  await expect(page.locator("#stage .chara.pos-center[data-test='big.png']")).toHaveCount(1);
+  await expect(page.locator("#stage .chara.pos-left[data-test='tall.png']")).toHaveCount(1);
+  await expect(page.locator("#stage .msg .name")).toHaveText("試し表示");
+  // 1920×1080 の画面では高さ 972px：1200px の画像は 0.81倍、400px の画像は引き伸ばし
+  await expect(page.locator("#tvInfo")).toContainText("big.png：元 600×1200px → 1920×1080 の画面で 486×972px（0.81倍）");
+  await expect(page.locator("#tvInfo")).toContainText("元の画像より大きく引き伸ばしています");
+  // 試し表示の間に選び直すと、すぐ出し直す。メッセージ枠を消せる
+  await page.selectOption("#tvB", "");
+  await page.uncheck("#tvMsg");
+  await expect(page.locator("#stage .chara[data-test]")).toHaveCount(1);
+  await expect(page.locator("#stage .msg")).toHaveClass(/gone/);
+  // 再生に戻す
+  await page.click("#tvBack");
+  await expect.poll(() => stageText(page)).toBe("「やあ」");
+  await expect(page.locator("#stage .chara[data-test]")).toHaveCount(0);
+  // 一覧のファイル名を押しても出せる
+  await page.locator("#ed-assets code.tvl", { hasText: "tall.png" }).first().click();
+  await expect(page.locator("#stage .chara[data-test='tall.png']")).toHaveCount(1);
+  expect(await page.inputValue("#tvA")).toBe("tall.png");
+  expect(errors).toEqual([]);
+});

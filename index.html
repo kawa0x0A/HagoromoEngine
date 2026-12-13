@@ -193,6 +193,9 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .mtable tr.m-tips td { border-top: 0; padding-top: 0; }
 .mtable li.warn { color: var(--warn); }
 .mtable li.info { color: var(--muted); }
+code.tvl { cursor: pointer; text-decoration: underline dotted; }
+.tv #tvInfo div { margin-top: 4px; }
+.tv select { max-width: 16em; }
 .parts { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
 .parts .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .parts select { height: 28px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); }
@@ -1160,7 +1163,7 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
       <p><b>素材の種類を外す（立ち絵なし版・ボイスなし版など）</b>：「ゲームを書き出す」の左の「書き出す素材」で、立ち絵・背景・CG・BGM・効果音・動画・ボイスのうち、入れる種類を選べます。チェックを外した種類はファイルを入れず、ゲームも読みに行きません。立ち絵は出さず、背景・CG は黒い画面になり、音と動画は鳴らしません（ボイスは再生の仕組みも外します）。生成AIで作った立ち絵を外した版を配布するときなどに使えます。zip の名前に <code>_立ち絵なし</code> のように外した種類が付きます。シナリオはそのままで、どの組み合わせの版も書き出せます。プレビュー欄の「書き出しと同じ構成」で、その版の見え方を確かめられます。</p>
-      <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
+      <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。同じタブの「画像を試しに表示」では、読み込んだ画像をシナリオを書き換えずにプレビューへ立ち絵として出し（2枚まで・背景とメッセージ枠つき）、元の大きさと画面に出したときの大きさ・倍率を確かめられます。一覧の画像のファイル名を押しても出せます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
       <h3>公開先</h3>
       <p><code># 設定</code> に <code>- 公開先: itch</code>（itch.io）か <code>- 公開先: cloudflare</code>（Cloudflare Pages）と書くと、書き出すときと「素材」タブで、その場所のファイル数・1ファイルの大きさの上限に収まっているかを確かめます。<code>cloudflare</code> では、素材を長くキャッシュする設定ファイル <code>_headers</code> も zip に入れます。公開の手順はリポジトリの <code>docs/publishing.md</code> にあります。</p>
@@ -7914,13 +7917,14 @@ function analyzeUsage() {
   return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
 }
 const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス", video: "動画" };
+const tvPathOf = f => { for (const a of assets.values()) if (a.file === f && IMG_EXT.test(a.path)) return a.path; return null; };
 function renderAssets() {
   const u = analyzeUsage();
   const box = $("#ed-assets");
   const rows = u.regions.map(r => {
     let size = 0, miss = 0;
     for (const p of r.paths.keys()) { const f = resolveFile(p); if (f) size += f.size; else miss++; }
-    const names = [...r.paths.keys()].map(p => `<code${resolveFile(p) ? "" : ' class="miss"'}>${esc(p.split("/").pop())}</code>`).join(" ");
+    const names = [...r.paths.keys()].map(p => `<code${resolveFile(p) ? (IMG_EXT.test(p) ? ` class="tvl" data-img="${esc(p)}" title="押すと試しに表示"` : "") : ' class="miss"'}>${esc(p.split("/").pop())}</code>`).join(" ");
     return `<tr><td>${r.line ? `<button type="button" class="lbl" data-line="${r.line}">${esc(r.name)}</button>` : esc(r.name)}</td>
       <td class="n">${r.paths.size}件</td><td class="n">${size ? mb(size) : "—"}${miss ? `<span class="sub">未読込 ${miss}</span>` : ""}</td><td class="files">${names || '<span class="sub">なし</span>'}</td></tr>`;
   }).join("");
@@ -7937,6 +7941,9 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>画像を試しに表示</h3>
+    <p>読み込んだ画像を、シナリオを書き換えずにプレビューに立ち絵として出し、大きさや位置を確かめます。下の一覧の画像のファイル名を押しても出せます。</p>
+    <div id="testView"></div>
     <h3>音声と動画</h3>
     <p>長さと 1秒あたりのデータ量から、重すぎるものを調べます。目安は BGM 128kbps、効果音 96kbps、ボイス 48〜64kbps（モノラル）、動画 720p・2000〜3000kbps です。</p>
     <div id="mediaInfo"></div>
@@ -7956,7 +7963,7 @@ function renderAssets() {
     ${list(u.unusedDeclared, p => `<code>${esc(p)}</code>`)}
     <h4>読み込んだが使っていない</h4>
     ${inFolder || !u.unusedLoaded.length ? "" : `<p class="sub">要らない素材は「外す」で読み込みをやめられます（ブラウザに保存したものも消えます）。 <button type="button" class="btn sm" id="removeUnused">使っていない素材をまとめて外す（${u.unusedLoaded.length}件）</button></p>`}
-    ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>${inFolder ? "" : ` <button type="button" class="btn sm rm-asset" data-i="${u.unusedLoaded.indexOf(f)}">外す</button>`}`)}
+    ${list(u.unusedLoaded, f => `<code${tvPathOf(f) ? ` class="tvl" data-img="${esc(tvPathOf(f))}" title="押すと試しに表示"` : ""}>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>${inFolder ? "" : ` <button type="button" class="btn sm rm-asset" data-i="${u.unusedLoaded.indexOf(f)}">外す</button>`}`)}
     ${inFolder && u.unusedLoaded.length ? `<p class="sub">作業フォルダの素材は、フォルダからファイルを消すと外れます。</p>` : ""}
   `;
   const afterRemove = n => { notify(`素材 ${n}件を外しました。`); compile(); };
@@ -7977,6 +7984,8 @@ function renderAssets() {
   renderVoiceInfo();
   renderPartsInfo();
   renderMediaInfo();
+  renderTestView();
+  box.querySelectorAll(".tvl").forEach(c => c.addEventListener("click", () => tvShowPath(c.dataset.img)));
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
 }
 
@@ -9699,6 +9708,67 @@ function writeFacePos(name, costume, xy, keepFocus) {
   edC.ta.dispatchEvent(new Event("input"));
   compile();
   if (keepFocus) { const f = $(`#partsInfo .parts[data-char="${CSS.escape(name)}"] img.face`); if (f) f.focus(); }
+}
+
+// ---------- 素材の試し表示：読み込んだ画像を、シナリオを書き換えずにプレビューに立ち絵として出す（大きさ・位置の確認用） ----------
+const TV = { a: "", apos: "center", b: "", bpos: "right", bg: "", msg: true, on: false };
+const TV_POS = [["left", "左"], ["center", "中央"], ["right", "右"]];
+// 読み込んだ画像（同じファイルは1つにまとめる）
+function tvImages() {
+  const seen = new Set(), out = [];
+  for (const a of assets.values()) if (IMG_EXT.test(a.path) && !seen.has(a.file)) { seen.add(a.file); out.push(a.path); }
+  return out.sort((x, y) => x.localeCompare(y, "ja"));
+}
+function renderTestView() {
+  const box = $("#testView"); if (!box) return;
+  const imgs = tvImages();
+  if (!imgs.length) { box.innerHTML = `<p class="sub">画像を読み込むと、ここから試しに表示できます。</p>`; return; }
+  for (const k of ["a", "b", "bg"]) if (TV[k] && !imgs.includes(TV[k])) TV[k] = "";
+  if (!TV.a) TV.a = imgs.find(p => /chara|立ち絵|キャラ/i.test(p)) || imgs[0];
+  const opts = (cur, none) => (none ? `<option value="">${none}</option>` : "") + imgs.map(p => `<option value="${esc(p)}"${p === cur ? " selected" : ""}>${esc(p)}</option>`).join("");
+  const pos = (cur) => TV_POS.map(([v, n]) => `<option value="${v}"${v === cur ? " selected" : ""}>${n}</option>`).join("");
+  box.innerHTML = `<div class="parts tv">
+    <div class="row"><label>画像1 <select id="tvA">${opts(TV.a)}</select></label><label>位置 <select id="tvApos">${pos(TV.apos)}</select></label></div>
+    <div class="row"><label>画像2 <select id="tvB">${opts(TV.b, "（なし）")}</select></label><label>位置 <select id="tvBpos">${pos(TV.bpos)}</select></label></div>
+    <div class="row"><label>背景 <select id="tvBg">${opts(TV.bg, "黒")}</select></label><label class="toggle"><input type="checkbox" id="tvMsg"${TV.msg ? " checked" : ""}> メッセージ枠を出す</label></div>
+    <div class="row"><button type="button" class="btn sm primary" id="tvShow">プレビューに出す</button><button type="button" class="btn sm" id="tvBack"${TV.on ? "" : " disabled"}>再生に戻す</button></div>
+    <div id="tvInfo" class="sub"></div></div>`;
+  const bind = (id, k, ev = "change") => $(id).addEventListener(ev, e => { TV[k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; if (TV.on && player.state === "idle") tvShow(); }); // 試し表示の最中だけ、選び直したら出し直す
+  bind("#tvA", "a"); bind("#tvApos", "apos"); bind("#tvB", "b"); bind("#tvBpos", "bpos"); bind("#tvBg", "bg"); bind("#tvMsg", "msg");
+  $("#tvShow").addEventListener("click", () => tvShow());
+  $("#tvBack").addEventListener("click", () => { TV.on = false; play(lastStartLine, true); renderTestView(); });
+}
+// 「素材」タブの画像のファイル名を押したら、それを画像1にして出す
+function tvShowPath(path) { TV.a = path; tvShow(); renderTestView(); const t = $("#testView"); if (t) t.scrollIntoView({ block: "nearest" }); }
+async function tvShow() {
+  if (rel) { notify("リリース版を検証している間は、試し表示を使えません。", "err"); return; }
+  const url = p => { const a = p && lookupAsset(p); return a ? a.url : null; };
+  player.stop(); TV.on = true;
+  const bg = url(TV.bg);
+  if (bg) { const l = document.createElement("div"); l.className = "bgimg"; l.style.backgroundImage = `url("${bg}")`; player.bgLayer.append(l); }
+  const shown = [];
+  for (const [p, pos] of [[TV.a, TV.apos], [TV.b, TV.bpos]]) {
+    const u = url(p); if (!u) continue;
+    const el = document.createElement("div"); el.className = "chara pos-" + pos; el.dataset.test = p;
+    const img = document.createElement("img"); img.alt = ""; img.className = "body"; img.src = u; el.append(img);
+    player.charaLayer.append(el); shown.push({ p, img, el });
+  }
+  if (TV.msg) {
+    player.msg.classList.remove("gone"); player.nameEl.hidden = false; player.nameEl.textContent = "試し表示";
+    player.textEl.textContent = "立ち絵の大きさと位置を確かめるための表示です。シナリオは変わりません。";
+  }
+  const tb = $("#tvBack"); if (tb) tb.disabled = false;
+  await Promise.all(shown.map(s => s.img.decode().catch(() => {})));
+  // 元の大きさと、標準の画面（横長 1920×1080・縦長 1080×1920）で出したときの大きさ
+  const portrait = $("#stage").classList.contains("portrait"), H = portrait ? 1920 : 1080;
+  const sh = $("#stage").getBoundingClientRect().height;
+  const info = shown.map(({ p, img, el }) => {
+    const w = img.naturalWidth, h = img.naturalHeight; if (!h) return `<div><code>${esc(p)}</code>：読み込めませんでした</div>`;
+    const dh = el.getBoundingClientRect().height / sh * H, k = dh / h;
+    return `<div><code>${esc(p)}</code>：元 ${w}×${h}px → ${portrait ? "1080×1920" : "1920×1080"} の画面で ${Math.round(w * k)}×${Math.round(dh)}px（${k.toFixed(2)}倍）${k > 1.05 ? `<b class="warn">　元の画像より大きく引き伸ばしています（ぼやけて見えます）</b>` : ""}</div>`;
+  }).join("");
+  const box = $("#tvInfo");
+  if (box) box.innerHTML = info + `<div>立ち絵は、画像の大きさに関係なく画面の高さの${portrait ? "68" : "90"}%に合わせ、下を揃えて出します。</div>`;
 }
 
 

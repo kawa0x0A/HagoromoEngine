@@ -142,13 +142,14 @@ function analyzeUsage() {
   return { regions, used, unusedDeclared, unusedLoaded, missing, bytes };
 }
 const KIND_JA = { img: "画像", bgm: "BGM", se: "効果音", font: "フォント", voice: "ボイス", video: "動画" };
+const tvPathOf = f => { for (const a of assets.values()) if (a.file === f && IMG_EXT.test(a.path)) return a.path; return null; };
 function renderAssets() {
   const u = analyzeUsage();
   const box = $("#ed-assets");
   const rows = u.regions.map(r => {
     let size = 0, miss = 0;
     for (const p of r.paths.keys()) { const f = resolveFile(p); if (f) size += f.size; else miss++; }
-    const names = [...r.paths.keys()].map(p => `<code${resolveFile(p) ? "" : ' class="miss"'}>${esc(p.split("/").pop())}</code>`).join(" ");
+    const names = [...r.paths.keys()].map(p => `<code${resolveFile(p) ? (IMG_EXT.test(p) ? ` class="tvl" data-img="${esc(p)}" title="押すと試しに表示"` : "") : ' class="miss"'}>${esc(p.split("/").pop())}</code>`).join(" ");
     return `<tr><td>${r.line ? `<button type="button" class="lbl" data-line="${r.line}">${esc(r.name)}</button>` : esc(r.name)}</td>
       <td class="n">${r.paths.size}件</td><td class="n">${size ? mb(size) : "—"}${miss ? `<span class="sub">未読込 ${miss}</span>` : ""}</td><td class="files">${names || '<span class="sub">なし</span>'}</td></tr>`;
   }).join("");
@@ -165,6 +166,9 @@ function renderAssets() {
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
       <div class="${u.missing.length ? "warn" : ""}"><span>未読み込み</span><b>${u.missing.length}件</b></div>
     </div>
+    <h3>画像を試しに表示</h3>
+    <p>読み込んだ画像を、シナリオを書き換えずにプレビューに立ち絵として出し、大きさや位置を確かめます。下の一覧の画像のファイル名を押しても出せます。</p>
+    <div id="testView"></div>
     <h3>音声と動画</h3>
     <p>長さと 1秒あたりのデータ量から、重すぎるものを調べます。目安は BGM 128kbps、効果音 96kbps、ボイス 48〜64kbps（モノラル）、動画 720p・2000〜3000kbps です。</p>
     <div id="mediaInfo"></div>
@@ -184,7 +188,7 @@ function renderAssets() {
     ${list(u.unusedDeclared, p => `<code>${esc(p)}</code>`)}
     <h4>読み込んだが使っていない</h4>
     ${inFolder || !u.unusedLoaded.length ? "" : `<p class="sub">要らない素材は「外す」で読み込みをやめられます（ブラウザに保存したものも消えます）。 <button type="button" class="btn sm" id="removeUnused">使っていない素材をまとめて外す（${u.unusedLoaded.length}件）</button></p>`}
-    ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>${inFolder ? "" : ` <button type="button" class="btn sm rm-asset" data-i="${u.unusedLoaded.indexOf(f)}">外す</button>`}`)}
+    ${list(u.unusedLoaded, f => `<code${tvPathOf(f) ? ` class="tvl" data-img="${esc(tvPathOf(f))}" title="押すと試しに表示"` : ""}>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>${inFolder ? "" : ` <button type="button" class="btn sm rm-asset" data-i="${u.unusedLoaded.indexOf(f)}">外す</button>`}`)}
     ${inFolder && u.unusedLoaded.length ? `<p class="sub">作業フォルダの素材は、フォルダからファイルを消すと外れます。</p>` : ""}
   `;
   const afterRemove = n => { notify(`素材 ${n}件を外しました。`); compile(); };
@@ -205,6 +209,8 @@ function renderAssets() {
   renderVoiceInfo();
   renderPartsInfo();
   renderMediaInfo();
+  renderTestView();
+  box.querySelectorAll(".tvl").forEach(c => c.addEventListener("click", () => tvShowPath(c.dataset.img)));
   box.querySelectorAll(".lbl").forEach(b => b.addEventListener("click", () => gotoLine(+b.dataset.line)));
 }
 
