@@ -1746,3 +1746,35 @@ test("# UI の ルビの間隔・ルビの大きさ：本文からの距離と�
   await expect(page.locator("#problems")).toContainText("「ルビの間隔」は数で書いてください");
   expect(errors).toEqual([]);
 });
+
+test("素材を外す：使っていない素材を1件ずつ・まとめて外せ、サンプルに戻すと素材も消える（開き直しても戻らない）", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await addAssets(page, [["road.png", png(8, 8, () => [120, 160, 200, 255])], ["old1.png", png(8, 8, () => [1, 2, 3, 255])],
+    ["old2.png", png(8, 8, () => [4, 5, 6, 255])], ["old3.png", png(8, 8, () => [7, 8, 9, 255])]]);
+  await setSources(page, "@背景 road.png\nはじまり。", "# 背景");
+  await expect(page.locator("#assetCount")).toHaveText(/素材 4件/);
+  await page.click("#tab-assets");
+  await expect(page.locator("#ed-assets .rm-asset")).toHaveCount(3);
+  // 1件だけ外す
+  await page.locator("#ed-assets li", { hasText: "old1.png" }).locator(".rm-asset").click();
+  await expect(page.locator("#assetCount")).toHaveText(/素材 3件/);
+  await expect(page.locator("#ed-assets .rm-asset")).toHaveCount(2);
+  // まとめて外す（2回押す）。使っている素材は残る
+  await page.click("#removeUnused"); await expect(page.locator("#assetCount")).toHaveText(/素材 3件/);
+  await page.click("#removeUnused");
+  await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
+  await expect(page.locator("#removeUnused")).toHaveCount(0);
+  // 開き直しても、外した素材は戻らない
+  await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached();
+  await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
+  expect(await page.evaluate(() => [...new Set([...assets.values()].map(a => a.path))])).toEqual(["road.png"]);
+  // サンプルに戻すと素材も消える
+  await page.click("#resetSample");
+  await expect(page.locator("#resetSample")).toHaveText("もう一度押すと上書き（素材も消えます）");
+  await page.click("#resetSample");
+  await expect(page.locator("#assetCount")).toHaveText(/素材 0件/);
+  await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached();
+  await expect(page.locator("#assetCount")).toHaveText(/素材 0件/);
+  expect(errors).toEqual([]);
+});

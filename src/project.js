@@ -48,6 +48,7 @@ async function loadBrowserAssets() {
     return await idbStore("readonly", st => new Promise((res, rej) => { const r = st.getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => rej(r.error); }));
   } catch { return []; }
 }
+async function deleteBrowserAssets(paths) { try { await idbStore("readwrite", st => { for (const p of paths) st.delete(p.toLowerCase()); }); } catch {} }
 async function clearBrowserAssets() { try { await idbStore("readwrite", st => { st.clear(); }); } catch {} }
 // 開いたとき：作業フォルダを開かなかったら、ブラウザに保存した素材を戻す
 async function restoreBrowserAssets() {

@@ -152,13 +152,14 @@ function renderAssets() {
     return `<tr><td>${r.line ? `<button type="button" class="lbl" data-line="${r.line}">${esc(r.name)}</button>` : esc(r.name)}</td>
       <td class="n">${r.paths.size}件</td><td class="n">${size ? mb(size) : "—"}${miss ? `<span class="sub">未読込 ${miss}</span>` : ""}</td><td class="files">${names || '<span class="sub">なし</span>'}</td></tr>`;
   }).join("");
+  const inFolder = typeof proj !== "undefined" && !!proj;
   const list = (arr, fn) => arr.length ? `<ul class="flist">${arr.map(x => `<li>${fn(x)}</li>`).join("")}</ul>` : `<p class="sub">ありません。</p>`;
   box.innerHTML = `
     <h3>書き出しの構成</h3>
     <p>シナリオと config.md から使っている機能を調べ、使わない機能はエンジンから外して書き出します。</p>
     <div id="buildInfo"></div>
     <h3>素材</h3>
-    ${typeof proj !== "undefined" && proj ? "" : `<p class="sub">読み込んだ素材は、このブラウザの中にも保存しています（開き直しても残ります）。別の端末へは「プロジェクトを保存」で持ち運べます。 <button type="button" class="btn sm" id="clearBrowserAssets">ブラウザに保存した素材を消す</button></p>`}
+    ${inFolder ? "" : `<p class="sub">読み込んだ素材は、このブラウザの中にも保存しています（開き直しても残ります）。別の端末へは「プロジェクトを保存」で持ち運べます。 <button type="button" class="btn sm" id="clearBrowserAssets">ブラウザに保存した素材を消す</button></p>`}
     <div class="stats">
       <div><span>使う素材</span><b>${u.used.size}件</b></div>
       <div><span>書き出しサイズ（素材）</span><b>${mb(u.bytes)}</b></div>
@@ -182,15 +183,22 @@ function renderAssets() {
     <h4>config.md に登録しているが使っていない</h4>
     ${list(u.unusedDeclared, p => `<code>${esc(p)}</code>`)}
     <h4>読み込んだが使っていない</h4>
-    ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>`)}
+    ${inFolder || !u.unusedLoaded.length ? "" : `<p class="sub">要らない素材は「外す」で読み込みをやめられます（ブラウザに保存したものも消えます）。 <button type="button" class="btn sm" id="removeUnused">使っていない素材をまとめて外す（${u.unusedLoaded.length}件）</button></p>`}
+    ${list(u.unusedLoaded, f => `<code>${esc(f.webkitRelativePath || f.name)}</code> <span class="sub">${mb(f.size)}</span>${inFolder ? "" : ` <button type="button" class="btn sm rm-asset" data-i="${u.unusedLoaded.indexOf(f)}">外す</button>`}`)}
+    ${inFolder && u.unusedLoaded.length ? `<p class="sub">作業フォルダの素材は、フォルダからファイルを消すと外れます。</p>` : ""}
   `;
+  const afterRemove = n => { notify(`素材 ${n}件を外しました。`); compile(); };
+  box.querySelectorAll(".rm-asset").forEach(b => b.addEventListener("click", () => afterRemove(removeAssets([u.unusedLoaded[+b.dataset.i]]))));
+  const ru = $("#removeUnused");
+  if (ru) ru.addEventListener("click", () => {
+    if (!ru.dataset.armed) { ru.dataset.armed = "1"; const t = ru.textContent; ru.textContent = "もう一度押すと外す"; setTimeout(() => { delete ru.dataset.armed; ru.textContent = t; }, 3000); return; }
+    afterRemove(removeAssets(u.unusedLoaded));
+  });
   renderBuildInfo();
   const cb = $("#clearBrowserAssets");
   if (cb) cb.addEventListener("click", async () => {
     if (!cb.dataset.armed) { cb.dataset.armed = "1"; cb.textContent = "もう一度押すと消す"; setTimeout(() => { delete cb.dataset.armed; cb.textContent = "ブラウザに保存した素材を消す"; }, 3000); return; }
-    await clearBrowserAssets();
-    new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
-    assets.clear(); updateAssetCount(); editorRes.clear();
+    await clearAllAssets();
     notify("ブラウザに保存した素材を消しました。");
     play(lastStartLine, true);
   });
@@ -358,6 +366,20 @@ function addAssetEntries(list, { persist = true, replay = true } = {}) {
   editorRes.clear();
   if (replay) play(lastStartLine, true);
 }
+// 読み込んだ素材を外す（ブラウザに保存したものも消す）。ファイル名だけの呼び名は、同じ名前の残りの素材に付け直す
+function removeAssets(files) {
+  const gone = new Set(files), paths = [];
+  for (const [k, e] of [...assets]) if (gone.has(e.file)) { assets.delete(k); if (!paths.includes(e.path)) { paths.push(e.path); URL.revokeObjectURL(e.url); } }
+  for (const e of new Set(assets.values())) { const base = e.path.split("/").pop().toLowerCase(); if (!assets.has(base)) assets.set(base, e); }
+  if (typeof deleteBrowserAssets === "function") deleteBrowserAssets(paths);
+  updateAssetCount(); editorRes.clear();
+  return paths.length;
+}
+function clearAllAssets() {
+  new Set([...assets.values()].map(a => a.url)).forEach(u => URL.revokeObjectURL(u));
+  assets.clear(); updateAssetCount(); editorRes.clear();
+  return typeof clearBrowserAssets === "function" ? clearBrowserAssets() : Promise.resolve();
+}
 function updateAssetCount() {
   const uniq = new Set([...assets.values()].map(a => a.file));
   let size = 0; uniq.forEach(f => { size += f.size; });
@@ -377,13 +399,15 @@ let resetArmed = false;
 $("#resetSample").addEventListener("click", e => {
   const b = e.currentTarget;
   if (!resetArmed) {
-    resetArmed = true; b.textContent = "もう一度押すと上書き";
+    resetArmed = true; b.textContent = assets.size && !(typeof proj !== "undefined" && proj) ? "もう一度押すと上書き（素材も消えます）" : "もう一度押すと上書き";
     setTimeout(() => { resetArmed = false; b.textContent = "サンプルに戻す"; }, 3000);
     return;
   }
   resetArmed = false; b.textContent = "サンプルに戻す";
   scnSetFiles([{ name: "scenario.md", text: SAMPLE_SCENARIO }]); edC.value = SAMPLE_CONFIG;
   scnSave(); store.set("hagoromo.config", SAMPLE_CONFIG);
+  // 別の作品を始められるように、読み込んだ素材も消す（作業フォルダの素材はフォルダのファイルなので残す）
+  if (!(typeof proj !== "undefined" && proj) && assets.size) { clearAllAssets(); notify("サンプルに戻し、読み込んだ素材を消しました。"); }
   play(1, false);
 });
 $("#uiTextList").textContent = UI_TEXT_KEYS.join(" ／ ");
