@@ -20,7 +20,7 @@
 3. 「フォルダを読み込む」または「素材ファイルを追加」で、画像・音声・フォントを読み込みます。
    Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選ぶと、`scenario.md`（または `scenario/` フォルダの `.md`）・`config.md`・素材をそのフォルダで管理できます（自動保存、ほかのエディタでの変更の取り込み、次回の自動オープン）。
 4. 「ゲームを書き出す」で、`index.html` と `assets/` が入った zip を作ります。中身を Web サーバー（itch.io・Cloudflare Pages・GitHub Pages など）に置けば、そのまま遊べます。公開の手順は [docs/publishing.md](docs/publishing.md) にあります。
-5. スマホでは、読み込んだ素材もブラウザの中に残ります。「プロジェクトを保存」「プロジェクトを開く」で、作りかけの作品を zip にしてスマホとパソコンの間で持ち運べます。
+5. スマホでは、読み込んだ素材もブラウザの中に残ります。「端末とつなぐ」で、パソコンとスマホのエディタを直接つないで作品を送り合えます（QR コードかコードでつなぎ、変わったファイルだけを送ります）。「プロジェクトを保存」「プロジェクトを開く」で、zip にして持ち運ぶこともできます。
 
 フォントを使う文字だけに絞る機能は、エディタの隣にある `hb-subset.wasm` を読み込みます。`index.html` をファイルとして直接開くと、ブラウザの制限で読み込めず、フォントは絞らずにそのまま入ります。絞り込みも使うときは、このフォルダで Web サーバーを立てて開いてください。
 
@@ -128,6 +128,7 @@ python3 tools/assemble.py   # src/ から index.html を作り直す
 | `src/build.js` | 書き出し（機能の判定、フォントの絞り込み、zip の作成） |
 | `src/voice.js` | ボイス ID の付与、収録台本の書き出し |
 | `src/parts.js` | 立ち絵の重ね合わせの見本と、顔の位置合わせ |
+| `src/link.js` | 端末とつなぐ（WebRTC で作品を送り合う・QR コード） |
 | `src/testview.js` | 素材の画像を立ち絵として試しに表示する・音を試しに鳴らす |
 | `src/media.js` | 音声と動画の診断 |
 | `src/assist.js` `src/outline.js` `src/proof.js` | 入力補完・検索と置換・コメントの切り替え、構成タブ、表記のゆれと台本の書き出し |
@@ -168,6 +169,7 @@ GitHub Actions がプッシュのたびにテストを動かし、`main` では�
 | [JSZip](https://stuk.github.io/jszip/) | zip の作成・読み込み（cdnjs から読み込み） | MIT または GPLv3 | なし |
 | [Terser](https://terser.org/) | コード圧縮（使うときだけ jsDelivr から読み込み） | BSD-2-Clause | なし |
 | Google Fonts（Zen Kaku Gothic New、Zen Old Mincho、M PLUS 1 Code） | エディタの画面 | SIL Open Font License | なし |
+| [ntfy.sh](https://ntfy.sh/)・Google の STUN サーバー | 「端末とつなぐ」で、つなぐための合図だけを中継する（作品の中身は通さない） | サービス | なし |
 
 書き出したゲームに入るのは、このエンジンのコードと、作者が用意した素材だけです。フォントを同梱するときは、そのフォントのライセンスで Web への埋め込みが許されているかを確認してください。
 

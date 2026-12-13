@@ -11,6 +11,7 @@
   <label class="layout-sel" title="エディタとプレビューの並べ方"><span>配置</span><select id="layoutSel" aria-label="画面の配置">
     <option value="auto">自動</option><option value="cols">左右</option><option value="rows">上下</option><option value="editor">エディタだけ</option><option value="preview">プレビューだけ</option>
   </select></label>
+  <button class="btn" id="linkBtn" type="button" title="パソコンとスマホのエディタを直接つないで、作品を送り合います">端末とつなぐ</button>
   <button class="btn" id="projSave" type="button" title="シナリオ・config.md・素材を1つの zip に保存します（スマホとパソコンの間で持ち運べます）">プロジェクトを保存</button>
   <button class="btn" id="projOpen" type="button" title="「プロジェクトを保存」で作った zip を開きます（今の内容は置き換わります）">プロジェクトを開く</button>
   <input class="file-in" type="file" id="projZip" accept=".zip,application/zip">
@@ -20,6 +21,10 @@
   <details class="omitsel" id="exportOmitBox" title="書き出すゲームに入れる素材の種類を選びます（立ち絵なし版・ボイスなし版など）" hidden><summary class="btn"><span class="hide-narrow">書き出す素材：</span><b id="exportOmitSum">すべて入れる</b></summary><div class="omitpop"><p class="sub">チェックを外した種類は、ファイルを入れずに書き出します。背景・CG は黒い画面になり、立ち絵は出さず、音と動画は鳴らしません。</p><div id="exportOmitList"></div></div></details>
   <button class="btn primary" id="exportBtn" type="button">ゲームを書き出す</button>
 </header>
+<div class="linkpanel" id="linkPanel" role="dialog" aria-label="端末とつなぐ" hidden>
+  <div class="lk-head"><b>端末とつなぐ</b><button class="btn sm" id="linkClose" type="button">閉じる</button></div>
+  <div id="linkBody"></div>
+</div>
 <div class="notice" id="notice" role="status" hidden></div>
 
 <main>
@@ -254,6 +259,8 @@
       <h3>作業フォルダ</h3>
       <p>Chrome や Edge では「作業フォルダを開く」でパソコンのフォルダを選べます。フォルダの <code>scenario.md</code>（と <code>scenario/</code> フォルダの <code>.md</code>）と <code>config.md</code> を読み込み、編集すると自動で保存します（Ctrl+S ですぐ保存）。それ以外のファイルは素材として使い、<code>config.md</code> にはフォルダからの相対パス（例：<code>chara/akane_smile.webp</code>）で書きます。VS Code などほかのエディタで書き換えた内容も取り込み、素材はこの画面に戻ってきたときに読み直します。空のフォルダを選ぶと、今の内容をそこに書き出します。選んだフォルダは覚えておき、次に開いたときに自動で開きます（ブラウザが確認を求めたときはボタンを押してください）。</p>
       <p>Firefox や Safari、スマホ、埋め込まれた画面などフォルダを開けない環境では、「フォルダを読み込む」「素材ファイルを追加」で素材を読み込みます。シナリオ・config.md・読み込んだ素材はブラウザの中に保存され、開き直しても残ります（素材は「素材」タブの「ブラウザに保存した素材を消す」ですべて消せます。使っていない素材は、同じタブの「読み込んだが使っていない」から1件ずつ、またはまとめて外せます。「サンプルに戻す」でも素材が消えます）。</p>
+      <h3>端末とつなぐ（パソコンとスマホで送り合う）</h3>
+      <p>両方の端末でエディタを開き、片方で「端末とつなぐ」→「コードを出して待つ」を押します。もう一方の端末のカメラで QR コードを読むか、6文字のコードを入れるとつながり、「（相手）へ送る」「（相手）から受け取る」でシナリオ・<code>config.md</code>・素材を送り合えます。送ると相手の内容をこの端末と同じにし、素材は相手が持っていないものだけを送ります。受け取った側は「受け取る前に戻す」で戻せます。作品の中身は端末どうしで直接やり取りし、どこにも保存しません（つなぐための短い合図だけ、公開の中継サービスを通します）。同じ Wi-Fi につなぎ、両方のエディタを開いたままにしてください。</p>
       <h3>プロジェクトの保存と読み込み（スマホとパソコンの持ち運び）</h3>
       <p>「プロジェクトを保存」で、シナリオのすべてのファイル・<code>config.md</code>・素材を、作業フォルダと同じ構成で1つの zip にします。別の端末で「プロジェクトを開く」を2回押して zip を選ぶと、続きから作れます（今の内容は置き換わります）。パソコンでは、zip を展開したフォルダを「作業フォルダを開く」で選んでも続けられます。</p>
       <h3>素材と書き出し</h3>

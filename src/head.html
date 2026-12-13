@@ -111,11 +111,24 @@ main[data-layout="editor"] .gutter, main[data-layout="preview"] .gutter { displa
 main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .gutter:hover, .gutter.drag { background: var(--accent-soft); }
 .gutter:hover::after, .gutter.drag::after { background: var(--accent); opacity: 1; }
+#linkBtn.on { border-color: var(--accent, #2f6fd6); color: var(--accent, #2f6fd6); font-weight: 600; }
+.linkpanel { box-sizing: border-box; position: fixed; z-index: 60; top: 64px; right: 16px; width: min(24rem, calc(100vw - 32px)); max-height: calc(100vh - 80px); overflow: auto;
+  padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,.22); font-size: 13.5px; }
+.linkpanel .lk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.linkpanel p { margin: 6px 0; line-height: 1.6; }
+.linkpanel .lk-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+.linkpanel input { height: 32px; width: 9em; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); font-family: var(--font-code); letter-spacing: .1em; text-transform: uppercase; }
+.linkpanel .lk-qr { display: flex; justify-content: center; margin: 8px 0; }
+.linkpanel .lk-qr canvas { width: 200px; height: 200px; image-rendering: pixelated; }
+.linkpanel .lk-code { text-align: center; font-family: var(--font-code); font-size: 26px; font-weight: 700; letter-spacing: .15em; margin: 2px 0; }
+.linkpanel .lk-url { text-align: center; word-break: break-all; font-size: 11.5px; }
+.linkpanel .lk-err { color: #c0392b; }
+.linkpanel .lk-ok { font-weight: 600; }
 .omitsel { position: relative; }
 .omitsel summary { list-style: none; cursor: pointer; }
 .omitsel summary::-webkit-details-marker { display: none; }
 .omitsel summary b { font-weight: 600; }
-.omitpop { position: fixed; z-index: 50; width: min(17rem, calc(100vw - 16px)); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
+.omitpop { box-sizing: border-box; position: fixed; z-index: 50; width: min(17rem, calc(100vw - 16px)); padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); }
 .omitpop .sub { margin: 0 0 6px; font-size: 12px; }
 .omitpop label { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13.5px; }
 .omitpop label .sub { margin: 0 0 0 auto; }
