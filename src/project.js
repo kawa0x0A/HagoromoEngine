@@ -29,7 +29,14 @@ async function kvGet(k) {
 }
 
 // ---- ブラウザに保存した素材（スマホなど、作業フォルダを使えないとき） ----
-async function idbStore(mode, fn) {
+// 保存・削除は呼んだ順に1つずつ行う（追加した直後に外したとき、保存があとから終わって素材が戻らないように）
+let idbQueue = Promise.resolve();
+function idbStore(mode, fn) {
+  const p = idbQueue.then(() => idbRun(mode, fn));
+  idbQueue = p.catch(() => {});
+  return p;
+}
+async function idbRun(mode, fn) {
   const db = await idbOpen();
   return new Promise((res, rej) => {
     const t = db.transaction("assets", mode), st = t.objectStore("assets"); let out;

@@ -1765,6 +1765,7 @@ test("素材を外す：使っていない素材を1件ずつ・まとめて外�
   await page.click("#removeUnused");
   await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
   await expect(page.locator("#removeUnused")).toHaveCount(0);
+  await expect.poll(() => page.evaluate(async () => (await loadBrowserAssets()).length)).toBe(1); // ブラウザの保存からも消えた
   // 開き直しても、外した素材は戻らない
   await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached();
   await expect(page.locator("#assetCount")).toHaveText(/素材 1件/);
@@ -1774,6 +1775,7 @@ test("素材を外す：使っていない素材を1件ずつ・まとめて外�
   await expect(page.locator("#resetSample")).toHaveText("もう一度押すと上書き（素材も消えます）");
   await page.click("#resetSample");
   await expect(page.locator("#assetCount")).toHaveText(/素材 0件/);
+  await expect.poll(() => page.evaluate(async () => (await loadBrowserAssets()).length)).toBe(0);
   await page.reload(); await expect(page.locator("#stage .msg")).toBeAttached();
   await expect(page.locator("#assetCount")).toHaveText(/素材 0件/);
   expect(errors).toEqual([]);
