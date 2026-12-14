@@ -45,7 +45,8 @@ function setupPartsView(el, name) {
       : { left: (p.x / W * 100) + "%", top: (p.y / H * 100) + "%", width: (face.naturalWidth / W * 100) + "%" });
     face.classList.toggle("fixed", same);
     const bodyUrl = resolveAsset(ch.bodies[sel.costume]), faceUrl = resolveAsset(ch.faces[sel.face]);
-    info.textContent = !bodyUrl ? "下地の画像が読み込まれていません" : ch.faces[sel.face] === "" ? "顔を重ねない（下地の顔のまま）" : !faceUrl ? "顔の画像が読み込まれていません"
+    const amb = [ch.bodies[sel.costume], ch.faces[sel.face]].map(p => p && typeof assetAmbiguous === "function" && assetAmbiguous(p)).find(Boolean);
+    info.textContent = amb ? `「${amb[0].split("/").pop()}」が ${amb.length}つあり、どれを使うか決められません（別のキャラの画像かもしれません）` : !bodyUrl ? "下地の画像が読み込まれていません" : ch.faces[sel.face] === "" ? "顔を重ねない（下地の顔のまま）" : !faceUrl ? "顔の画像が読み込まれていません"
       : same ? "下地と同じ大きさ（そのまま重ねる）" : xy ? `横 ${Math.round(p.x)}・縦 ${Math.round(p.y)}` : "顔の位置が未設定";
   };
   const bodyUrl = resolveAsset(ch.bodies[sel.costume]), faceUrl = resolveAsset(ch.faces[sel.face]);
@@ -98,8 +99,13 @@ function writeFacePos(name, costume, xy, keepFocus, face) {
 // ---------- 表情差分ツール（Hagoromo Diff）の manifest.json から、config.md のキャラを作る ----------
 const DIFF_CACHE = new WeakMap(); // File → 読んだ manifest（読めなければ null）
 // manifest と、それが置かれたフォルダ（素材のパスの書き方）から、config.md の「## 名前」の塊を作る
-function diffConfigBlock(m, dir, name) {
-  const P = f => (dir ? dir + "/" : "") + String(f).replace(/^\.?\//, "");
+// 書くパスは、読み込んだ素材にそのままあるものを選ぶ（layers/・parts/ を作らずにファイルを1つのフォルダへまとめた場合も合うように）
+function diffConfigBlock(m, dir, name, exists = typeof assetExact === "function" ? assetExact : () => false) {
+  const pre = dir ? dir + "/" : "";
+  // 見つからないファイルは、ほかのファイルと同じ置き方（フォルダ分けあり／なし）で書く
+  const all = [m.base, m.layers && m.layers.under, ...((m.layers && m.layers.over) || []), ...(m.expressions || []).map(e => e.part && e.part.file)].filter(f => f && /\//.test(f));
+  const flat = all.filter(f => exists(pre + f.split("/").pop())).length > all.filter(f => exists(pre + f)).length;
+  const P = f => { const s = String(f).replace(/^\.?\//, ""), a = pre + s, b = pre + s.split("/").pop(); return exists(a) ? a : exists(b) || flat ? b : a; };
   const see = !!(m.layers && m.layers.mode === "seethrough");
   const lines = [`## ${name}`, `- 下地: ${P(see ? m.layers.under : m.base)}`];
   if (see) {

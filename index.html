@@ -7530,6 +7530,14 @@ function validate(prog, cfg) {
       if (other) P.push({ file: "config", line: ch.front.line, level: "warn", msg: `${name}の前髪が${other}と同じファイルです。表情差分ツールの出力は、キャラごとのフォルダ名を付けて読み込み、登録し直してください（同じ名前のファイルは後から読み込んだもので上書きされます）` });
       else fronts[k] = name;
     }
+    // パスどおりのファイルがなく、同じ名前のファイルが複数ある：ファイル名だけで選ぶと別のキャラの画像になることがある
+    if (typeof assetAmbiguous === "function") {
+      const refs = [...ch.costumes.map(k => [ch.bodies[k], ch.bodyLines[k]]), ...ch.order.map(k => [ch.faces[k], ch.faceLines[k]]), ...[ch.front, ch.restore].filter(Boolean).map(o => [o.path, o.line])];
+      for (const [p, line] of refs) {
+        const xs = p && assetAmbiguous(p);
+        if (xs) P.push({ file: "config", line, level: "warn", msg: `「${p}」というファイルはなく、同じ名前のファイルが ${xs.length}つ（${xs.slice(0, 3).join("、")}${xs.length > 3 ? "…" : ""}）あるため、どれを使うか決められません。フォルダ名から書いてください` });
+      }
+    }
     for (const k of ch.costumes) if (k && k in ch.faces) P.push({ file: "config", line: ch.bodyLines[k], level: "warn", msg: `${name}の服装「${k}」が表情の名前と同じです（@キャラ では服装として扱います）` });
     for (const o of [ch.front, ch.restore]) if (o && !hasBody(ch)) P.push({ file: "config", line: o.line, level: "warn", msg: `${name}には「下地」（体）がないため、前髪・復元は重ねません` });
     if (!hasBody(ch) && Object.keys(ch.faceXY || {}).length) P.push({ file: "config", line: ch.faceLines[Object.keys(ch.faceXY)[0]], level: "warn", msg: `${name}には「下地」（体）がないため、表情の位置は使われません` });
@@ -7853,6 +7861,15 @@ function lookupAsset(path) {
   const p = normPath(path); if (!p) return null;
   const k = p.toLowerCase();
   return assets.get(k) || assets.get(k.split("/").pop()) || null;
+}
+// そのパスのファイルがそのまま読み込まれているか（ファイル名だけの呼び名で当たったものは数えない）
+function assetExact(path) { const p = normPath(path); if (!p) return false; const a = assets.get(p.toLowerCase()); return !!a && a.path.toLowerCase() === p.toLowerCase(); }
+// パスどおりのファイルがなく、同じファイル名のものが2つ以上あって、どれを使うか決められないとき、その候補を返す
+function assetAmbiguous(path) {
+  const p = normPath(path); if (!p || assetExact(p)) return null;
+  const base = p.split("/").pop().toLowerCase();
+  const xs = [...new Set(assets.values())].filter(a => a.path.split("/").pop().toLowerCase() === base).map(a => a.path);
+  return xs.length > 1 ? xs : null;
 }
 const resolveAsset = path => { const a = lookupAsset(path); return a ? a.url : null; };
 const resolveFile = path => { const a = lookupAsset(path); return a ? a.file : null; };
@@ -8245,10 +8262,10 @@ function updateAssetCount() {
 }
 function addAssets(files) {
   const rels = [...files].map(f => (f.webkitRelativePath || f.name).replace(/\\/g, "/"));
-  // 表情差分ツールの出力フォルダ（manifest.json・parts/・layers/ が直下にある）を直接読み込んだときは、フォルダ名を残す。
+  // 表情差分ツールの出力フォルダ（直下に manifest.json、中に expression_*.png がある）を直接読み込んだときは、フォルダ名を残す。
   // キャラごとに同じファイル名（layers/under.png など）なので、外すと別のキャラの画像で上書きされてしまう
   const tops = new Set();
-  for (const r of rels) { const p = r.split("/"); if (p.length === 2 && /^manifest\.json$/i.test(p[1]) && rels.some(x => x.startsWith(p[0] + "/parts/expression_"))) tops.add(p[0]); }
+  for (const r of rels) { const p = r.split("/"); if (p.length === 2 && /^manifest\.json$/i.test(p[1]) && rels.some(x => x.startsWith(p[0] + "/") && /(^|\/)expression_[^/]*$/i.test(x))) tops.add(p[0]); }
   addAssetEntries([...files].map((f, i) => {
     const rel = rels[i], parts = rel.split("/");
     return { path: parts.length > 1 && !tops.has(parts[0]) ? parts.slice(1).join("/") : rel, file: f };
@@ -9746,7 +9763,8 @@ function setupPartsView(el, name) {
       : { left: (p.x / W * 100) + "%", top: (p.y / H * 100) + "%", width: (face.naturalWidth / W * 100) + "%" });
     face.classList.toggle("fixed", same);
     const bodyUrl = resolveAsset(ch.bodies[sel.costume]), faceUrl = resolveAsset(ch.faces[sel.face]);
-    info.textContent = !bodyUrl ? "下地の画像が読み込まれていません" : ch.faces[sel.face] === "" ? "顔を重ねない（下地の顔のまま）" : !faceUrl ? "顔の画像が読み込まれていません"
+    const amb = [ch.bodies[sel.costume], ch.faces[sel.face]].map(p => p && typeof assetAmbiguous === "function" && assetAmbiguous(p)).find(Boolean);
+    info.textContent = amb ? `「${amb[0].split("/").pop()}」が ${amb.length}つあり、どれを使うか決められません（別のキャラの画像かもしれません）` : !bodyUrl ? "下地の画像が読み込まれていません" : ch.faces[sel.face] === "" ? "顔を重ねない（下地の顔のまま）" : !faceUrl ? "顔の画像が読み込まれていません"
       : same ? "下地と同じ大きさ（そのまま重ねる）" : xy ? `横 ${Math.round(p.x)}・縦 ${Math.round(p.y)}` : "顔の位置が未設定";
   };
   const bodyUrl = resolveAsset(ch.bodies[sel.costume]), faceUrl = resolveAsset(ch.faces[sel.face]);
@@ -9799,8 +9817,13 @@ function writeFacePos(name, costume, xy, keepFocus, face) {
 // ---------- 表情差分ツール（Hagoromo Diff）の manifest.json から、config.md のキャラを作る ----------
 const DIFF_CACHE = new WeakMap(); // File → 読んだ manifest（読めなければ null）
 // manifest と、それが置かれたフォルダ（素材のパスの書き方）から、config.md の「## 名前」の塊を作る
-function diffConfigBlock(m, dir, name) {
-  const P = f => (dir ? dir + "/" : "") + String(f).replace(/^\.?\//, "");
+// 書くパスは、読み込んだ素材にそのままあるものを選ぶ（layers/・parts/ を作らずにファイルを1つのフォルダへまとめた場合も合うように）
+function diffConfigBlock(m, dir, name, exists = typeof assetExact === "function" ? assetExact : () => false) {
+  const pre = dir ? dir + "/" : "";
+  // 見つからないファイルは、ほかのファイルと同じ置き方（フォルダ分けあり／なし）で書く
+  const all = [m.base, m.layers && m.layers.under, ...((m.layers && m.layers.over) || []), ...(m.expressions || []).map(e => e.part && e.part.file)].filter(f => f && /\//.test(f));
+  const flat = all.filter(f => exists(pre + f.split("/").pop())).length > all.filter(f => exists(pre + f)).length;
+  const P = f => { const s = String(f).replace(/^\.?\//, ""), a = pre + s, b = pre + s.split("/").pop(); return exists(a) ? a : exists(b) || flat ? b : a; };
   const see = !!(m.layers && m.layers.mode === "seethrough");
   const lines = [`## ${name}`, `- 下地: ${P(see ? m.layers.under : m.base)}`];
   if (see) {

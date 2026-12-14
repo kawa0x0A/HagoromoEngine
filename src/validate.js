@@ -58,6 +58,14 @@ function validate(prog, cfg) {
       if (other) P.push({ file: "config", line: ch.front.line, level: "warn", msg: `${name}の前髪が${other}と同じファイルです。表情差分ツールの出力は、キャラごとのフォルダ名を付けて読み込み、登録し直してください（同じ名前のファイルは後から読み込んだもので上書きされます）` });
       else fronts[k] = name;
     }
+    // パスどおりのファイルがなく、同じ名前のファイルが複数ある：ファイル名だけで選ぶと別のキャラの画像になることがある
+    if (typeof assetAmbiguous === "function") {
+      const refs = [...ch.costumes.map(k => [ch.bodies[k], ch.bodyLines[k]]), ...ch.order.map(k => [ch.faces[k], ch.faceLines[k]]), ...[ch.front, ch.restore].filter(Boolean).map(o => [o.path, o.line])];
+      for (const [p, line] of refs) {
+        const xs = p && assetAmbiguous(p);
+        if (xs) P.push({ file: "config", line, level: "warn", msg: `「${p}」というファイルはなく、同じ名前のファイルが ${xs.length}つ（${xs.slice(0, 3).join("、")}${xs.length > 3 ? "…" : ""}）あるため、どれを使うか決められません。フォルダ名から書いてください` });
+      }
+    }
     for (const k of ch.costumes) if (k && k in ch.faces) P.push({ file: "config", line: ch.bodyLines[k], level: "warn", msg: `${name}の服装「${k}」が表情の名前と同じです（@キャラ では服装として扱います）` });
     for (const o of [ch.front, ch.restore]) if (o && !hasBody(ch)) P.push({ file: "config", line: o.line, level: "warn", msg: `${name}には「下地」（体）がないため、前髪・復元は重ねません` });
     if (!hasBody(ch) && Object.keys(ch.faceXY || {}).length) P.push({ file: "config", line: ch.faceLines[Object.keys(ch.faceXY)[0]], level: "warn", msg: `${name}には「下地」（体）がないため、表情の位置は使われません` });

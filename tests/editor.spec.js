@@ -551,8 +551,8 @@ test("表情差分ツールの重ね方：manifest.json から登録、下地→
   await imp.locator(".diff-name").fill("あかね");
   await expect(imp.locator(".diff-reg")).toHaveText("「あかね」を置き換える");
   await imp.locator(".diff-reg").click();
-  await expect.poll(() => page.inputValue("#src-config")).toBe("# 設定\n- タイトル: てすと\n\n# キャラクター\n\n## あかね\n- 色: #e8707e\n- 下地: layers/under.png\n- 前髪: layers/front_hair.png\n- 復元: layers/restore.png\n"
-    + "### 服装\n- casual: outfits/under/casual.png\n### 表情\n- neutral: parts/expression_neutral.png 横=80 縦=40\n- smile: parts/expression_smile.png 横=70 縦=50\n\n# 背景\n");
+  await expect.poll(() => page.inputValue("#src-config")).toBe("# 設定\n- タイトル: てすと\n\n# キャラクター\n\n## あかね\n- 色: #e8707e\n- 下地: under.png\n- 前髪: front_hair.png\n- 復元: restore.png\n"
+    + "### 服装\n- casual: casual.png\n### 表情\n- neutral: expression_neutral.png 横=80 縦=40\n- smile: expression_smile.png 横=70 縦=50\n\n# 背景\n"); // 読み込んだファイルのパスで書く
   await page.waitForTimeout(700);
   await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
   // 見本：前髪・復元も重ね、表情ごとの位置を使う。ドラッグするとその表情の行が変わる
@@ -562,8 +562,8 @@ test("表情差分ツールの重ね方：manifest.json から登録、下地→
   await view.locator('select[data-k="face"]').selectOption("smile");
   await expect(view.locator(".parts-xy")).toHaveText("横 70・縦 50");
   await view.locator("img.face").focus(); await page.keyboard.press("ArrowRight");
-  await expect.poll(() => page.inputValue("#src-config")).toContain("- smile: parts/expression_smile.png 横=71 縦=50");
-  expect(await page.inputValue("#src-config")).toContain("- neutral: parts/expression_neutral.png 横=80 縦=40");
+  await expect.poll(() => page.inputValue("#src-config")).toContain("- smile: expression_smile.png 横=71 縦=50");
+  expect(await page.inputValue("#src-config")).toContain("- neutral: expression_neutral.png 横=80 縦=40");
 
   // 画面：下地 → 表情 → 前髪 → 復元 の順に重なる
   const look = () => page.evaluate(() => {
@@ -620,6 +620,44 @@ test("表情差分ツールの出力フォルダを1キャラずつ読み込ん�
   // 以前の読み込み方で、2人が同じファイルを指している config.md には注意を出す
   await setSources(page, null, conf.replace(/20261213_(akane|mio)\//g, ""));
   await expect(page.locator("#problems")).toContainText("みおの前髪があかねと同じファイルです");
+  expect(errors).toEqual([]);
+});
+
+test("表情差分ツールの出力をフォルダ分けせずにまとめた場合も、読み込んだファイルのパスで登録し、どれか決められないパスは知らせる", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  const mk = (dir, W, H, fx, fy, fs, col) => {
+    const m = { format: "hagoromo-diff", version: 2, width: W, height: H, base: "base.png", source: dir,
+      layers: { mode: "seethrough", under: "layers/under.png", over: ["layers/front_hair.png", "layers/restore.png"] },
+      expressions: [{ name: "neutral", original: true, part: { file: "parts/expression_neutral.png", x: fx, y: fy, w: fs, h: fs } },
+        { name: "laugh", part: { file: "parts/expression_laugh.png", x: fx, y: fy, w: fs, h: fs } }], outfits: [] };
+    // layers/・parts/ を作らず、キャラのフォルダに全部入れる。laugh は入れ忘れ
+    return [[dir + "/manifest.json", Buffer.from(JSON.stringify(m))], [dir + "/under.png", png(W, H, () => col)],
+      [dir + "/front_hair.png", png(W, H, () => [0, 0, 0, 0])], [dir + "/restore.png", png(W, H, () => [0, 0, 0, 0])],
+      [dir + "/expression_neutral.png", png(fs, fs, () => [250, 0, 0, 255])]];
+  };
+  // 親のフォルダ（chara）を「フォルダを読み込む」で読み込んだのと同じ
+  const files = [...mk("akane", 200, 400, 80, 40, 40, [60, 80, 160, 255]), ...mk("mio", 300, 500, 120, 60, 60, [160, 120, 60, 255])].map(([p, b]) => ["chara/" + p, b]);
+  await page.evaluate(fs => addAssets(fs.map(([p, b]) => { const f = new File([new Uint8Array(b)], p.split("/").pop()); Object.defineProperty(f, "webkitRelativePath", { value: p }); return f; })), files.map(([p, b]) => [p, [...b]]));
+  // 以前のやり方で登録した、フォルダ名のないパス：どの under.png か決められない
+  await setSources(page, "@キャラ あかね\n@キャラ みお\nふたり", "# キャラクター\n\n## あかね\n- 色: #e8707e\n- 下地: layers/under.png\n### 表情\n- neutral: parts/expression_neutral.png 横=80 縦=40\n");
+  await expect(page.locator("#problems")).toContainText("「layers/under.png」というファイルはなく、同じ名前のファイルが 2つ");
+  await page.click("#tab-assets");
+  await expect(page.locator('#partsInfo .parts[data-char="あかね"] .parts-xy')).toContainText("「under.png」が 2つあり");
+  const rows = page.locator("#diffImport .diff-imp"); await expect(rows).toHaveCount(2);
+  for (const [i, n] of [[0, "あかね"], [1, "みお"]]) {
+    await expect(rows.nth(i).locator("code")).toHaveText(n === "あかね" ? "akane/manifest.json" : "mio/manifest.json");
+    await rows.nth(i).locator(".diff-name").fill(n); await rows.nth(i).locator(".diff-reg").click();
+    await expect.poll(() => page.inputValue("#src-config")).toContain(`## ${n}\n`);
+  }
+  const conf = await page.inputValue("#src-config");
+  expect(conf).toContain("## あかね\n- 色: #e8707e\n- 下地: akane/under.png\n- 前髪: akane/front_hair.png\n- 復元: akane/restore.png\n### 表情\n- neutral: akane/expression_neutral.png 横=80 縦=40\n- laugh: akane/expression_laugh.png 横=80 縦=40");
+  expect(conf).toContain("- 下地: mio/under.png");
+  await page.waitForTimeout(700);
+  await expect(page.locator("#problems")).not.toContainText("どれを使うか決められません");
+  const face = n => page.locator(`#partsInfo .parts[data-char="${n}"]`).evaluate(el => [el.querySelector(".parts-xy").textContent, el.querySelector("img.body").naturalWidth, el.querySelector("img.face").style.left]);
+  await expect.poll(() => face("あかね")).toEqual(["横 80・縦 40", 200, "40%"]);
+  await expect.poll(() => face("みお")).toEqual(["横 120・縦 60", 300, "40%"]);
   expect(errors).toEqual([]);
 });
 

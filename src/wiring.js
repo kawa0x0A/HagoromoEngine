@@ -5,6 +5,15 @@ function lookupAsset(path) {
   const k = p.toLowerCase();
   return assets.get(k) || assets.get(k.split("/").pop()) || null;
 }
+// そのパスのファイルがそのまま読み込まれているか（ファイル名だけの呼び名で当たったものは数えない）
+function assetExact(path) { const p = normPath(path); if (!p) return false; const a = assets.get(p.toLowerCase()); return !!a && a.path.toLowerCase() === p.toLowerCase(); }
+// パスどおりのファイルがなく、同じファイル名のものが2つ以上あって、どれを使うか決められないとき、その候補を返す
+function assetAmbiguous(path) {
+  const p = normPath(path); if (!p || assetExact(p)) return null;
+  const base = p.split("/").pop().toLowerCase();
+  const xs = [...new Set(assets.values())].filter(a => a.path.split("/").pop().toLowerCase() === base).map(a => a.path);
+  return xs.length > 1 ? xs : null;
+}
 const resolveAsset = path => { const a = lookupAsset(path); return a ? a.url : null; };
 const resolveFile = path => { const a = lookupAsset(path); return a ? a.file : null; };
 // プレビューも書き出し版と同じ AssetLoader を使い、通信の速さだけを擬似的に変えられるようにする
@@ -396,10 +405,10 @@ function updateAssetCount() {
 }
 function addAssets(files) {
   const rels = [...files].map(f => (f.webkitRelativePath || f.name).replace(/\\/g, "/"));
-  // 表情差分ツールの出力フォルダ（manifest.json・parts/・layers/ が直下にある）を直接読み込んだときは、フォルダ名を残す。
+  // 表情差分ツールの出力フォルダ（直下に manifest.json、中に expression_*.png がある）を直接読み込んだときは、フォルダ名を残す。
   // キャラごとに同じファイル名（layers/under.png など）なので、外すと別のキャラの画像で上書きされてしまう
   const tops = new Set();
-  for (const r of rels) { const p = r.split("/"); if (p.length === 2 && /^manifest\.json$/i.test(p[1]) && rels.some(x => x.startsWith(p[0] + "/parts/expression_"))) tops.add(p[0]); }
+  for (const r of rels) { const p = r.split("/"); if (p.length === 2 && /^manifest\.json$/i.test(p[1]) && rels.some(x => x.startsWith(p[0] + "/") && /(^|\/)expression_[^/]*$/i.test(x))) tops.add(p[0]); }
   addAssetEntries([...files].map((f, i) => {
     const rel = rels[i], parts = rel.split("/");
     return { path: parts.length > 1 && !tops.has(parts[0]) ? parts.slice(1).join("/") : rel, file: f };
