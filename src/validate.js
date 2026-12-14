@@ -51,7 +51,13 @@ function validate(prog, cfg) {
     }
   }
   // 立ち絵の重ね合わせ：服装と表情の名前が重なると、@キャラ でどちらの意味か決められない
+  const fronts = {}; // 前髪はキャラごとに違うはず。同じファイルなら、表情差分ツールの出力がフォルダ名なしで読み込まれてぶつかっている
   for (const [name, ch] of Object.entries(cfg.chars)) {
+    if (ch.front && hasBody(ch)) {
+      const k = normPath(ch.front.path).toLowerCase(), other = fronts[k];
+      if (other) P.push({ file: "config", line: ch.front.line, level: "warn", msg: `${name}の前髪が${other}と同じファイルです。表情差分ツールの出力は、キャラごとのフォルダ名を付けて読み込み、登録し直してください（同じ名前のファイルは後から読み込んだもので上書きされます）` });
+      else fronts[k] = name;
+    }
     for (const k of ch.costumes) if (k && k in ch.faces) P.push({ file: "config", line: ch.bodyLines[k], level: "warn", msg: `${name}の服装「${k}」が表情の名前と同じです（@キャラ では服装として扱います）` });
     for (const o of [ch.front, ch.restore]) if (o && !hasBody(ch)) P.push({ file: "config", line: o.line, level: "warn", msg: `${name}には「下地」（体）がないため、前髪・復元は重ねません` });
     if (!hasBody(ch) && Object.keys(ch.faceXY || {}).length) P.push({ file: "config", line: ch.faceLines[Object.keys(ch.faceXY)[0]], level: "warn", msg: `${name}には「下地」（体）がないため、表情の位置は使われません` });

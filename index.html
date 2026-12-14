@@ -1051,7 +1051,7 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
 ### 表情
 - 通常: chara/akane_face_normal.webp</code></pre>
       <h3>表情差分ツールの立ち絵（下地・表情・前髪・復元）</h3>
-      <p>表情差分ツール（Hagoromo Diff）の See-through レイヤーモードの出力は、下地 → 表情 → 前髪 → 復元 の順に重ねます。出力フォルダを（ひとつ上のフォルダごと）読み込むと、「素材」タブの「立ち絵の重ね合わせ」に <code>manifest.json</code> が出るので、キャラ名を入れて「config.md に登録」を押すと次のように書き込みます。</p>
+      <p>表情差分ツール（Hagoromo Diff）の See-through レイヤーモードの出力は、下地 → 表情 → 前髪 → 復元 の順に重ねます。「フォルダを読み込む」で出力フォルダを読み込むと（フォルダ名ごと読み込まれるので、キャラが何人いてもファイルはぶつかりません）、「素材」タブの「立ち絵の重ね合わせ」に <code>manifest.json</code> が出るので、キャラ名を入れて「config.md に登録」を押すと次のように書き込みます。</p>
       <pre><code>## あかね
 - 下地: akane/layers/under.png
 - 前髪: akane/layers/front_hair.png
@@ -7523,7 +7523,13 @@ function validate(prog, cfg) {
     }
   }
   // 立ち絵の重ね合わせ：服装と表情の名前が重なると、@キャラ でどちらの意味か決められない
+  const fronts = {}; // 前髪はキャラごとに違うはず。同じファイルなら、表情差分ツールの出力がフォルダ名なしで読み込まれてぶつかっている
   for (const [name, ch] of Object.entries(cfg.chars)) {
+    if (ch.front && hasBody(ch)) {
+      const k = normPath(ch.front.path).toLowerCase(), other = fronts[k];
+      if (other) P.push({ file: "config", line: ch.front.line, level: "warn", msg: `${name}の前髪が${other}と同じファイルです。表情差分ツールの出力は、キャラごとのフォルダ名を付けて読み込み、登録し直してください（同じ名前のファイルは後から読み込んだもので上書きされます）` });
+      else fronts[k] = name;
+    }
     for (const k of ch.costumes) if (k && k in ch.faces) P.push({ file: "config", line: ch.bodyLines[k], level: "warn", msg: `${name}の服装「${k}」が表情の名前と同じです（@キャラ では服装として扱います）` });
     for (const o of [ch.front, ch.restore]) if (o && !hasBody(ch)) P.push({ file: "config", line: o.line, level: "warn", msg: `${name}には「下地」（体）がないため、前髪・復元は重ねません` });
     if (!hasBody(ch) && Object.keys(ch.faceXY || {}).length) P.push({ file: "config", line: ch.faceLines[Object.keys(ch.faceXY)[0]], level: "warn", msg: `${name}には「下地」（体）がないため、表情の位置は使われません` });
@@ -8238,10 +8244,14 @@ function updateAssetCount() {
   $("#assetCount").textContent = `素材 ${uniq.size}件・${mb(size)}`;
 }
 function addAssets(files) {
-  addAssetEntries([...files].map(f => {
-    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
-    const parts = rel.split("/");
-    return { path: parts.length > 1 ? parts.slice(1).join("/") : rel, file: f };
+  const rels = [...files].map(f => (f.webkitRelativePath || f.name).replace(/\\/g, "/"));
+  // 表情差分ツールの出力フォルダ（manifest.json・parts/・layers/ が直下にある）を直接読み込んだときは、フォルダ名を残す。
+  // キャラごとに同じファイル名（layers/under.png など）なので、外すと別のキャラの画像で上書きされてしまう
+  const tops = new Set();
+  for (const r of rels) { const p = r.split("/"); if (p.length === 2 && /^manifest\.json$/i.test(p[1]) && rels.some(x => x.startsWith(p[0] + "/parts/expression_"))) tops.add(p[0]); }
+  addAssetEntries([...files].map((f, i) => {
+    const rel = rels[i], parts = rel.split("/");
+    return { path: parts.length > 1 && !tops.has(parts[0]) ? parts.slice(1).join("/") : rel, file: f };
   }));
 }
 $("#assetDir").addEventListener("change", e => addAssets(e.target.files));
@@ -9857,7 +9867,7 @@ function renderDiffImport() {
       <code>${esc(e.path)}</code> <span class="sub">${see ? "See-through レイヤー" : "通常"}・表情 ${(m.expressions || []).length}・衣装 ${(m.outfits || []).length}</span>
       <label>キャラ名 <input type="text" class="diff-name" value="${esc(guess)}" size="10"></label>
       <button type="button" class="btn sm diff-reg">config.md に登録</button>
-      ${dir ? "" : `<span class="sub warn">差分のフォルダを直接読み込んでいます。キャラが2人以上いると同じ名前のファイル（under.png など）がぶつかるので、ひとつ上のフォルダごと読み込んでください。</span>`}
+      ${dir ? "" : `<span class="sub warn">フォルダ名のない場所に読み込まれています。キャラが2人以上いると同じ名前のファイル（under.png など）がぶつかり、別のキャラの画像で上書きされます。「フォルダを読み込む」で出力フォルダごと読み込み直してください。</span>`}
     </div>`;
   }).join("");
   box.querySelectorAll(".diff-imp").forEach(row => {

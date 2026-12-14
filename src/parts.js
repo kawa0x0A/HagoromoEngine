@@ -166,7 +166,7 @@ function renderDiffImport() {
       <code>${esc(e.path)}</code> <span class="sub">${see ? "See-through レイヤー" : "通常"}・表情 ${(m.expressions || []).length}・衣装 ${(m.outfits || []).length}</span>
       <label>キャラ名 <input type="text" class="diff-name" value="${esc(guess)}" size="10"></label>
       <button type="button" class="btn sm diff-reg">config.md に登録</button>
-      ${dir ? "" : `<span class="sub warn">差分のフォルダを直接読み込んでいます。キャラが2人以上いると同じ名前のファイル（under.png など）がぶつかるので、ひとつ上のフォルダごと読み込んでください。</span>`}
+      ${dir ? "" : `<span class="sub warn">フォルダ名のない場所に読み込まれています。キャラが2人以上いると同じ名前のファイル（under.png など）がぶつかり、別のキャラの画像で上書きされます。「フォルダを読み込む」で出力フォルダごと読み込み直してください。</span>`}
     </div>`;
   }).join("");
   box.querySelectorAll(".diff-imp").forEach(row => {

@@ -395,10 +395,14 @@ function updateAssetCount() {
   $("#assetCount").textContent = `素材 ${uniq.size}件・${mb(size)}`;
 }
 function addAssets(files) {
-  addAssetEntries([...files].map(f => {
-    const rel = (f.webkitRelativePath || f.name).replace(/\\/g, "/");
-    const parts = rel.split("/");
-    return { path: parts.length > 1 ? parts.slice(1).join("/") : rel, file: f };
+  const rels = [...files].map(f => (f.webkitRelativePath || f.name).replace(/\\/g, "/"));
+  // 表情差分ツールの出力フォルダ（manifest.json・parts/・layers/ が直下にある）を直接読み込んだときは、フォルダ名を残す。
+  // キャラごとに同じファイル名（layers/under.png など）なので、外すと別のキャラの画像で上書きされてしまう
+  const tops = new Set();
+  for (const r of rels) { const p = r.split("/"); if (p.length === 2 && /^manifest\.json$/i.test(p[1]) && rels.some(x => x.startsWith(p[0] + "/parts/expression_"))) tops.add(p[0]); }
+  addAssetEntries([...files].map((f, i) => {
+    const rel = rels[i], parts = rel.split("/");
+    return { path: parts.length > 1 && !tops.has(parts[0]) ? parts.slice(1).join("/") : rel, file: f };
   }));
 }
 $("#assetDir").addEventListener("change", e => addAssets(e.target.files));
