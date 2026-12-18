@@ -598,6 +598,21 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
 .flow-node:focus-visible { outline: none; }
 
 
+/* コメント欄：配信のチャット欄（cmt-chat）と、画面を横切って流れるコメント（cmt-flow） */
+.cmt { position: absolute; z-index: 2; pointer-events: none; font-size: calc(var(--fs) * .62 * var(--cmt-size, 1)); line-height: 1.45; }
+.cmt-chat { top: 4%; display: flex; flex-direction: column; justify-content: flex-end; gap: .35em; overflow: hidden; padding: .6em .8em; box-sizing: border-box;
+  background: rgba(10, 12, 20, .55); border-radius: .5em; color: #f2f4f8; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2.5em); mask-image: linear-gradient(to bottom, transparent, #000 2.5em); }
+.cmt-chat.cmt-right { right: 2%; } .cmt-chat.cmt-left { left: 2%; }
+.cmt-item { flex: none; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.cmt-item.new { animation: cmt-in .25s ease-out; }
+@keyframes cmt-in { from { opacity: 0; transform: translateY(.6em); } to { opacity: 1; transform: none; } }
+.cmt-name { color: #b9c3d6; font-weight: 700; margin-inline-end: .6em; }
+.cmt-flow { top: 2%; left: 0; width: 100%; overflow: hidden; }
+.cmt-fly { position: absolute; left: 0; white-space: nowrap; color: #fff; font-size: 1.35em; font-weight: 700; will-change: transform;
+  text-shadow: 0 0 2px #000, 0 0 2px #000, 1px 1px 2px #000; }
+.stage.ui-hidden .cmt { visibility: hidden; }
+
+
 /* タイマーの残り時間 */
 .timerbar { position: absolute; left: 0; top: 0; height: max(4px, .7cqh); width: 100%; z-index: 8; background: #f4c9a8; transform-origin: left; animation: timer-shrink linear forwards; pointer-events: none; }
 @keyframes timer-shrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
@@ -842,6 +857,21 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
 .flow-node.on text { fill: #1b2036; font-weight: 700; }
 .flow-node.on:hover rect, .flow-node.on:focus-visible rect { fill: #ffffff; stroke: #9db4ff; stroke-width: 3; }
 .flow-node:focus-visible { outline: none; }
+/*#end*/
+/*#if comments*/
+/* コメント欄：配信のチャット欄（cmt-chat）と、画面を横切って流れるコメント（cmt-flow） */
+.cmt { position: absolute; z-index: 2; pointer-events: none; font-size: calc(var(--fs) * .62 * var(--cmt-size, 1)); line-height: 1.45; }
+.cmt-chat { top: 4%; display: flex; flex-direction: column; justify-content: flex-end; gap: .35em; overflow: hidden; padding: .6em .8em; box-sizing: border-box;
+  background: rgba(10, 12, 20, .55); border-radius: .5em; color: #f2f4f8; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 2.5em); mask-image: linear-gradient(to bottom, transparent, #000 2.5em); }
+.cmt-chat.cmt-right { right: 2%; } .cmt-chat.cmt-left { left: 2%; }
+.cmt-item { flex: none; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.cmt-item.new { animation: cmt-in .25s ease-out; }
+@keyframes cmt-in { from { opacity: 0; transform: translateY(.6em); } to { opacity: 1; transform: none; } }
+.cmt-name { color: #b9c3d6; font-weight: 700; margin-inline-end: .6em; }
+.cmt-flow { top: 2%; left: 0; width: 100%; overflow: hidden; }
+.cmt-fly { position: absolute; left: 0; white-space: nowrap; color: #fff; font-size: 1.35em; font-weight: 700; will-change: transform;
+  text-shadow: 0 0 2px #000, 0 0 2px #000, 1px 1px 2px #000; }
+.stage.ui-hidden .cmt { visibility: hidden; }
 /*#end*/
 /*#if timer*/
 /* タイマーの残り時間 */
@@ -1142,6 +1172,8 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
 - オフラインに含める: あり</code></pre>
       <p>ボイスは次の行に進むと止まります（<code>次の行で止める: なし</code> で最後まで流します）。スキップ中は流さず、オートはボイスが終わるのを待ってから進みます。<code>BGMを下げる</code> に 0〜1 の値を書くと、ボイスの間だけ BGM をその割合だけ小さくします。メッセージ枠の「もう一度」と、履歴の ▶ で聞き直せます。設定画面では、ボイス全体とキャラごとの音量を変えられます。先読みは数行先の分だけで、タイトル画面の「オフライン用に全部ダウンロード」には、<code>オフラインに含める: なし</code> にすると入れません。</p>
       <p>「素材」タブの「ボイスIDを振る」で、ID のない台詞にキャラごとの続き番号（001, 002 …）を付けます。「収録台本を書き出す」で、キャラ・ID・ファイル・台詞・行・ファイルの有無を CSV にします（Excel でも開けます）。</p>
+      <h3>コメント欄</h3>
+      <p><code>@コメント欄</code> で配信画面のようなチャット欄を出し、<code>@コメント 視聴者A「こんばんは」</code> でコメントを1つ足します（クリック待ちはしません）。<code>色=#e8707e</code> で名前の色、<code>待ち=800</code> で少し待ってから出します。<code>@コメント欄 形式=流れる</code> にすると、コメントが画面を右から左へ横切って流れます。<code>位置=左</code> <code>幅=30</code> <code>高さ=60</code> <code>大きさ=1.2</code> で欄の場所と大きさ、流れる形式は <code>時間=7000</code> で速さを変えられます。<code>@コメント欄 非表示</code> で消えます。</p>
       <h3>タイマー</h3>
       <p><code>@タイマー 10秒 → 黙る</code> で時間を計り始め、時間切れになると、文章・選択肢・画面のどれを待っていてもラベル「黙る」へ移ります。選択肢や画面で何かを選ぶか、<code>@タイマー停止</code> で止まります。画面の上に残り時間のバーが出ます（<code>表示=なし</code> で消せます）。時間切れも不具合報告の記録と再現の対象です。</p>
       <h3>回想とフローチャート</h3>
@@ -1359,6 +1391,8 @@ defCmd("hidewindow", ["ウィンドウ非表示"]);
 defCmd("showwindow", ["ウィンドウ表示"]);
 defCmd("waitclick", ["クリック待ち"]);
 defCmd("unlayer", ["レイヤー消去"]);
+defCmd("commentbox", ["コメント欄"]);
+defCmd("comment", ["コメント"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
 defCmd("else", ["でなければ"]);
@@ -1523,6 +1557,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------- parsing ----------
+
+// @コメント 名前「本文」 色=… 待ち=… を分ける。「」がなければ全体が本文（名前なし）
+function parseComment(c) {
+  const raw = c.raw || "", m = raw.match(/^(.*?)[「『]([\s\S]*)[」』]([^」』]*)$/);
+  const opt = s => { const o = {}; for (const t of s.trim().split(/[\s　]+/).filter(Boolean)) { const x = t.match(/^([^=＝]+)[=＝](.*)$/); if (x) o[(KEY[x[1].toLowerCase()] || x[1])] = x[2]; } return o; };
+  if (m) return { name: m[1].trim(), text: m[2], opts: opt(m[3]) };
+  const toks = raw.split(/[\s　]+/).filter(t => t && !/^(色|color|待ち|待つ|wait)[=＝]/i.test(t));
+  return { name: "", text: toks.join(" "), opts: opt(raw.split(/[\s　]+/).filter(t => /^(色|color|待ち|待つ|wait)[=＝]/i.test(t)).join(" ")) };
+}
+
 function parseCommand(str, line) {
   const toks = str.trim().split(/[\s　]+/).filter(Boolean);
   const head = toks.shift() || "";
@@ -2805,7 +2849,7 @@ class Player {
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
-    this.stopTimer(); this.timerHit = null; this.cancelWait = null;
+    this.stopTimer(); this.timerHit = null; this.cancelWait = null; this.closeComments();
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
     this.stopVoice(); this.stopVideo();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
@@ -3083,6 +3127,8 @@ class Player {
       case "unlayer": await this.unlayer(c, inst); break;
       case "jump": return { jump: a[0] };
       case "end": return { end: true };
+      case "commentbox": this.commentBox(c, inst); break;
+      case "comment": await this.addComment(c, tok, inst); break;
       case "timer": this.startTimer(c, inst); break;
       case "stoptimer": this.stopTimer(); break;
       case "recallend": if (this.recall && !inst) return { end: true }; break;
@@ -3495,6 +3541,55 @@ class Player {
   }
   
 
+  
+  // ---- コメント欄：@コメント欄（配信のチャット欄／画面を横切って流れる）と @コメント 名前「本文」 ----
+  commentBox(c, inst) {
+    const o = c.opts, a0 = c.args[0] || "";
+    this.closeComments();
+    if (/^(非表示|消去|hide|off|none|なし)$/i.test(a0)) return;
+    const flow = /^(流れる|flow|scroll|ニコニコ)$/i.test(o["形式"] || o.style || a0);
+    const el = document.createElement("div"), side = POS[o.pos] || (this.el.classList.contains("vertical") ? "left" : "right");
+    el.className = `cmt ${flow ? "cmt-flow" : "cmt-chat"} cmt-${side}`;
+    const pct = (v, d) => Math.max(5, Math.min(100, num(v, d)));
+    if (flow) el.style.height = pct(o["高さ"] ?? o.height, 70) + "%";
+    else { el.style.width = pct(o["幅"] ?? o.width, this.el.classList.contains("portrait") ? 46 : 26) + "%"; el.style.height = pct(o["高さ"] ?? o.height, 62) + "%"; }
+    el.style.setProperty("--cmt-size", Math.max(0.3, num(o["大きさ"] ?? o.size, 1)));
+    el.setAttribute("aria-hidden", "true");
+    this.el.append(el);
+    this.cmt = { el, flow, ms: parseMs(o.time, 7000), lanes: [] };
+  }
+  closeComments() { if (this.cmt) { this.cmt.el.remove(); this.cmt = null; } }
+  async addComment(c, tok, inst) {
+    const p = parseComment(c), o = p.opts, wt = o.wait ?? o["待ち"];
+    if (wt != null && !inst) { await sleep(this.T(parseMs(wt, 0))); this.check(tok); }
+    if (!this.cmt) this.commentBox({ args: [], opts: {} }, inst);
+    const C = this.cmt, name = interp(p.name, this.vars), text = interp(p.text, this.vars);
+    const color = o.color ? (/^[#\w(),.%\s-]+$/.test(o.color) ? o.color : null) : null;
+    if (!C.flow) {
+      const it = document.createElement("div"); it.className = "cmt-item" + (inst || !this.ts ? "" : " new");
+      if (name) { const n = document.createElement("span"); n.className = "cmt-name"; n.textContent = name; if (color) n.style.color = color; it.append(n); }
+      const t = document.createElement("span"); t.className = "cmt-text"; t.textContent = text; it.append(t);
+      C.el.append(it);
+      while (C.el.children.length > 40) C.el.firstChild.remove();
+      return;
+    }
+    // 流れる：空いている段に入れ、右から左へ。早送り・状態の再現中は出さない
+    if (inst || !this.ts || this.skipMode || this.forceSkip) return;
+    const it = document.createElement("div"); it.className = "cmt-fly"; it.textContent = text;
+    if (color) it.style.color = color;
+    C.el.append(it);
+    const W = C.el.clientWidth, H = C.el.clientHeight, w = it.offsetWidth, h = it.offsetHeight || 1;
+    const n = Math.max(1, Math.floor(H / h)), now = performance.now(), dur = C.ms;
+    const speed = (W + w) / dur; // px/ms
+    // 前のコメントの後ろが出きっていて、追いつかない段を探す。なければ空くのが一番早い段
+    let best = 0, bt = Infinity;
+    for (let i = 0; i < n; i++) { const t = C.lanes[i] || 0; if (t <= now) { best = i; bt = -1; break; } if (t < bt) { bt = t; best = i; } }
+    C.lanes[best] = now + (w + h) / speed;
+    it.style.top = (best * h) + "px";
+    const an = it.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w}px)` }], { duration: dur, easing: "linear" });
+    an.onfinish = () => it.remove();
+  }
+  
   
   // ---- タイマー：@タイマー 10秒 → ラベル。切れたら、待っているもの（文章・選択肢・画面）を打ち切ってラベルへ ----
   startTimer(c, inst) {
@@ -4315,6 +4410,8 @@ defCmd("hidewindow", ["ウィンドウ非表示"]);
 defCmd("showwindow", ["ウィンドウ表示"]);
 defCmd("waitclick", ["クリック待ち"]);
 defCmd("unlayer", ["レイヤー消去"]);
+defCmd("commentbox", ["コメント欄"]);
+defCmd("comment", ["コメント"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
 defCmd("else", ["でなければ"]);
@@ -4479,6 +4576,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------- parsing ----------
+/*#if comments*/
+// @コメント 名前「本文」 色=… 待ち=… を分ける。「」がなければ全体が本文（名前なし）
+function parseComment(c) {
+  const raw = c.raw || "", m = raw.match(/^(.*?)[「『]([\s\S]*)[」』]([^」』]*)$/);
+  const opt = s => { const o = {}; for (const t of s.trim().split(/[\s　]+/).filter(Boolean)) { const x = t.match(/^([^=＝]+)[=＝](.*)$/); if (x) o[(KEY[x[1].toLowerCase()] || x[1])] = x[2]; } return o; };
+  if (m) return { name: m[1].trim(), text: m[2], opts: opt(m[3]) };
+  const toks = raw.split(/[\s　]+/).filter(t => t && !/^(色|color|待ち|待つ|wait)[=＝]/i.test(t));
+  return { name: "", text: toks.join(" "), opts: opt(raw.split(/[\s　]+/).filter(t => /^(色|color|待ち|待つ|wait)[=＝]/i.test(t)).join(" ")) };
+}
+/*#end*/
 function parseCommand(str, line) {
   const toks = str.trim().split(/[\s　]+/).filter(Boolean);
   const head = toks.shift() || "";
@@ -5774,7 +5881,7 @@ class Player {
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
-    this.stopTimer(); this.timerHit = null; this.cancelWait = null;
+    this.stopTimer(); this.timerHit = null; this.cancelWait = null; this.closeComments();
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
     this.stopVoice(); this.stopVideo();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
@@ -6054,6 +6161,8 @@ class Player {
       case "unlayer": await this.unlayer(c, inst); break;
       case "jump": return { jump: a[0] };
       case "end": return { end: true };
+      case "commentbox": this.commentBox(c, inst); break;
+      case "comment": await this.addComment(c, tok, inst); break;
       case "timer": this.startTimer(c, inst); break;
       case "stoptimer": this.stopTimer(); break;
       case "recallend": if (this.recall && !inst) return { end: true }; break;
@@ -6477,6 +6586,57 @@ class Player {
   openSettings() { return Promise.resolve(); }
   /*#end*/
 
+  /*#if comments*/
+  // ---- コメント欄：@コメント欄（配信のチャット欄／画面を横切って流れる）と @コメント 名前「本文」 ----
+  commentBox(c, inst) {
+    const o = c.opts, a0 = c.args[0] || "";
+    this.closeComments();
+    if (/^(非表示|消去|hide|off|none|なし)$/i.test(a0)) return;
+    const flow = /^(流れる|flow|scroll|ニコニコ)$/i.test(o["形式"] || o.style || a0);
+    const el = document.createElement("div"), side = POS[o.pos] || (this.el.classList.contains("vertical") ? "left" : "right");
+    el.className = `cmt ${flow ? "cmt-flow" : "cmt-chat"} cmt-${side}`;
+    const pct = (v, d) => Math.max(5, Math.min(100, num(v, d)));
+    if (flow) el.style.height = pct(o["高さ"] ?? o.height, 70) + "%";
+    else { el.style.width = pct(o["幅"] ?? o.width, this.el.classList.contains("portrait") ? 46 : 26) + "%"; el.style.height = pct(o["高さ"] ?? o.height, 62) + "%"; }
+    el.style.setProperty("--cmt-size", Math.max(0.3, num(o["大きさ"] ?? o.size, 1)));
+    el.setAttribute("aria-hidden", "true");
+    this.el.append(el);
+    this.cmt = { el, flow, ms: parseMs(o.time, 7000), lanes: [] };
+  }
+  closeComments() { if (this.cmt) { this.cmt.el.remove(); this.cmt = null; } }
+  async addComment(c, tok, inst) {
+    const p = parseComment(c), o = p.opts, wt = o.wait ?? o["待ち"];
+    if (wt != null && !inst) { await sleep(this.T(parseMs(wt, 0))); this.check(tok); }
+    if (!this.cmt) this.commentBox({ args: [], opts: {} }, inst);
+    const C = this.cmt, name = interp(p.name, this.vars), text = interp(p.text, this.vars);
+    const color = o.color ? (/^[#\w(),.%\s-]+$/.test(o.color) ? o.color : null) : null;
+    if (!C.flow) {
+      const it = document.createElement("div"); it.className = "cmt-item" + (inst || !this.ts ? "" : " new");
+      if (name) { const n = document.createElement("span"); n.className = "cmt-name"; n.textContent = name; if (color) n.style.color = color; it.append(n); }
+      const t = document.createElement("span"); t.className = "cmt-text"; t.textContent = text; it.append(t);
+      C.el.append(it);
+      while (C.el.children.length > 40) C.el.firstChild.remove();
+      return;
+    }
+    // 流れる：空いている段に入れ、右から左へ。早送り・状態の再現中は出さない
+    if (inst || !this.ts || this.skipMode || this.forceSkip) return;
+    const it = document.createElement("div"); it.className = "cmt-fly"; it.textContent = text;
+    if (color) it.style.color = color;
+    C.el.append(it);
+    const W = C.el.clientWidth, H = C.el.clientHeight, w = it.offsetWidth, h = it.offsetHeight || 1;
+    const n = Math.max(1, Math.floor(H / h)), now = performance.now(), dur = C.ms;
+    const speed = (W + w) / dur; // px/ms
+    // 前のコメントの後ろが出きっていて、追いつかない段を探す。なければ空くのが一番早い段
+    let best = 0, bt = Infinity;
+    for (let i = 0; i < n; i++) { const t = C.lanes[i] || 0; if (t <= now) { best = i; bt = -1; break; } if (t < bt) { bt = t; best = i; } }
+    C.lanes[best] = now + (w + h) / speed;
+    it.style.top = (best * h) + "px";
+    const an = it.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w}px)` }], { duration: dur, easing: "linear" });
+    an.onfinish = () => it.remove();
+  }
+  /*#else*/
+  commentBox() {} closeComments() {} async addComment() {}
+  /*#end*/
   /*#if timer*/
   // ---- タイマー：@タイマー 10秒 → ラベル。切れたら、待っているもの（文章・選択肢・画面）を打ち切ってラベルへ ----
   startTimer(c, inst) {
@@ -7500,6 +7660,13 @@ function validate(prog, cfg) {
         else label(m[2], c.line);
         break;
       }
+      case "comment": if (!parseComment(c).text.trim()) P.push({ file, line: c.line, level: "error", msg: "コメントの本文がありません（例：@コメント 視聴者A「こんばんは」）" }); break;
+      case "commentbox": {
+        const st = c.opts["形式"] ?? c.opts.style;
+        if (st != null && !/^(チャット|chat|流れる|flow|scroll|ニコニコ)$/i.test(st)) P.push({ file, line: c.line, level: "warn", msg: `形式「${st}」はありません（チャット・流れる のどちらか）` });
+        if (a0 && !/^(非表示|消去|hide|off|none|なし|チャット|chat|流れる|flow|scroll|ニコニコ)$/i.test(a0)) P.push({ file, line: c.line, level: "warn", msg: `「${a0}」は使われません（消すときは @コメント欄 非表示）` });
+        break;
+      }
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "video": if (!a0) P.push({ file, line: c.line, level: "error", msg: "動画の名前がありません" }); else if (!cfg.videos[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `動画「${a0}」が config.md の # 動画 にありません` }); break;
       case "anime": if (!a0) P.push({ file, line: c.line, level: "error", msg: "アニメの名前がありません" }); else if (!cfg.animes[c.args.join(" ")]) P.push({ file, line: c.line, level: "warn", msg: `アニメ「${c.args.join(" ")}」が config.md の # アニメ にありません` }); break;
@@ -8513,7 +8680,7 @@ const CMD_HELP = [
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
   ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
   ["レイヤー", "レイヤー 名前 画像 横= 縦= 拡大= 時間="], ["レイヤー消去", "レイヤー消去 名前"], ["画面", "画面 名前（# 画面）"],
-  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ウィンドウ非表示", "テキストウィンドウを消す（戻す前にクリックを待つ）"], ["ウィンドウ表示", "テキストウィンドウを出し直す"], ["クリック待ち", "クリックされるまで待つ"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"], ["名前入力", "名前入力 変数 既定=名前 最大=8（確認=なし で確認を省く）"], ["アニメ", "アニメ 名前（# アニメ）"],
+  ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ウィンドウ非表示", "テキストウィンドウを消す（戻す前にクリックを待つ）"], ["ウィンドウ表示", "テキストウィンドウを出し直す"], ["クリック待ち", "クリックされるまで待つ"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"], ["コメント欄", "コメント欄 形式=チャット／流れる 位置=右 幅= 高さ= 大きさ=（非表示 で消す）"], ["コメント", "コメント 名前「本文」 色= 待ち=ミリ秒"], ["名前入力", "名前入力 変数 既定=名前 最大=8（確認=なし で確認を省く）"], ["アニメ", "アニメ 名前（# アニメ）"],
 ];
 const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "終了", "でなければ", "ここまで", "タイマー停止", "回想終わり", "ウィンドウ表示", "クリック待ち"]);
 const INLINE_HELP = [["待つ", "[待つ 500] 途中で止める"], ["v", "[v 001] この台詞のボイス"], ["効果音", "[効果音 名前]"], ["揺れ", "[揺れ]"], ["フラッシュ", "[フラッシュ]"], ["改行", "[改行]"]];
@@ -9265,6 +9432,7 @@ const FEATURES = {
   video: "動画",
   nameinput: "名前入力",
   anime: "アニメ（# アニメ）",
+  comments: "コメント欄",
 };
 
 // ---- 公開先：ファイル数・大きさの上限（2026年12月時点の案内。変わることがあるので、公開前に各サービスの案内も確かめる） ----
@@ -9375,6 +9543,7 @@ function detectFeatures(prog, cfg, u) {
     if (["bgm", "stopbgm", "se", "stopse"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
+    if (c.name === "commentbox" || c.name === "comment") mark("comments", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
     if (c.name === "anime") { mark("anime", `@${c.head}（${where}）`); mark("layers", `@${c.head}（${where}。動きの仕組みを使う）`); }
     if (c.name === "nameinput") { mark("nameinput", `@${c.head}（${where}）`); mark("flags", `@${c.head}（${where}。入力した名前を変数に入れる）`); }

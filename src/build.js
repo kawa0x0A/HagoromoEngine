@@ -22,6 +22,7 @@ const FEATURES = {
   video: "動画",
   nameinput: "名前入力",
   anime: "アニメ（# アニメ）",
+  comments: "コメント欄",
 };
 
 // ---- 公開先：ファイル数・大きさの上限（2026年12月時点の案内。変わることがあるので、公開前に各サービスの案内も確かめる） ----
@@ -132,6 +133,7 @@ function detectFeatures(prog, cfg, u) {
     if (["bgm", "stopbgm", "se", "stopse"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
+    if (c.name === "commentbox" || c.name === "comment") mark("comments", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
     if (c.name === "anime") { mark("anime", `@${c.head}（${where}）`); mark("layers", `@${c.head}（${where}。動きの仕組みを使う）`); }
     if (c.name === "nameinput") { mark("nameinput", `@${c.head}（${where}）`); mark("flags", `@${c.head}（${where}。入力した名前を変数に入れる）`); }

@@ -661,6 +661,53 @@ test("表情差分ツールの出力をフォルダ分けせずにまとめた�
   expect(errors).toEqual([]);
 });
 
+test("コメント欄：チャット欄に名前と本文が増え、待ち・色・非表示が効き、途中から再生しても出し直す。流れる形式は右から左へ", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, [
+    "@変数 名前 = 「ユウ」",
+    "@コメント欄 幅=30",
+    "@コメント 視聴者A「こんばんは〜」",
+    "@コメント 常連さん「{名前}さん待ってた！」 色=#e8707e 待ち=300",
+    "配信はじめます。",
+    "@コメント 名前のない人のコメント",
+    "二つめ。",
+    "@コメント欄 非表示",
+    "消えた。",
+    "@コメント欄 形式=流れる 時間=3000",
+    "@コメント 草",
+    "@コメント 「わこつ」 色=yellow",
+    "流れる。",
+  ].join("\n"), null);
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  const items = () => page.locator("#stage .cmt-chat .cmt-item").evaluateAll(a => a.map(x => [x.querySelector(".cmt-name")?.textContent || "", x.querySelector(".cmt-text").textContent, x.querySelector(".cmt-name")?.style.color || ""]));
+  await page.click("#playTop");
+  await expect.poll(() => stageText(page)).toBe("配信はじめます。");
+  expect(await items()).toEqual([["視聴者A", "こんばんは〜", ""], ["常連さん", "ユウさん待ってた！", "rgb(232, 112, 126)"]]);
+  expect(await page.locator("#stage .cmt-chat").evaluate(e => e.style.width)).toBe("30%");
+  await advanceUntil(page, async () => (await stageText(page)) === "二つめ。", { max: 4 });
+  expect((await items()).at(-1)).toEqual(["", "名前のない人のコメント", ""]);
+  await advanceUntil(page, async () => (await stageText(page)) === "消えた。", { max: 4 });
+  await expect(page.locator("#stage .cmt")).toHaveCount(0);
+  await advanceUntil(page, async () => (await stageText(page)) === "流れる。", { max: 4 });
+  await expect(page.locator("#stage .cmt-flow")).toHaveCount(1);
+  const fly = await page.locator("#stage .cmt-flow .cmt-fly").evaluateAll(a => a.map(x => [x.textContent, x.style.top, x.style.color]));
+  expect(fly.map(f => f[0])).toEqual(["草", "わこつ"]);
+  expect(fly[0][1]).not.toBe(fly[1][1]); // 同時に出したものは別の段に
+  expect(fly[1][2]).toBe("yellow");
+  await page.waitForTimeout(3300);
+  await expect(page.locator("#stage .cmt-fly")).toHaveCount(0); // 流れきったら消える
+  // 途中（7行目）から再生すると、それまでのコメントを出し直す
+  await page.evaluate(() => play(7, true));
+  await expect.poll(() => stageText(page)).toBe("二つめ。");
+  expect((await items()).map(x => x[1])).toEqual(["こんばんは〜", "ユウさん待ってた！", "名前のない人のコメント"]);
+  // 書き間違い
+  await setSources(page, "@コメント\n@コメント欄 形式=縦", null);
+  await expect(page.locator("#problems")).toContainText("コメントの本文がありません");
+  await expect(page.locator("#problems")).toContainText("形式「縦」はありません");
+  expect(errors).toEqual([]);
+});
+
 test("BGM のループ位置・動画（飛ばす／飛ばせない）・音声と動画の診断", async ({ page }) => {
   const errors = await openEditor(page);
   await page.uncheck("#autoPreview");

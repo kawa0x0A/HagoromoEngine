@@ -32,6 +32,8 @@ defCmd("hidewindow", ["ウィンドウ非表示"]);
 defCmd("showwindow", ["ウィンドウ表示"]);
 defCmd("waitclick", ["クリック待ち"]);
 defCmd("unlayer", ["レイヤー消去"]);
+defCmd("commentbox", ["コメント欄"]);
+defCmd("comment", ["コメント"]);
 defCmd("if", ["もし"]);
 defCmd("elseif", ["elif", "でなければもし"]);
 defCmd("else", ["でなければ"]);
@@ -196,6 +198,16 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // ---------- parsing ----------
+/*#if comments*/
+// @コメント 名前「本文」 色=… 待ち=… を分ける。「」がなければ全体が本文（名前なし）
+function parseComment(c) {
+  const raw = c.raw || "", m = raw.match(/^(.*?)[「『]([\s\S]*)[」』]([^」』]*)$/);
+  const opt = s => { const o = {}; for (const t of s.trim().split(/[\s　]+/).filter(Boolean)) { const x = t.match(/^([^=＝]+)[=＝](.*)$/); if (x) o[(KEY[x[1].toLowerCase()] || x[1])] = x[2]; } return o; };
+  if (m) return { name: m[1].trim(), text: m[2], opts: opt(m[3]) };
+  const toks = raw.split(/[\s　]+/).filter(t => t && !/^(色|color|待ち|待つ|wait)[=＝]/i.test(t));
+  return { name: "", text: toks.join(" "), opts: opt(raw.split(/[\s　]+/).filter(t => /^(色|color|待ち|待つ|wait)[=＝]/i.test(t)).join(" ")) };
+}
+/*#end*/
 function parseCommand(str, line) {
   const toks = str.trim().split(/[\s　]+/).filter(Boolean);
   const head = toks.shift() || "";

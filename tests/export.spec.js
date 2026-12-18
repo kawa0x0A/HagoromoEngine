@@ -363,6 +363,27 @@ test("表情差分ツールの重ね方：前髪・復元も書き出し、「�
   expect(errors).toEqual([]);
 });
 
+test("コメント欄：使う作品だけに入り、書き出したゲームでも出る", async ({ page, context }) => {
+  await openEditor(page);
+  await setSources(page, "@コメント欄\n@コメント 視聴者A「こんばんは」\n最初。\n@コメント 常連さん「わこつ」\n次。\nおしまい。", "");
+  const out = await exportGame(page, "comments");
+  const D = gameData(out.dir);
+  expect(D.features).toContain("comments");
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  await expect.poll(() => stageText(game)).toBe("最初。");
+  await expect(game.locator(".cmt-chat .cmt-item")).toHaveText(["視聴者Aこんばんは"]);
+  await advanceUntil(game, async () => (await stageText(game)) === "次。", { max: 4 });
+  await expect(game.locator(".cmt-chat .cmt-item")).toHaveText(["視聴者Aこんばんは", "常連さんわこつ"]);
+  expect(errors).toEqual([]);
+  // 使わない作品には入れない
+  await setSources(page, "こんにちは。", "");
+  const out2 = await exportGame(page, "nocomments");
+  expect(gameData(out2.dir).features).not.toContain("comments");
+});
+
 test("動画と BGM のループ：書き出したゲームで流れ、動画はオフライン用のダウンロードから外せる", async ({ page, context }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", dummyPng(600000)], ["loop.wav", wav(2000), "audio/wav"], ["clip.webm", media("clip.webm"), "video/webm"]]);

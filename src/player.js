@@ -795,7 +795,7 @@ class Player {
     this.bgLayer.innerHTML = ""; this.charaLayer.innerHTML = ""; this.charas.clear(); this.costumes = {}; this.bgName = null; this.heldFace = {};
     this.layersBack.innerHTML = ""; this.layersFront.innerHTML = ""; this.layers.clear(); this.bgProps = null; this.screenProps = null; this.scrState = null;
     this.el.querySelectorAll(".screen").forEach(e => e.remove()); this.el.classList.remove("screen-open"); // 古い再生が出した画面も片付ける
-    this.stopTimer(); this.timerHit = null; this.cancelWait = null;
+    this.stopTimer(); this.timerHit = null; this.cancelWait = null; this.closeComments();
     this.el.querySelectorAll(".settings").forEach(e => e.remove()); this.settingsOpen = null;
     this.stopVoice(); this.stopVideo();
     for (const e of [this.bgLayer, this.shaker]) { e.style.transform = ""; e.style.opacity = ""; e.style.mixBlendMode = ""; e.style.transition = ""; }
@@ -1075,6 +1075,8 @@ class Player {
       case "unlayer": await this.unlayer(c, inst); break;
       case "jump": return { jump: a[0] };
       case "end": return { end: true };
+      case "commentbox": this.commentBox(c, inst); break;
+      case "comment": await this.addComment(c, tok, inst); break;
       case "timer": this.startTimer(c, inst); break;
       case "stoptimer": this.stopTimer(); break;
       case "recallend": if (this.recall && !inst) return { end: true }; break;
@@ -1498,6 +1500,57 @@ class Player {
   openSettings() { return Promise.resolve(); }
   /*#end*/
 
+  /*#if comments*/
+  // ---- コメント欄：@コメント欄（配信のチャット欄／画面を横切って流れる）と @コメント 名前「本文」 ----
+  commentBox(c, inst) {
+    const o = c.opts, a0 = c.args[0] || "";
+    this.closeComments();
+    if (/^(非表示|消去|hide|off|none|なし)$/i.test(a0)) return;
+    const flow = /^(流れる|flow|scroll|ニコニコ)$/i.test(o["形式"] || o.style || a0);
+    const el = document.createElement("div"), side = POS[o.pos] || (this.el.classList.contains("vertical") ? "left" : "right");
+    el.className = `cmt ${flow ? "cmt-flow" : "cmt-chat"} cmt-${side}`;
+    const pct = (v, d) => Math.max(5, Math.min(100, num(v, d)));
+    if (flow) el.style.height = pct(o["高さ"] ?? o.height, 70) + "%";
+    else { el.style.width = pct(o["幅"] ?? o.width, this.el.classList.contains("portrait") ? 46 : 26) + "%"; el.style.height = pct(o["高さ"] ?? o.height, 62) + "%"; }
+    el.style.setProperty("--cmt-size", Math.max(0.3, num(o["大きさ"] ?? o.size, 1)));
+    el.setAttribute("aria-hidden", "true");
+    this.el.append(el);
+    this.cmt = { el, flow, ms: parseMs(o.time, 7000), lanes: [] };
+  }
+  closeComments() { if (this.cmt) { this.cmt.el.remove(); this.cmt = null; } }
+  async addComment(c, tok, inst) {
+    const p = parseComment(c), o = p.opts, wt = o.wait ?? o["待ち"];
+    if (wt != null && !inst) { await sleep(this.T(parseMs(wt, 0))); this.check(tok); }
+    if (!this.cmt) this.commentBox({ args: [], opts: {} }, inst);
+    const C = this.cmt, name = interp(p.name, this.vars), text = interp(p.text, this.vars);
+    const color = o.color ? (/^[#\w(),.%\s-]+$/.test(o.color) ? o.color : null) : null;
+    if (!C.flow) {
+      const it = document.createElement("div"); it.className = "cmt-item" + (inst || !this.ts ? "" : " new");
+      if (name) { const n = document.createElement("span"); n.className = "cmt-name"; n.textContent = name; if (color) n.style.color = color; it.append(n); }
+      const t = document.createElement("span"); t.className = "cmt-text"; t.textContent = text; it.append(t);
+      C.el.append(it);
+      while (C.el.children.length > 40) C.el.firstChild.remove();
+      return;
+    }
+    // 流れる：空いている段に入れ、右から左へ。早送り・状態の再現中は出さない
+    if (inst || !this.ts || this.skipMode || this.forceSkip) return;
+    const it = document.createElement("div"); it.className = "cmt-fly"; it.textContent = text;
+    if (color) it.style.color = color;
+    C.el.append(it);
+    const W = C.el.clientWidth, H = C.el.clientHeight, w = it.offsetWidth, h = it.offsetHeight || 1;
+    const n = Math.max(1, Math.floor(H / h)), now = performance.now(), dur = C.ms;
+    const speed = (W + w) / dur; // px/ms
+    // 前のコメントの後ろが出きっていて、追いつかない段を探す。なければ空くのが一番早い段
+    let best = 0, bt = Infinity;
+    for (let i = 0; i < n; i++) { const t = C.lanes[i] || 0; if (t <= now) { best = i; bt = -1; break; } if (t < bt) { bt = t; best = i; } }
+    C.lanes[best] = now + (w + h) / speed;
+    it.style.top = (best * h) + "px";
+    const an = it.animate([{ transform: `translateX(${W}px)` }, { transform: `translateX(${-w}px)` }], { duration: dur, easing: "linear" });
+    an.onfinish = () => it.remove();
+  }
+  /*#else*/
+  commentBox() {} closeComments() {} async addComment() {}
+  /*#end*/
   /*#if timer*/
   // ---- タイマー：@タイマー 10秒 → ラベル。切れたら、待っているもの（文章・選択肢・画面）を打ち切ってラベルへ ----
   startTimer(c, inst) {
