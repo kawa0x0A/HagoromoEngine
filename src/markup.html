@@ -18,7 +18,7 @@
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
-  <details class="omitsel" id="exportOmitBox" title="書き出すゲームに入れる素材の種類を選びます（立ち絵なし版・ボイスなし版など）" hidden><summary class="btn"><span class="hide-narrow">書き出す素材：</span><b id="exportOmitSum">すべて入れる</b></summary><div class="omitpop"><p class="sub">チェックを外した種類は、ファイルを入れずに書き出します。背景・CG は黒い画面になり、立ち絵は出さず、音と動画は鳴らしません。</p><div id="exportOmitList"></div></div></details>
+  <details class="omitsel" id="exportOmitBox" title="書き出すゲームに入れる素材の種類と、素材を軽くするかを選びます（立ち絵なし版・ボイスなし版など）" hidden><summary class="btn"><span class="hide-narrow">書き出す素材：</span><b id="exportOmitSum">すべて入れる</b></summary><div class="omitpop"><p class="sub">チェックを外した種類は、ファイルを入れずに書き出します。背景・CG は黒い画面になり、立ち絵は出さず、音と動画は鳴らしません。</p><div id="exportOmitList"></div><div class="convbox" id="convBox"><label><input type="checkbox" id="convOn"> 素材を軽くする（PNG → WebP / JPEG、WAV → MP3）</label><label>画質・音質 <select id="convQ"><option value="high">高め</option><option value="std">標準</option><option value="low">軽め</option></select></label><label><input type="checkbox" id="convShrink"> 画面より大きい画像を縮める</label><p class="sub" id="convNote"></p></div></div></details>
   <button class="btn primary" id="exportBtn" type="button">ゲームを書き出す</button>
 </header>
 <div class="linkpanel" id="linkPanel" role="dialog" aria-label="端末とつなぐ" hidden>
@@ -278,6 +278,7 @@
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
       <p><b>素材の種類を外す（立ち絵なし版・ボイスなし版など）</b>：「ゲームを書き出す」の左の「書き出す素材」で、立ち絵・背景・CG・BGM・効果音・動画・ボイスのうち、入れる種類を選べます。チェックを外した種類はファイルを入れず、ゲームも読みに行きません。立ち絵は出さず、背景・CG は黒い画面になり、音と動画は鳴らしません（ボイスは再生の仕組みも外します）。生成AIで作った立ち絵を外した版を配布するときなどに使えます。zip の名前に <code>_立ち絵なし</code> のように外した種類が付きます。シナリオはそのままで、どの組み合わせの版も書き出せます。プレビュー欄の「書き出しと同じ構成」で、その版の見え方を確かめられます。</p>
+      <p><b>素材を軽くする</b>：「書き出す素材」の「素材を軽くする」にチェックを入れると、zip に入れる素材だけを変換します。透明な部分がある PNG は WebP、ない PNG は JPEG、WAV は MP3 にします（画質・音質は 高め・標準・軽め）。元の素材と config.md は変えません。MP3 の頭の無音はゲームが飛ばすので、BGM のループ位置はそのまま使えます。</p>
       <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。同じタブの「画像を試しに表示」では、読み込んだ画像をシナリオを書き換えずにプレビューへ立ち絵として出し（2枚まで・背景とメッセージ枠つき）、元の大きさと画面に出したときの大きさ・倍率を確かめられます。一覧の画像のファイル名を押しても出せます。「音を試しに再生」では、BGM・効果音を鳴らしながら音量を決め、その音量で書いた命令（例：<code>@BGM 日常 音量=0.6</code>）をコピーできます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
       <h3>公開先</h3>

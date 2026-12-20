@@ -13,6 +13,8 @@ async function openEditor(page) {
   await page.route("**/jszip.min.js", r => r.fulfill({ path: path.join(ROOT, "node_modules/jszip/dist/jszip.min.js"), contentType: "text/javascript" }));
   await page.route("**/terser@*/dist/bundle.min.js", r => r.fulfill({ path: path.join(ROOT, "node_modules/terser/dist/bundle.min.js"), contentType: "text/javascript" }));
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  // MP3 への変換に使う lamejs：LAMEJS_PATH があればそのファイルを使う（ネットにつながらない環境向け）。なければ CDN から読む
+  if (process.env.LAMEJS_PATH) await page.route("**/lamejs@*/lame.min.js", r => r.fulfill({ path: process.env.LAMEJS_PATH, contentType: "text/javascript" }));
   await page.goto("/index.html");
   await expect(page.locator("#stage .msg")).toBeAttached();
   await page.waitForTimeout(300);

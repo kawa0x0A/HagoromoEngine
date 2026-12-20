@@ -7,6 +7,7 @@
   if (D.noVoice) prog.nodes.forEach(function (n) { delete n.voice; });
   // 書き出しで外した種類（立ち絵・背景・CG・BGM・効果音・動画）。外した画像は黒い画像にし、音と動画は鳴らさない
   cfg.omit = D.omit || [];
+  cfg.trim = D.trim || {};
   annotate(prog, cfg);
   // HAGOROMO_HOST：エディタで検証するときだけ、エディタが外から差し込む接続口。普段は存在しない
   var H = window.HAGOROMO_HOST || null;

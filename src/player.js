@@ -387,7 +387,7 @@ class LoopBgm {
       if (this.stopped) return;
       const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
       s.loopStart = Math.min(loop.start, buf.duration); s.loopEnd = loop.end != null ? Math.min(loop.end, buf.duration) : buf.duration;
-      s.connect(this.gain); s.start(); this.src = s;
+      s.connect(this.gain); s.start(0, Math.min(loop.offset || 0, buf.duration)); this.src = s;
     }).catch(e => onError && onError(e));
   }
   get volume() { return this.v; }
@@ -2146,13 +2146,17 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const base = Math.min(1, vol) * this.volume("bgm"), loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    const base = Math.min(1, vol) * this.volume("bgm");
+    let loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    // 書き出しで MP3 にした BGM：頭の無音を飛ばし、元の長さで継ぎ目なく繰り返す（ループ位置もその分ずらす）
+    const tm = this.cfg.trim && this.cfg.trim[file];
+    if (tm) loop = { start: (loop ? loop.start : 0) + tm[0], end: (loop && loop.end != null ? loop.end : tm[1]) + tm[0], offset: tm[0] };
     // ループ位置があれば Web Audio で継ぎ目なく繰り返す（全体を読んでから鳴らす）。なければ <audio> で通信しながら流す
     const au = loop && (window.AudioContext || window.webkitAudioContext)
       ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new Audio(url);
     if (!loop) au.loop = true;
     au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
-    this.emit("bgm", { name, loop: loop ? [loop.start, loop.end] : null }, true);
+    this.emit("bgm", { name, loop: loop && !tm ? [loop.start, loop.end] : this.cfg.bgmLoop && this.cfg.bgmLoop[name] ? [this.cfg.bgmLoop[name].start, this.cfg.bgmLoop[name].end] : null }, true);
     au.play().catch(() => { this.pendingBgm = au; });
     if (fade) this.ramp(au, base, fade);
   }
@@ -2167,11 +2171,12 @@ class Player {
     if (this.omitted("se")) return;
     const base = Math.min(1, vol), cur = this.seLoops.get(name);
     if (cur) { cur.base = base; cur.au.volume = base * this.volume("se"); return; }
-    const gen = this.tok, url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
+    const sf = normPath(this.cfg.se[name] ?? (looksFile(name) ? name : null)), tm = this.cfg.trim && this.cfg.trim[sf];
+    const gen = this.tok, url = await this.url(sf);
     if (gen !== this.tok || this.seLoops.has(name)) return;
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
     const au = (window.AudioContext || window.webkitAudioContext)
-      ? new LoopBgm(url, { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
+      ? new LoopBgm(url, tm ? { start: tm[0], end: tm[0] + tm[1], offset: tm[0] } : { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
       : Object.assign(new Audio(url), { loop: true });
     au.volume = base * this.volume("se");
     this.seLoops.set(name, { au, base });

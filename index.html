@@ -132,6 +132,9 @@ main[data-layout="rows"] .gutter::after { width: 28px; height: 3px; }
 .omitpop .sub { margin: 0 0 6px; font-size: 12px; }
 .omitpop label { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13.5px; }
 .omitpop label .sub { margin: 0 0 0 auto; }
+.omitpop .convbox { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.omitpop .convbox select { margin-left: auto; }
+.omitpop .convbox .sub { margin-top: 4px; }
 .layout-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .layout-sel select { height: 32px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--fg); padding: 0 6px; }
 .pane { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
@@ -973,7 +976,7 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
   <button class="btn" id="resetSample" type="button">サンプルに戻す</button>
   <label class="btn" for="relFile" title="書き出したゲームのzipを読み込み、リリース版をそのまま動かして調べます">zipを検証</label>
   <input class="file-in" type="file" id="relFile" accept=".zip,application/zip">
-  <details class="omitsel" id="exportOmitBox" title="書き出すゲームに入れる素材の種類を選びます（立ち絵なし版・ボイスなし版など）" hidden><summary class="btn"><span class="hide-narrow">書き出す素材：</span><b id="exportOmitSum">すべて入れる</b></summary><div class="omitpop"><p class="sub">チェックを外した種類は、ファイルを入れずに書き出します。背景・CG は黒い画面になり、立ち絵は出さず、音と動画は鳴らしません。</p><div id="exportOmitList"></div></div></details>
+  <details class="omitsel" id="exportOmitBox" title="書き出すゲームに入れる素材の種類と、素材を軽くするかを選びます（立ち絵なし版・ボイスなし版など）" hidden><summary class="btn"><span class="hide-narrow">書き出す素材：</span><b id="exportOmitSum">すべて入れる</b></summary><div class="omitpop"><p class="sub">チェックを外した種類は、ファイルを入れずに書き出します。背景・CG は黒い画面になり、立ち絵は出さず、音と動画は鳴らしません。</p><div id="exportOmitList"></div><div class="convbox" id="convBox"><label><input type="checkbox" id="convOn"> 素材を軽くする（PNG → WebP / JPEG、WAV → MP3）</label><label>画質・音質 <select id="convQ"><option value="high">高め</option><option value="std">標準</option><option value="low">軽め</option></select></label><label><input type="checkbox" id="convShrink"> 画面より大きい画像を縮める</label><p class="sub" id="convNote"></p></div></div></details>
   <button class="btn primary" id="exportBtn" type="button">ゲームを書き出す</button>
 </header>
 <div class="linkpanel" id="linkPanel" role="dialog" aria-label="端末とつなぐ" hidden>
@@ -1233,6 +1236,7 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
       <h3>素材と書き出し</h3>
       <p>書き出すときは、シナリオと config.md から使っている機能（変数・条件分岐、音、画面効果、仮画像、オフライン保存、不具合報告）を調べ、使わない機能をエンジンから外します。何を入れるかと理由は「素材」タブの「書き出しの構成」で確認できます。プレビュー欄の「書き出しと同じ構成」をオンにすると、機能を外した書き出し版そのものでプレビューします。<code># 設定</code> の <code>オフライン保存: なし</code>、<code>不具合報告: なし</code> で外すこともでき、<code>コード圧縮: あり</code> にするとエンジンのコードを詰めて書き出します。</p>
       <p><b>素材の種類を外す（立ち絵なし版・ボイスなし版など）</b>：「ゲームを書き出す」の左の「書き出す素材」で、立ち絵・背景・CG・BGM・効果音・動画・ボイスのうち、入れる種類を選べます。チェックを外した種類はファイルを入れず、ゲームも読みに行きません。立ち絵は出さず、背景・CG は黒い画面になり、音と動画は鳴らしません（ボイスは再生の仕組みも外します）。生成AIで作った立ち絵を外した版を配布するときなどに使えます。zip の名前に <code>_立ち絵なし</code> のように外した種類が付きます。シナリオはそのままで、どの組み合わせの版も書き出せます。プレビュー欄の「書き出しと同じ構成」で、その版の見え方を確かめられます。</p>
+      <p><b>素材を軽くする</b>：「書き出す素材」の「素材を軽くする」にチェックを入れると、zip に入れる素材だけを変換します。透明な部分がある PNG は WebP、ない PNG は JPEG、WAV は MP3 にします（画質・音質は 高め・標準・軽め）。元の素材と config.md は変えません。MP3 の頭の無音はゲームが飛ばすので、BGM のループ位置はそのまま使えます。</p>
       <p>「素材」タブで、ラベルごとに使う素材と容量、未読み込みの素材、使っていない素材を確認できます。同じタブの「画像を試しに表示」では、読み込んだ画像をシナリオを書き換えずにプレビューへ立ち絵として出し（2枚まで・背景とメッセージ枠つき）、元の大きさと画面に出したときの大きさ・倍率を確かめられます。一覧の画像のファイル名を押しても出せます。「音を試しに再生」では、BGM・効果音を鳴らしながら音量を決め、その音量で書いた命令（例：<code>@BGM 日常 音量=0.6</code>）をコピーできます。「ゲームを書き出す」を押すと、シナリオで使う素材だけを入れた zip を作ります。中身は <code>index.html</code> と <code>assets/</code> フォルダです。</p>
       <p>書き出したゲームは、遊んでいる位置から先に通る可能性のある素材を、近い順に裏で読み込みます。タイトル画面の「オフライン用に全部ダウンロード」を押すと全素材をブラウザに保存し、通信が切れても最後まで遊べます（https で公開したときに使えます）。</p>
       <h3>公開先</h3>
@@ -2443,7 +2447,7 @@ class LoopBgm {
       if (this.stopped) return;
       const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
       s.loopStart = Math.min(loop.start, buf.duration); s.loopEnd = loop.end != null ? Math.min(loop.end, buf.duration) : buf.duration;
-      s.connect(this.gain); s.start(); this.src = s;
+      s.connect(this.gain); s.start(0, Math.min(loop.offset || 0, buf.duration)); this.src = s;
     }).catch(e => onError && onError(e));
   }
   get volume() { return this.v; }
@@ -4173,13 +4177,17 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const base = Math.min(1, vol) * this.volume("bgm"), loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    const base = Math.min(1, vol) * this.volume("bgm");
+    let loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    // 書き出しで MP3 にした BGM：頭の無音を飛ばし、元の長さで継ぎ目なく繰り返す（ループ位置もその分ずらす）
+    const tm = this.cfg.trim && this.cfg.trim[file];
+    if (tm) loop = { start: (loop ? loop.start : 0) + tm[0], end: (loop && loop.end != null ? loop.end : tm[1]) + tm[0], offset: tm[0] };
     // ループ位置があれば Web Audio で継ぎ目なく繰り返す（全体を読んでから鳴らす）。なければ <audio> で通信しながら流す
     const au = loop && (window.AudioContext || window.webkitAudioContext)
       ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new Audio(url);
     if (!loop) au.loop = true;
     au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
-    this.emit("bgm", { name, loop: loop ? [loop.start, loop.end] : null }, true);
+    this.emit("bgm", { name, loop: loop && !tm ? [loop.start, loop.end] : this.cfg.bgmLoop && this.cfg.bgmLoop[name] ? [this.cfg.bgmLoop[name].start, this.cfg.bgmLoop[name].end] : null }, true);
     au.play().catch(() => { this.pendingBgm = au; });
     if (fade) this.ramp(au, base, fade);
   }
@@ -4194,11 +4202,12 @@ class Player {
     if (this.omitted("se")) return;
     const base = Math.min(1, vol), cur = this.seLoops.get(name);
     if (cur) { cur.base = base; cur.au.volume = base * this.volume("se"); return; }
-    const gen = this.tok, url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
+    const sf = normPath(this.cfg.se[name] ?? (looksFile(name) ? name : null)), tm = this.cfg.trim && this.cfg.trim[sf];
+    const gen = this.tok, url = await this.url(sf);
     if (gen !== this.tok || this.seLoops.has(name)) return;
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
     const au = (window.AudioContext || window.webkitAudioContext)
-      ? new LoopBgm(url, { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
+      ? new LoopBgm(url, tm ? { start: tm[0], end: tm[0] + tm[1], offset: tm[0] } : { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
       : Object.assign(new Audio(url), { loop: true });
     au.volume = base * this.volume("se");
     this.seLoops.set(name, { au, base });
@@ -5499,7 +5508,7 @@ class LoopBgm {
       if (this.stopped) return;
       const s = ctx.createBufferSource(); s.buffer = buf; s.loop = true;
       s.loopStart = Math.min(loop.start, buf.duration); s.loopEnd = loop.end != null ? Math.min(loop.end, buf.duration) : buf.duration;
-      s.connect(this.gain); s.start(); this.src = s;
+      s.connect(this.gain); s.start(0, Math.min(loop.offset || 0, buf.duration)); this.src = s;
     }).catch(e => onError && onError(e));
   }
   get volume() { return this.v; }
@@ -7258,13 +7267,17 @@ class Player {
     const url = peek === undefined ? this.res.streamUrl(file) : peek;
     this.toast(`♪ BGM: ${name}${url ? "" : "（音声ファイル未読み込み）"}`);
     if (!url) return;
-    const base = Math.min(1, vol) * this.volume("bgm"), loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    const base = Math.min(1, vol) * this.volume("bgm");
+    let loop = this.cfg.bgmLoop && this.cfg.bgmLoop[name];
+    // 書き出しで MP3 にした BGM：頭の無音を飛ばし、元の長さで継ぎ目なく繰り返す（ループ位置もその分ずらす）
+    const tm = this.cfg.trim && this.cfg.trim[file];
+    if (tm) loop = { start: (loop ? loop.start : 0) + tm[0], end: (loop && loop.end != null ? loop.end : tm[1]) + tm[0], offset: tm[0] };
     // ループ位置があれば Web Audio で継ぎ目なく繰り返す（全体を読んでから鳴らす）。なければ <audio> で通信しながら流す
     const au = loop && (window.AudioContext || window.webkitAudioContext)
       ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new Audio(url);
     if (!loop) au.loop = true;
     au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
-    this.emit("bgm", { name, loop: loop ? [loop.start, loop.end] : null }, true);
+    this.emit("bgm", { name, loop: loop && !tm ? [loop.start, loop.end] : this.cfg.bgmLoop && this.cfg.bgmLoop[name] ? [this.cfg.bgmLoop[name].start, this.cfg.bgmLoop[name].end] : null }, true);
     au.play().catch(() => { this.pendingBgm = au; });
     if (fade) this.ramp(au, base, fade);
   }
@@ -7279,11 +7292,12 @@ class Player {
     if (this.omitted("se")) return;
     const base = Math.min(1, vol), cur = this.seLoops.get(name);
     if (cur) { cur.base = base; cur.au.volume = base * this.volume("se"); return; }
-    const gen = this.tok, url = await this.url(this.cfg.se[name] ?? (looksFile(name) ? name : null));
+    const sf = normPath(this.cfg.se[name] ?? (looksFile(name) ? name : null)), tm = this.cfg.trim && this.cfg.trim[sf];
+    const gen = this.tok, url = await this.url(sf);
     if (gen !== this.tok || this.seLoops.has(name)) return;
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
     const au = (window.AudioContext || window.webkitAudioContext)
-      ? new LoopBgm(url, { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
+      ? new LoopBgm(url, tm ? { start: tm[0], end: tm[0] + tm[1], offset: tm[0] } : { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
       : Object.assign(new Audio(url), { loop: true });
     au.volume = base * this.volume("se");
     this.seLoops.set(name, { au, base });
@@ -7553,6 +7567,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; -webki
   if (D.noVoice) prog.nodes.forEach(function (n) { delete n.voice; });
   // 書き出しで外した種類（立ち絵・背景・CG・BGM・効果音・動画）。外した画像は黒い画像にし、音と動画は鳴らさない
   cfg.omit = D.omit || [];
+  cfg.trim = D.trim || {};
   annotate(prog, cfg);
   // HAGOROMO_HOST：エディタで検証するときだけ、エディタが外から差し込む接続口。普段は存在しない
   var H = window.HAGOROMO_HOST || null;
@@ -9462,6 +9477,149 @@ function exportScript(kind) {
 }
 
 
+// ---------- 書き出し時に素材を軽くする（PNG → WebP / JPEG、WAV → MP3）。元の素材と config.md は変えず、zip に入れるものだけ ----------
+// 透明な部分がある画像は WebP（透明を保つ）、ない画像は JPEG。音は MP3（lamejs を書き出すときだけ読み込む。ゲームには入らない）
+const CONV_PRESETS = {
+  high: { label: "高め", q: 0.92, kbps: { bgm: 160, se: 128, voice: 80 } },
+  std: { label: "標準", q: 0.85, kbps: { bgm: 128, se: 96, voice: 64 } },
+  low: { label: "軽め", q: 0.75, kbps: { bgm: 96, se: 80, voice: 48 } },
+};
+const MP3_DELAY = 1105; // lamejs で作った MP3 の頭に入る無音（44.1kHz・48kHz のときのサンプル数）。ループ位置をこの分ずらす
+function loadConvSel() {
+  const d = { on: false, q: "std", shrink: false };
+  try { const v = JSON.parse(store.get("hagoromo.exportConv") || "null"); if (v && typeof v === "object") return { ...d, ...v, q: CONV_PRESETS[v.q] ? v.q : "std" }; } catch (e) {}
+  return d;
+}
+let convSel = loadConvSel();
+const saveConvSel = () => store.set("hagoromo.exportConv", JSON.stringify(convSel));
+const convImgOk = (f, p) => /\.(png|bmp)$/i.test(p) || /^image\/(png|bmp)$/.test(f.type || "");
+const convSndOk = (f, p) => /\.wav$/i.test(p) || /^audio\/(wav|x-wav|wave)$/.test(f.type || "");
+// 変換できる素材の数（書き出す素材の選択の欄に出す）
+function convCount(u) {
+  let img = 0, snd = 0;
+  for (const [p, k] of u.used) {
+    const f = resolveFile(p); if (!f) continue;
+    if (k === "img" && convImgOk(f, p)) img++;
+    else if ((k === "bgm" || k === "se" || k === "voice") && convSndOk(f, p)) snd++;
+  }
+  return { img, snd };
+}
+
+let lameP = null;
+function loadLame() {
+  if (window.lamejs) return Promise.resolve(window.lamejs);
+  if (!lameP) lameP = new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js";
+    s.onload = () => window.lamejs ? res(window.lamejs) : rej(new Error("MP3 に変換する部品を読み込めませんでした"));
+    s.onerror = () => { lameP = null; rej(new Error("MP3 に変換する部品を読み込めませんでした（ネットにつながっているか確かめてください）")); };
+    document.head.append(s);
+  });
+  return lameP;
+}
+let webpP = null;
+const webpOk = () => webpP || (webpP = new Promise(res => { const c = document.createElement("canvas"); c.width = c.height = 1; c.toBlob(b => res(!!b && b.type === "image/webp"), "image/webp", 0.8); }));
+const toBlobP = (c, type, q) => new Promise(res => c.toBlob(res, type, q));
+const yieldUi = () => new Promise(r => setTimeout(r, 0));
+
+// 画像：透明な部分があれば WebP、なければ JPEG。縮めるときは、立ち絵は高さ 1080、背景・CG は 1920×1080 に収める
+async function convertImage(f, kind, sel) {
+  const bmp = await createImageBitmap(f);
+  let w = bmp.width, h = bmp.height;
+  const s = !sel.shrink ? 1 : kind === "chara" ? Math.min(1, 1080 / h) : kind === "bg" || kind === "cg" ? Math.min(1, 1920 / w, 1080 / h) : 1;
+  w = Math.max(1, Math.round(w * s)); h = Math.max(1, Math.round(h * s));
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d", { willReadFrequently: true });
+  g.imageSmoothingQuality = "high"; g.drawImage(bmp, 0, 0, w, h); bmp.close && bmp.close();
+  const px = g.getImageData(0, 0, w, h).data;
+  let alpha = false; for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { alpha = true; break; }
+  const q = CONV_PRESETS[sel.q].q;
+  let type = alpha ? "image/webp" : "image/jpeg";
+  if (alpha && !(await webpOk())) return null; // WebP を作れないブラウザ（iPhone の Safari など）では、透明な画像はそのまま
+  const out = await toBlobP(c, type, q);
+  if (!out || out.type !== type) return null;
+  if (out.size >= f.size && s === 1) return null; // 軽くならなければそのまま
+  return { blob: out, ext: type === "image/webp" ? ".webp" : ".jpg", info: { w, h, scaled: s < 1 } };
+}
+// WAV の標本化周波数（fmt チャンク）。読めなければ 44100
+function wavRate(ab) {
+  const v = new DataView(ab); let i = 12;
+  while (i + 8 <= v.byteLength) {
+    const id = String.fromCharCode(v.getUint8(i), v.getUint8(i + 1), v.getUint8(i + 2), v.getUint8(i + 3)), len = v.getUint32(i + 4, true);
+    if (id === "fmt " && i + 16 <= v.byteLength) return v.getUint32(i + 12, true);
+    i += 8 + len + (len & 1);
+  }
+  return 44100;
+}
+// 音：MP3 に。BGM・効果音はステレオのまま（モノラルの音はモノラル）、ボイスはモノラル。48kHz 以外は 44.1kHz にそろえる
+async function convertAudio(f, kind, sel) {
+  const lame = await loadLame();
+  const ab = await f.arrayBuffer(), sr = wavRate(ab) === 48000 ? 48000 : 44100;
+  const Ctx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const buf = await new Promise((ok, ng) => new Ctx(1, 1, sr).decodeAudioData(ab, ok, ng));
+  const ch = kind === "voice" ? 1 : Math.min(2, buf.numberOfChannels), n = buf.length;
+  const src = [...Array(buf.numberOfChannels)].map((_, i) => buf.getChannelData(i));
+  const pcm = c => {
+    const o = new Int16Array(n);
+    for (let i = 0; i < n; i++) {
+      let v = ch === 1 && src.length > 1 ? src.reduce((a, d) => a + d[i], 0) / src.length : src[Math.min(c, src.length - 1)][i];
+      v = Math.max(-1, Math.min(1, v)); o[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+    }
+    return o;
+  };
+  const L = pcm(0), R = ch === 2 ? pcm(1) : null;
+  const enc = new lame.Mp3Encoder(ch, sr, CONV_PRESETS[sel.q].kbps[kind] || 128), parts = [];
+  for (let i = 0, k = 0; i < n; i += 1152, k++) {
+    const d = R ? enc.encodeBuffer(L.subarray(i, i + 1152), R.subarray(i, i + 1152)) : enc.encodeBuffer(L.subarray(i, i + 1152));
+    if (d.length) parts.push(new Uint8Array(d));
+    if (k % 400 === 399) await yieldUi(); // 画面が固まらないように、ときどき手を離す
+  }
+  const e = enc.flush(); if (e.length) parts.push(new Uint8Array(e));
+  const blob = new Blob(parts, { type: "audio/mpeg" });
+  if (blob.size >= f.size) return null;
+  return { blob, ext: ".mp3", trim: [MP3_DELAY / sr, n / sr] };
+}
+
+// 変換した結果は、ブラウザに覚えておく（同じファイル・同じ設定なら次の書き出しで使い回す）
+const convMem = new Map();
+let convDbP = null;
+function convDb() {
+  if (!convDbP) convDbP = new Promise(res => {
+    try {
+      const r = indexedDB.open("hagoromo-conv", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("c");
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+  return convDbP;
+}
+async function convCache(key, val) {
+  const db = await convDb(); if (!db) return null;
+  return new Promise(res => {
+    try {
+      const tx = db.transaction("c", val === undefined ? "readonly" : "readwrite"), st = tx.objectStore("c");
+      const r = val === undefined ? st.get(key) : st.put(val, key);
+      r.onsuccess = () => res(val === undefined ? r.result || null : true); r.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+// 1つの素材を変換する。変換しない・できないときは null
+async function convertAsset(f, p, kind, sel) {
+  const img = kind === "chara" || kind === "bg" || kind === "cg" || kind === "img";
+  if (img ? !convImgOk(f, p) : !((kind === "bgm" || kind === "se" || kind === "voice") && convSndOk(f, p))) return null;
+  const key = [f.name, f.size, f.lastModified, kind, sel.q, img && sel.shrink ? 1 : 0].join("|");
+  if (convMem.has(key)) return convMem.get(key);
+  let r = await convCache(key);
+  if (r === null || r === undefined) {
+    r = img ? await convertImage(f, kind, sel) : await convertAudio(f, kind, sel);
+    convCache(key, r || { none: true });
+  }
+  if (r && r.none) r = null;
+  convMem.set(key, r);
+  return r;
+}
+
+
 // ---------- 書き出し：使う機能だけを入れたゲームを作る ----------
 // エンジンのソースには /*#if 機能*/ … /*#else*/ … /*#end*/ の目印がある。
 // 書き出し時にシナリオと config.md から使っている機能を調べ、使わない部分を取り除く。
@@ -9550,11 +9708,17 @@ function updateExportOmit() {
   for (const [p, t] of kinds) if (resolveFile(p)) count[t] = (count[t] || 0) + 1; // 読み込んだファイルだけを数える
   box.hidden = !Object.keys(count).length;
   const omit = new Set([...exportOmitSel].filter(k => count[k]));
-  $("#exportOmitSum").textContent = omit.size ? omitLabel(omit) : "すべて入れる";
+  $("#exportOmitSum").textContent = (omit.size ? omitLabel(omit) : "すべて入れる") + (convSel.on ? "・軽く" : "");
+  const cc = convCount(analyzeUsage());
+  $("#convOn").checked = convSel.on; $("#convQ").value = convSel.q; $("#convShrink").checked = convSel.shrink;
+  $("#convNote").textContent = cc.img + cc.snd ? `変換できる素材：PNG ${cc.img}件・WAV ${cc.snd}件。元の素材は変えず、zip に入れるものだけを変えます。` : "変換できる素材（PNG・WAV）はありません。";
   const html = OMIT_KINDS.filter(([k]) => count[k]).map(([k, n]) => `<label><input type="checkbox" data-k="${k}"${omit.has(k) ? "" : " checked"}> ${n}<span class="sub">${count[k]}件</span></label>`).join("");
   const list = $("#exportOmitList");
   if (list.dataset.html !== html) { list.dataset.html = html; list.innerHTML = html; }
 }
+$("#convBox").addEventListener("change", () => {
+  convSel = { on: $("#convOn").checked, q: $("#convQ").value, shrink: $("#convShrink").checked }; saveConvSel(); updateExportOmit();
+});
 $("#exportOmitList").addEventListener("change", e => {
   const k = e.target.dataset.k; if (!k) return;
   if (e.target.checked) exportOmitSel.delete(k); else exportOmitSel.add(k);
@@ -9579,6 +9743,8 @@ function exportUsage(omit) {
   const used = new Map([...u.used].filter(([p]) => { const t = kinds.get(p); if (t && omit.has(t)) { cut[t] = (cut[t] || 0) + 1; omitPaths.push(p); return false; } return true; }));
   return { ...u, used, missing: u.missing.filter(p => used.has(p)), omit, cut, omitPaths, voiceCut: cut.voice || 0 };
 }
+const convText = c => !c ? "" : (c.img + c.snd ? `。素材を軽くしました：${mb(c.before)} → ${mb(c.after)}（画像 ${c.img}件・音 ${c.snd}件）` : "。軽くできる素材はありませんでした")
+  + (c.errors.length ? `。変換できずにそのまま入れた素材：${c.errors.slice(0, 3).join("、")}${c.errors.length > 3 ? " ほか" : ""}` : "");
 const cutText = u => OMIT_KINDS.filter(([k]) => u.cut[k]).map(([k, n]) => `${n} ${u.cut[k]}件`).join("・");
 // ボイスなし：ボイスの機能を外す
 function applyExportMode(det, omit) {
@@ -9778,7 +9944,7 @@ ${report ? `<div class="sheet" id="sheet" hidden><div class="sheet-box"><h2>${T(
 }
 
 // 今のエディタの内容から、書き出すときと同じものを作る（素材は zip 用の名前にするかを選べる）
-async function makeBuild({ hashNames, omit = exportOmit() }) {
+async function makeBuild({ hashNames, omit = exportOmit(), convert = null, onProgress = null }) {
   compile();
   const u = exportUsage(omit), noVoice = omit.has("voice");
   const det = applyExportMode(detectFeatures(prog, cfg, u), omit);
@@ -9800,34 +9966,53 @@ async function makeBuild({ hashNames, omit = exportOmit() }) {
       fontInfo = { orig: f.size, size: out.size, chars: [...chars].length };
     } catch (e) { fontInfo = { error: e.message }; }
   }
+  // 素材を軽くする（PNG → WebP / JPEG、WAV → MP3）。同じファイルは1回だけ変換する
+  const kinds = convert ? assetKinds(u) : null, conv = convert ? { before: 0, after: 0, img: 0, snd: 0, errors: [] } : null, trim = {};
+  const convDone = new Map(), todo = convert ? [...u.used.keys()].filter(p => { const f = resolveFile(p), k = u.used.get(p); return f && (k === "img" ? convImgOk(f, p) : (k === "bgm" || k === "se" || k === "voice") && convSndOk(f, p)); }) : [];
+  let step = 0;
   for (const p of u.used.keys()) {
     if (p === fontPath && fontInfo && !fontInfo.error) continue;
     const f = resolveFile(p); if (!f) continue;
-    let name = named.get(f);
+    const kind = u.used.get(p);
+    let out = f, outPath = p;
+    if (convert && todo.includes(p)) {
+      if (!convDone.has(f)) {
+        if (onProgress) onProgress(++step, todo.length, p);
+        let r = null;
+        try { r = await convertAsset(f, p, kind === "img" ? (kinds.get(p) || "img") : kind, convert); }
+        catch (e) { conv.errors.push(`${p}（${(e && e.message) || e}）`); }
+        convDone.set(f, r);
+        if (r) { conv.before += f.size; conv.after += r.blob.size; if (r.trim) conv.snd++; else conv.img++; }
+      } else step++;
+      const r = convDone.get(f);
+      if (r) { out = r.blob; outPath = p.replace(/\.[a-z0-9]+$/i, "") + r.ext; if (r.trim) trim[p] = r.trim; }
+    }
+    let name = named.get(out);
     if (!name) {
       // 素材のファイル名は中身から作った値にする（気軽に探されないように。差し替えると名前も変わる）
-      name = hashNames ? await hashName(f, p) : p;
-      named.set(f, name); files.set(name, f);
+      name = hashNames ? await hashName(out, outPath) : outPath;
+      named.set(out, name); files.set(name, out);
     }
-    const kind = u.used.get(p);
-    manifest[p] = kind === "voice" || kind === "video" ? { f: name, s: f.size, k: kind } : { f: name, s: f.size };
+    manifest[p] = kind === "voice" || kind === "video" ? { f: name, s: out.size, k: kind } : { f: name, s: out.size };
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
     title, scenario: scnText(), config: edC.value, manifest };
   if (noVoice) data.noVoice = true;
+  if (Object.keys(trim).length) data.trim = trim; // MP3 にした音の、頭の無音と元の長さ（継ぎ目なくループさせる）
   if (omit.size) { data.omit = [...omit]; data.omitPaths = u.omitPaths; }
   // 複数のファイルに分けた作品は、エディタに読み込み直せるようにファイルごとの中身も入れる（ゲームはつなげた scenario を使う）
   if (scnMulti()) data.files = scnOrdered().map(fi => ({ name: SCN.files[fi].name, text: SCN.files[fi].text }));
   const built = await buildPlayerHtml(data, det.on, { minify: cfg.settings.minify });
-  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, omit };
+  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, omit, conv };
 }
 
 async function exportGame() {
   if (typeof JSZip === "undefined") { notify("zip を作る部品を読み込めませんでした。ページを開き直してください。", "err"); return; }
-  const btn = $("#exportBtn"); btn.disabled = true;
+  const btn = $("#exportBtn"), btnText = btn.textContent; btn.disabled = true;
   try {
-    const b = await makeBuild({ hashNames: true });
+    const b = await makeBuild({ hashNames: true, convert: convSel.on ? convSel : null,
+      onProgress: (k, n) => { btn.textContent = `素材を変換中 ${k}/${n}`; } });
     const zip = new JSZip();
     for (const [name, f] of b.files) zip.file("assets/" + name, f, { compression: "STORE" });
     zip.file("index.html", b.html);
@@ -9846,11 +10031,11 @@ async function exportGame() {
     const hc = hostCheck(cfg.settings.host, b.u);
     if (hc && hc.problems.length) { notify(`書き出しましたが、${hc.host.name} にはこのままでは上げられません：${hc.problems.join("。")}`, "err"); return; }
     notify(`${b.omit.size ? `${omitLabel(b.omit)}版を書き出しました（${cutText(b.u)}を外しました）` : "書き出しました"}${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
-      (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote);
+      (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote + convText(b.conv));
   } catch (e) {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
     else notify(`書き出せませんでした（${(e && (e.code || e.message)) || "不明なエラー"}）`, "err");
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; btn.textContent = btnText; }
 }
 $("#exportBtn").addEventListener("click", exportGame);
 

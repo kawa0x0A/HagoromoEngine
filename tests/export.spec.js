@@ -407,6 +407,52 @@ test("@終了 タイトル：書き出したゲームで標準のタイトル画
   expect(errors).toEqual([]);
 });
 
+test("素材を軽くする：PNG は透明があれば WebP・なければ JPEG、WAV は MP3 にし、ループ位置を MP3 の頭の無音の分ずらす", async ({ page, context }) => {
+  await openEditor(page);
+  let seed = 1; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const noisy = (w, h, alpha) => png(w, h, (x, y) => { const v = 120 + Math.round(rnd() * 60) + Math.round(Math.sin(x / 9) * 40); return [v, v - 20, 200 - (v >> 1), alpha && (x < 20 || y < 20) ? 0 : 255]; });
+  await addAssets(page, [["road.png", noisy(320, 180, false)], ["akane.png", noisy(160, 300, true)], ["theme.wav", wav(2000, 44100, 2), "audio/wav"],
+    ["chime.wav", wav(500, 44100, 1), "audio/wav"]]);
+  await setSources(page, "@背景 通学路\n@BGM 日常\n@キャラ あかね\n@効果音 チャイム\n最初。\nおしまい。",
+    "# キャラクター\n## あかね\n### 表情\n- 通常: akane.png\n# 背景\n- 通学路: road.png\n# BGM\n- 日常: theme.wav ループ=0.5-1.5\n# 効果音\n- チャイム: chime.wav");
+  await page.click("#exportOmitBox summary");
+  await expect(page.locator("#convNote")).toContainText("PNG 2件・WAV 2件");
+  await page.check("#convOn"); await page.selectOption("#convQ", "std");
+  await expect(page.locator("#exportOmitSum")).toHaveText("すべて入れる・軽く");
+  await page.click("#exportOmitBox summary");
+  const out = await exportGame(page, "conv");
+  expect(out.notice).toMatch(/素材を軽くしました：.*（画像 2件・音 2件）/);
+  const D = gameData(out.dir);
+  expect(D.manifest["road.png"].f).toMatch(/\.jpg$/);
+  expect(D.manifest["akane.png"].f).toMatch(/\.webp$/);
+  expect(D.manifest["theme.wav"].f).toMatch(/\.mp3$/);
+  expect(D.manifest["chime.wav"].f).toMatch(/\.mp3$/);
+  expect(D.config).toContain("theme.wav"); // config.md はそのまま
+  expect(D.trim["theme.wav"][0]).toBeCloseTo(1105 / 44100, 6);
+  expect(D.trim["theme.wav"][1]).toBeCloseTo(2, 3);
+  const size = f => fs.statSync(path.join(out.dir, "assets", D.manifest[f].f)).size;
+  expect(size("theme.wav")).toBeLessThan(80000); // 2秒のステレオ WAV（約 350KB）が MP3 で小さくなる
+  // ゲーム：画像が出て、BGM は頭の無音を飛ばしてループ位置もずらす
+  const game = await context.newPage();
+  await game.addInitScript(() => {
+    window.__src = [];
+    const st = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (w, off) { window.__src.push({ off: off || 0, ls: this.loopStart, le: this.loopEnd, loop: this.loop, dur: this.buffer && this.buffer.duration }); return st.apply(this, arguments); };
+  });
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  await expect.poll(() => stageText(game)).toBe("最初。");
+  await expect.poll(() => game.evaluate(() => [...document.querySelectorAll(".chara img")].map(i => i.naturalWidth))).toEqual([160]);
+  await expect.poll(() => game.evaluate(() => window.__src.filter(s => s.loop).length), { timeout: 10000 }).toBe(1);
+  const s = await game.evaluate(() => window.__src.find(x => x.loop));
+  const d = 1105 / 44100;
+  expect(s.off).toBeCloseTo(d, 4);
+  expect(s.ls).toBeCloseTo(0.5 + d, 4);
+  expect(s.le).toBeCloseTo(1.5 + d, 4);
+  expect(errors).toEqual([]);
+});
+
 test("動画と BGM のループ：書き出したゲームで流れ、動画はオフライン用のダウンロードから外せる", async ({ page, context }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", dummyPng(600000)], ["loop.wav", wav(2000), "audio/wav"], ["clip.webm", media("clip.webm"), "video/webm"]]);

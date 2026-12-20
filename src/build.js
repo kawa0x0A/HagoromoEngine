@@ -87,11 +87,17 @@ function updateExportOmit() {
   for (const [p, t] of kinds) if (resolveFile(p)) count[t] = (count[t] || 0) + 1; // 読み込んだファイルだけを数える
   box.hidden = !Object.keys(count).length;
   const omit = new Set([...exportOmitSel].filter(k => count[k]));
-  $("#exportOmitSum").textContent = omit.size ? omitLabel(omit) : "すべて入れる";
+  $("#exportOmitSum").textContent = (omit.size ? omitLabel(omit) : "すべて入れる") + (convSel.on ? "・軽く" : "");
+  const cc = convCount(analyzeUsage());
+  $("#convOn").checked = convSel.on; $("#convQ").value = convSel.q; $("#convShrink").checked = convSel.shrink;
+  $("#convNote").textContent = cc.img + cc.snd ? `変換できる素材：PNG ${cc.img}件・WAV ${cc.snd}件。元の素材は変えず、zip に入れるものだけを変えます。` : "変換できる素材（PNG・WAV）はありません。";
   const html = OMIT_KINDS.filter(([k]) => count[k]).map(([k, n]) => `<label><input type="checkbox" data-k="${k}"${omit.has(k) ? "" : " checked"}> ${n}<span class="sub">${count[k]}件</span></label>`).join("");
   const list = $("#exportOmitList");
   if (list.dataset.html !== html) { list.dataset.html = html; list.innerHTML = html; }
 }
+$("#convBox").addEventListener("change", () => {
+  convSel = { on: $("#convOn").checked, q: $("#convQ").value, shrink: $("#convShrink").checked }; saveConvSel(); updateExportOmit();
+});
 $("#exportOmitList").addEventListener("change", e => {
   const k = e.target.dataset.k; if (!k) return;
   if (e.target.checked) exportOmitSel.delete(k); else exportOmitSel.add(k);
@@ -116,6 +122,8 @@ function exportUsage(omit) {
   const used = new Map([...u.used].filter(([p]) => { const t = kinds.get(p); if (t && omit.has(t)) { cut[t] = (cut[t] || 0) + 1; omitPaths.push(p); return false; } return true; }));
   return { ...u, used, missing: u.missing.filter(p => used.has(p)), omit, cut, omitPaths, voiceCut: cut.voice || 0 };
 }
+const convText = c => !c ? "" : (c.img + c.snd ? `。素材を軽くしました：${mb(c.before)} → ${mb(c.after)}（画像 ${c.img}件・音 ${c.snd}件）` : "。軽くできる素材はありませんでした")
+  + (c.errors.length ? `。変換できずにそのまま入れた素材：${c.errors.slice(0, 3).join("、")}${c.errors.length > 3 ? " ほか" : ""}` : "");
 const cutText = u => OMIT_KINDS.filter(([k]) => u.cut[k]).map(([k, n]) => `${n} ${u.cut[k]}件`).join("・");
 // ボイスなし：ボイスの機能を外す
 function applyExportMode(det, omit) {
@@ -315,7 +323,7 @@ ${report ? `<div class="sheet" id="sheet" hidden><div class="sheet-box"><h2>${T(
 }
 
 // 今のエディタの内容から、書き出すときと同じものを作る（素材は zip 用の名前にするかを選べる）
-async function makeBuild({ hashNames, omit = exportOmit() }) {
+async function makeBuild({ hashNames, omit = exportOmit(), convert = null, onProgress = null }) {
   compile();
   const u = exportUsage(omit), noVoice = omit.has("voice");
   const det = applyExportMode(detectFeatures(prog, cfg, u), omit);
@@ -337,34 +345,53 @@ async function makeBuild({ hashNames, omit = exportOmit() }) {
       fontInfo = { orig: f.size, size: out.size, chars: [...chars].length };
     } catch (e) { fontInfo = { error: e.message }; }
   }
+  // 素材を軽くする（PNG → WebP / JPEG、WAV → MP3）。同じファイルは1回だけ変換する
+  const kinds = convert ? assetKinds(u) : null, conv = convert ? { before: 0, after: 0, img: 0, snd: 0, errors: [] } : null, trim = {};
+  const convDone = new Map(), todo = convert ? [...u.used.keys()].filter(p => { const f = resolveFile(p), k = u.used.get(p); return f && (k === "img" ? convImgOk(f, p) : (k === "bgm" || k === "se" || k === "voice") && convSndOk(f, p)); }) : [];
+  let step = 0;
   for (const p of u.used.keys()) {
     if (p === fontPath && fontInfo && !fontInfo.error) continue;
     const f = resolveFile(p); if (!f) continue;
-    let name = named.get(f);
+    const kind = u.used.get(p);
+    let out = f, outPath = p;
+    if (convert && todo.includes(p)) {
+      if (!convDone.has(f)) {
+        if (onProgress) onProgress(++step, todo.length, p);
+        let r = null;
+        try { r = await convertAsset(f, p, kind === "img" ? (kinds.get(p) || "img") : kind, convert); }
+        catch (e) { conv.errors.push(`${p}（${(e && e.message) || e}）`); }
+        convDone.set(f, r);
+        if (r) { conv.before += f.size; conv.after += r.blob.size; if (r.trim) conv.snd++; else conv.img++; }
+      } else step++;
+      const r = convDone.get(f);
+      if (r) { out = r.blob; outPath = p.replace(/\.[a-z0-9]+$/i, "") + r.ext; if (r.trim) trim[p] = r.trim; }
+    }
+    let name = named.get(out);
     if (!name) {
       // 素材のファイル名は中身から作った値にする（気軽に探されないように。差し替えると名前も変わる）
-      name = hashNames ? await hashName(f, p) : p;
-      named.set(f, name); files.set(name, f);
+      name = hashNames ? await hashName(out, outPath) : outPath;
+      named.set(out, name); files.set(name, out);
     }
-    const kind = u.used.get(p);
-    manifest[p] = kind === "voice" || kind === "video" ? { f: name, s: f.size, k: kind } : { f: name, s: f.size };
+    manifest[p] = kind === "voice" || kind === "video" ? { f: name, s: out.size, k: kind } : { f: name, s: out.size };
   }
   const title = cfg.settings.title || "novel";
   const data = { format: HAGOROMO_FORMAT, engine: HAGOROMO_VERSION, exportedAt: new Date().toISOString(),
     title, scenario: scnText(), config: edC.value, manifest };
   if (noVoice) data.noVoice = true;
+  if (Object.keys(trim).length) data.trim = trim; // MP3 にした音の、頭の無音と元の長さ（継ぎ目なくループさせる）
   if (omit.size) { data.omit = [...omit]; data.omitPaths = u.omitPaths; }
   // 複数のファイルに分けた作品は、エディタに読み込み直せるようにファイルごとの中身も入れる（ゲームはつなげた scenario を使う）
   if (scnMulti()) data.files = scnOrdered().map(fi => ({ name: SCN.files[fi].name, text: SCN.files[fi].text }));
   const built = await buildPlayerHtml(data, det.on, { minify: cfg.settings.minify });
-  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, omit };
+  return { ...built, data: { ...data, features: [...det.on] }, files, det, u, title, fontInfo, omit, conv };
 }
 
 async function exportGame() {
   if (typeof JSZip === "undefined") { notify("zip を作る部品を読み込めませんでした。ページを開き直してください。", "err"); return; }
-  const btn = $("#exportBtn"); btn.disabled = true;
+  const btn = $("#exportBtn"), btnText = btn.textContent; btn.disabled = true;
   try {
-    const b = await makeBuild({ hashNames: true });
+    const b = await makeBuild({ hashNames: true, convert: convSel.on ? convSel : null,
+      onProgress: (k, n) => { btn.textContent = `素材を変換中 ${k}/${n}`; } });
     const zip = new JSZip();
     for (const [name, f] of b.files) zip.file("assets/" + name, f, { compression: "STORE" });
     zip.file("index.html", b.html);
@@ -383,11 +410,11 @@ async function exportGame() {
     const hc = hostCheck(cfg.settings.host, b.u);
     if (hc && hc.problems.length) { notify(`書き出しましたが、${hc.host.name} にはこのままでは上げられません：${hc.problems.join("。")}`, "err"); return; }
     notify(`${b.omit.size ? `${omitLabel(b.omit)}版を書き出しました（${cutText(b.u)}を外しました）` : "書き出しました"}${hc ? `（公開先：${hc.host.name}・${hc.count.toLocaleString()}ファイル）` : ""}：${fname}（${mb(blob.size)}・素材 ${b.files.size}件・エンジン ${mb(b.code)}${b.data.features && cfg.settings.minify ? "（圧縮済み）" : ""}・機能: ${feats}）` +
-      (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote);
+      (b.u.missing.length ? `。未読み込みの素材 ${b.u.missing.length}件は仮の画像になります` : "") + fontNote + convText(b.conv));
   } catch (e) {
     if (e && e.code === "declined") notify("保存をキャンセルしました。");
     else notify(`書き出せませんでした（${(e && (e.code || e.message)) || "不明なエラー"}）`, "err");
-  } finally { btn.disabled = false; }
+  } finally { btn.disabled = false; btn.textContent = btnText; }
 }
 $("#exportBtn").addEventListener("click", exportGame);
 
