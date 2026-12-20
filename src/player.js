@@ -806,6 +806,10 @@ class Player {
     this.choicesEl.hidden = true; this.choicesEl.innerHTML = ""; this.endEl.hidden = true; this.toastsEl.innerHTML = "";
     this.loadingEl.hidden = true; this.waiting = 0;
     this.typing = false; this.choosing = false; this.clickResolve = null; this.pendingBgm = null; this.bgmName = null;
+    /*#if comfort*/
+    // タイトルに戻ったときなど、前の遊びの履歴をホイールで開けないように消す
+    this.history = []; if (this.blEl) this.blEl.hidden = true;
+    /*#end*/
   }
   stop() { this.tok++; this.reset(); this.pos = null; this.setState("idle"); }
 

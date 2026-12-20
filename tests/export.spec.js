@@ -401,6 +401,9 @@ test("@終了 タイトル：書き出したゲームで標準のタイトル画
   await expect.poll(() => game.evaluate(() => window.__titleFade)).toBe(600); // タイトルを同じ時間でフェードイン
   await expect.poll(() => game.evaluate(() => +getComputedStyle(document.querySelector(".overlay")).opacity)).toBe(0);
   await expect(game.locator(".endcard")).toBeHidden();
+  // タイトルではホイールで前の遊びの履歴が出ない
+  await game.evaluate(() => document.querySelector(".stage").dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true }))); await game.waitForTimeout(300);
+  await expect(game.locator(".backlog")).toBeHidden();
   expect(errors).toEqual([]);
 });
 

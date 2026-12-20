@@ -738,6 +738,9 @@ test("@終了 タイトル：「おわり」を出さずにタイトル画面へ
   await expect(page.locator("#stage .screen")).toContainText("テストのタイトル");
   await expect(page.locator("#stage .endcard")).toBeHidden();
   await expect.poll(() => page.evaluate(() => +getComputedStyle(document.querySelector("#stage .overlay")).opacity)).toBe(0); // 暗転から戻る
+  await page.evaluate(() => document.querySelector("#stage").dispatchEvent(new WheelEvent("wheel", { deltaY: -120, bubbles: true, cancelable: true })));
+  await page.waitForTimeout(300);
+  await expect(page.locator("#stage .backlog")).toBeHidden(); // タイトルではホイールで前の履歴が出ない
   // タイトル画面がなければ、最初から再生し直す
   await setSources(page, "本編。\n@終了 タイトル\n", "");
   await page.click("#playTop");
