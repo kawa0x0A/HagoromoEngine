@@ -953,7 +953,7 @@ class Player {
         this.setState("running");
         this.emit("cmd", { line: n.line, name: n.name, text: (n.head + " " + (n.raw || "")).trim() });
         const r = await this.exec(n, tok, false);
-        if (r && r.end) return this.finish();
+        if (r && r.end) return r.title ? this.finishToTitle(r.fade, tok) : this.finish();
         if (r && r.jump != null) {
           if (!(r.jump in labels)) return fail(`ラベル「${r.jump}」が見つかりません`);
           this.emit("jump", { line: n.line, to: r.jump });
@@ -1019,6 +1019,17 @@ class Player {
     this.endEl.querySelector("button").addEventListener("click", e => { e.stopPropagation(); this.onRestart && this.onRestart(); });
   }
 
+  async finishToTitle(ms, tok) {
+    /*#if screens*/
+    if (this.recall) return this.endRecall();
+    /*#end*/
+    if (ms) { await this.fade(1, ms); if (tok !== this.tok) return; }
+    this.onLine && this.onLine(null);
+    this.emit("end", { line: this.pos && this.pos.line, to: "title" });
+    const go = this.onTitle || this.onRestart;
+    return go ? go() : this.showTitle(this.prog, this.cfg);
+  }
+
   async exec(c, tok, inst) {
     const o = c.opts, a = c.args;
     const F = (v, d) => inst ? 0 : this.T(parseMs(v, d));
@@ -1076,7 +1087,8 @@ class Player {
       case "layer": await this.layerCmd(c, inst); break;
       case "unlayer": await this.unlayer(c, inst); break;
       case "jump": return { jump: a[0] };
-      case "end": return { end: true };
+      // @終了 タイトル [時間]：「おわり」を出さずにタイトル画面へ戻る（時間を書くと暗転してから）
+      case "end": return /^(タイトル|title)$/i.test(a[0] || "") ? { end: true, title: true, fade: F(a[1] ?? o.time ?? o.fade, 0) } : { end: true };
       case "commentbox": this.commentBox(c, inst); break;
       case "comment": await this.addComment(c, tok, inst); break;
       case "timer": this.startTimer(c, inst); break;

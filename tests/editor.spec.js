@@ -725,6 +725,30 @@ test("@背景 なし：背景を消して黒い画面にし、CG の間を終え
   expect(errors).toEqual([]);
 });
 
+test("@終了 タイトル：「おわり」を出さずにタイトル画面へ戻る", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, "本編。\n@終了 タイトル 200", "# 画面\n## タイトル\n- 文字: テストのタイトル\n- ボタン: はじめる → 開始\n");
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  await page.click("#playTop");
+  await expect(page.locator("#stage .screen")).toContainText("テストのタイトル");
+  await pressScreen(page, "はじめる");
+  await expect.poll(() => stageText(page)).toBe("本編。");
+  await clickStage(page);
+  await expect(page.locator("#stage .screen")).toContainText("テストのタイトル");
+  await expect(page.locator("#stage .endcard")).toBeHidden();
+  // タイトル画面がなければ、最初から再生し直す
+  await setSources(page, "本編。\n@終了 タイトル\n", "");
+  await page.click("#playTop");
+  await expect.poll(() => stageText(page)).toBe("本編。");
+  await clickStage(page); await page.waitForTimeout(300);
+  await expect.poll(() => stageText(page)).toBe("本編。");
+  await expect(page.locator("#stage .endcard")).toBeHidden();
+  await setSources(page, "@終了 どこか", null);
+  await expect(page.locator("#problems")).toContainText("「どこか」は使われません");
+  expect(errors).toEqual([]);
+});
+
 test("BGM のループ位置・動画（飛ばす／飛ばせない）・音声と動画の診断", async ({ page }) => {
   const errors = await openEditor(page);
   await page.uncheck("#autoPreview");

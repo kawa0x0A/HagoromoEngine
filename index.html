@@ -1057,7 +1057,7 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
         <tr><td><code>@暗転</code> / <code>@fadeout</code>、<code>@明転</code> / <code>@fadein</code></td><td><code>@暗転 1000</code></td></tr>
         <tr><td><code>@ウィンドウ非表示</code> / <code>@hidewindow</code></td><td><code>@ウィンドウ非表示</code>（テキストウィンドウを消してすぐ次へ。CG を見せるとき。次の台詞の前にクリックを待ってから戻る）、<code>@ウィンドウ表示</code> / <code>@showwindow</code>、<code>@クリック待ち</code> / <code>@waitclick</code></td></tr>
         <tr><td><code>@ジャンプ</code> / <code>@jump</code></td><td><code>@jump 結末</code></td></tr>
-        <tr><td><code>@終了</code> / <code>@end</code></td><td>ここで終わり</td></tr>
+        <tr><td><code>@終了</code> / <code>@end</code></td><td>ここで終わり（「おわり」を出す）。<code>@終了 タイトル</code> は「おわり」を出さずにタイトル画面へ戻る（<code>@終了 タイトル 1000</code> で暗転してから）</td></tr>
       </table></div>
       <p>オプション名も両対応です：<code>fade</code>=<code>フェード</code>、<code>pos</code>=<code>位置</code>、<code>vol</code>=<code>音量</code>、<code>time</code>=<code>時間</code>、<code>color</code>=<code>色</code>。位置は <code>左/中央/右</code> か <code>left/center/right</code>。</p>
       <h3>設定（config.md）</h3>
@@ -3007,7 +3007,7 @@ class Player {
         this.setState("running");
         this.emit("cmd", { line: n.line, name: n.name, text: (n.head + " " + (n.raw || "")).trim() });
         const r = await this.exec(n, tok, false);
-        if (r && r.end) return this.finish();
+        if (r && r.end) return r.title ? this.finishToTitle(r.fade, tok) : this.finish();
         if (r && r.jump != null) {
           if (!(r.jump in labels)) return fail(`ラベル「${r.jump}」が見つかりません`);
           this.emit("jump", { line: n.line, to: r.jump });
@@ -3071,6 +3071,17 @@ class Player {
     this.endEl.querySelector("button").addEventListener("click", e => { e.stopPropagation(); this.onRestart && this.onRestart(); });
   }
 
+  async finishToTitle(ms, tok) {
+    
+    if (this.recall) return this.endRecall();
+    
+    if (ms) { await this.fade(1, ms); if (tok !== this.tok) return; }
+    this.onLine && this.onLine(null);
+    this.emit("end", { line: this.pos && this.pos.line, to: "title" });
+    const go = this.onTitle || this.onRestart;
+    return go ? go() : this.showTitle(this.prog, this.cfg);
+  }
+
   async exec(c, tok, inst) {
     const o = c.opts, a = c.args;
     const F = (v, d) => inst ? 0 : this.T(parseMs(v, d));
@@ -3128,7 +3139,8 @@ class Player {
       case "layer": await this.layerCmd(c, inst); break;
       case "unlayer": await this.unlayer(c, inst); break;
       case "jump": return { jump: a[0] };
-      case "end": return { end: true };
+      // @終了 タイトル [時間]：「おわり」を出さずにタイトル画面へ戻る（時間を書くと暗転してから）
+      case "end": return /^(タイトル|title)$/i.test(a[0] || "") ? { end: true, title: true, fade: F(a[1] ?? o.time ?? o.fade, 0) } : { end: true };
       case "commentbox": this.commentBox(c, inst); break;
       case "comment": await this.addComment(c, tok, inst); break;
       case "timer": this.startTimer(c, inst); break;
@@ -6041,7 +6053,7 @@ class Player {
         this.setState("running");
         this.emit("cmd", { line: n.line, name: n.name, text: (n.head + " " + (n.raw || "")).trim() });
         const r = await this.exec(n, tok, false);
-        if (r && r.end) return this.finish();
+        if (r && r.end) return r.title ? this.finishToTitle(r.fade, tok) : this.finish();
         if (r && r.jump != null) {
           if (!(r.jump in labels)) return fail(`ラベル「${r.jump}」が見つかりません`);
           this.emit("jump", { line: n.line, to: r.jump });
@@ -6107,6 +6119,17 @@ class Player {
     this.endEl.querySelector("button").addEventListener("click", e => { e.stopPropagation(); this.onRestart && this.onRestart(); });
   }
 
+  async finishToTitle(ms, tok) {
+    /*#if screens*/
+    if (this.recall) return this.endRecall();
+    /*#end*/
+    if (ms) { await this.fade(1, ms); if (tok !== this.tok) return; }
+    this.onLine && this.onLine(null);
+    this.emit("end", { line: this.pos && this.pos.line, to: "title" });
+    const go = this.onTitle || this.onRestart;
+    return go ? go() : this.showTitle(this.prog, this.cfg);
+  }
+
   async exec(c, tok, inst) {
     const o = c.opts, a = c.args;
     const F = (v, d) => inst ? 0 : this.T(parseMs(v, d));
@@ -6164,7 +6187,8 @@ class Player {
       case "layer": await this.layerCmd(c, inst); break;
       case "unlayer": await this.unlayer(c, inst); break;
       case "jump": return { jump: a[0] };
-      case "end": return { end: true };
+      // @終了 タイトル [時間]：「おわり」を出さずにタイトル画面へ戻る（時間を書くと暗転してから）
+      case "end": return /^(タイトル|title)$/i.test(a[0] || "") ? { end: true, title: true, fade: F(a[1] ?? o.time ?? o.fade, 0) } : { end: true };
       case "commentbox": this.commentBox(c, inst); break;
       case "comment": await this.addComment(c, tok, inst); break;
       case "timer": this.startTimer(c, inst); break;
@@ -7671,6 +7695,7 @@ function validate(prog, cfg) {
         if (a0 && !/^(非表示|消去|hide|off|none|なし|チャット|chat|流れる|flow|scroll|ニコニコ)$/i.test(a0)) P.push({ file, line: c.line, level: "warn", msg: `「${a0}」は使われません（消すときは @コメント欄 非表示）` });
         break;
       }
+      case "end": if (a0 && !/^(タイトル|title)$/i.test(a0)) P.push({ file, line: c.line, level: "warn", msg: `「${a0}」は使われません（タイトル画面に戻すときは @終了 タイトル）` }); break;
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "video": if (!a0) P.push({ file, line: c.line, level: "error", msg: "動画の名前がありません" }); else if (!cfg.videos[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `動画「${a0}」が config.md の # 動画 にありません` }); break;
       case "anime": if (!a0) P.push({ file, line: c.line, level: "error", msg: "アニメの名前がありません" }); else if (!cfg.animes[c.args.join(" ")]) P.push({ file, line: c.line, level: "warn", msg: `アニメ「${c.args.join(" ")}」が config.md の # アニメ にありません` }); break;
@@ -8681,12 +8706,12 @@ const CMD_HELP = [
   ["背景", "背景 名前（時間=ミリ秒。なし で黒い画面）"], ["キャラ", "キャラ 名前 服装 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
   ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前（ループ で止めるまで繰り返す）"], ["効果音停止", "効果音停止 名前 時間（ループ中の効果音を止める）"], ["待つ", "待つ ミリ秒"],
   ["揺れ", "画面を揺らす"], ["フラッシュ", "画面を光らせる"], ["暗転", "暗くする"], ["明転", "明るくする"],
-  ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
+  ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える（終了 タイトル でタイトル画面へ）"],
   ["変数", "変数 名前 = 値"], ["もし", "もし 条件（@ここまで で閉じる）"], ["でなければもし", "でなければもし 条件"], ["でなければ", "条件に合わないとき"], ["ここまで", "もし の終わり"],
   ["レイヤー", "レイヤー 名前 画像 横= 縦= 拡大= 時間="], ["レイヤー消去", "レイヤー消去 名前"], ["画面", "画面 名前（# 画面）"],
   ["タイマー", "タイマー 10秒 → ラベル"], ["タイマー停止", "タイマーを止める"], ["回想終わり", "回想をここで終える"], ["ウィンドウ非表示", "テキストウィンドウを消す（戻す前にクリックを待つ）"], ["ウィンドウ表示", "テキストウィンドウを出し直す"], ["クリック待ち", "クリックされるまで待つ"], ["ボイス", "ボイス ID"], ["動画", "動画 名前（スキップ=なし で飛ばせなくする）"], ["コメント欄", "コメント欄 形式=チャット／流れる 位置=右 幅= 高さ= 大きさ=（非表示 で消す）"], ["コメント", "コメント 名前「本文」 色= 待ち=ミリ秒"], ["名前入力", "名前入力 変数 既定=名前 最大=8（確認=なし で確認を省く）"], ["アニメ", "アニメ 名前（# アニメ）"],
 ];
-const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "終了", "でなければ", "ここまで", "タイマー停止", "回想終わり", "ウィンドウ表示", "クリック待ち"]);
+const NO_ARG = new Set(["全退場", "BGM停止", "揺れ", "フラッシュ", "暗転", "明転", "でなければ", "ここまで", "タイマー停止", "回想終わり", "ウィンドウ表示", "クリック待ち"]);
 const INLINE_HELP = [["待つ", "[待つ 500] 途中で止める"], ["v", "[v 001] この台詞のボイス"], ["効果音", "[効果音 名前]"], ["揺れ", "[揺れ]"], ["フラッシュ", "[フラッシュ]"], ["改行", "[改行]"]];
 // 名前の表（parse.js）から、日本語の名前を1つずつ取り出す（同じ意味の別名は最初の1つだけ）。ASCII だけの名前は、表示用の書き方にする
 const SHOW_NAME = { bgm: "BGM", ui: "UI", cg: "CG", "bgmを下げる": "BGMを下げる" };

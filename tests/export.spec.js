@@ -384,6 +384,21 @@ test("コメント欄：使う作品だけに入り、書き出したゲーム�
   expect(gameData(out2.dir).features).not.toContain("comments");
 });
 
+test("@終了 タイトル：書き出したゲームで標準のタイトル画面に戻る", async ({ page, context }) => {
+  await openEditor(page);
+  await setSources(page, "本編。\n@終了 タイトル", "");
+  const out = await exportGame(page, "endtitle");
+  const game = await context.newPage();
+  const errors = []; game.on("pageerror", e => errors.push(e.message));
+  await game.goto(out.url); await game.waitForTimeout(400);
+  await game.click("#startBtn");
+  await expect.poll(() => stageText(game)).toBe("本編。");
+  await game.click("#stage .msg", { force: true });
+  await expect(game.locator("#startBtn")).toBeVisible();
+  await expect(game.locator(".endcard")).toBeHidden();
+  expect(errors).toEqual([]);
+});
+
 test("動画と BGM のループ：書き出したゲームで流れ、動画はオフライン用のダウンロードから外せる", async ({ page, context }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", dummyPng(600000)], ["loop.wav", wav(2000), "audio/wav"], ["clip.webm", media("clip.webm"), "video/webm"]]);

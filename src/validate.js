@@ -35,6 +35,7 @@ function validate(prog, cfg) {
         if (a0 && !/^(非表示|消去|hide|off|none|なし|チャット|chat|流れる|flow|scroll|ニコニコ)$/i.test(a0)) P.push({ file, line: c.line, level: "warn", msg: `「${a0}」は使われません（消すときは @コメント欄 非表示）` });
         break;
       }
+      case "end": if (a0 && !/^(タイトル|title)$/i.test(a0)) P.push({ file, line: c.line, level: "warn", msg: `「${a0}」は使われません（タイトル画面に戻すときは @終了 タイトル）` }); break;
       case "screen": if (!cfg.screens[a0]) P.push({ file, line: c.line, level: "error", msg: `画面「${a0 || ""}」が config.md の # 画面 にありません` }); break;
       case "video": if (!a0) P.push({ file, line: c.line, level: "error", msg: "動画の名前がありません" }); else if (!cfg.videos[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `動画「${a0}」が config.md の # 動画 にありません` }); break;
       case "anime": if (!a0) P.push({ file, line: c.line, level: "error", msg: "アニメの名前がありません" }); else if (!cfg.animes[c.args.join(" ")]) P.push({ file, line: c.line, level: "warn", msg: `アニメ「${c.args.join(" ")}」が config.md の # アニメ にありません` }); break;
