@@ -453,6 +453,32 @@ test("素材を軽くする：PNG は透明があれば WebP・なければ JPEG
   expect(errors).toEqual([]);
 });
 
+test("ダブルクリックで開いたとき（file://）も、ループ位置つきの BGM・MP3 にした音・ループする効果音が鳴る", async ({ page, browser }) => {
+  await openEditor(page);
+  await addAssets(page, [["road.png", png(64, 36, () => [200, 100, 50, 255])], ["theme.wav", wav(3000, 44100, 2), "audio/wav"], ["rain.wav", wav(1000, 44100, 1), "audio/wav"]]);
+  await setSources(page, "@背景 通学路\n@BGM 日常\n@効果音 雨 ループ\nこんにちは\nおしまい。",
+    "# 背景\n- 通学路: road.png\n# BGM\n- 日常: theme.wav ループ=0.2-0.9\n# 効果音\n- 雨: rain.wav");
+  await page.click("#exportOmitBox summary"); await page.check("#convOn"); await page.click("#exportOmitBox summary");
+  const out = await exportGame(page, "filecheck");
+  const D = gameData(out.dir), d = D.trim["theme.wav"][0];
+  const g = await browser.newPage(); const errors = [];
+  g.on("pageerror", e => errors.push(e.message)); g.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  await g.addInitScript(() => { window.__aud = []; const pl = HTMLMediaElement.prototype.play; HTMLMediaElement.prototype.play = function () { if (!window.__aud.includes(this)) window.__aud.push(this); return pl.apply(this, arguments); }; });
+  await g.goto("file://" + path.join(out.dir, "index.html")); await g.waitForTimeout(500);
+  await g.click("#startBtn");
+  await expect.poll(() => stageText(g)).toBe("こんにちは");
+  const look = () => g.evaluate(() => window.__aud.map(a => ({ src: a.src.split("/").pop(), t: a.currentTime, paused: a.paused, loop: a.loop })));
+  await expect.poll(async () => (await look()).filter(a => !a.paused).length, { timeout: 8000 }).toBe(2);
+  // ループの終わり（0.9秒＋頭の無音）を越えても、ループの始まりに戻って鳴り続ける
+  let maxT = 0;
+  for (let k = 0; k < 25; k++) { const a = (await look()).find(x => x.src === D.manifest["theme.wav"].f); maxT = Math.max(maxT, a.t); await g.waitForTimeout(100); }
+  const bgm = (await look()).find(x => x.src === D.manifest["theme.wav"].f);
+  expect(bgm.paused).toBe(false);
+  expect(maxT).toBeLessThan(0.9 + d + 0.08);
+  expect(maxT).toBeGreaterThan(0.6);
+  expect(errors).toEqual([]);
+});
+
 test("動画と BGM のループ：書き出したゲームで流れ、動画はオフライン用のダウンロードから外せる", async ({ page, context }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", dummyPng(600000)], ["loop.wav", wav(2000), "audio/wav"], ["clip.webm", media("clip.webm"), "video/webm"]]);

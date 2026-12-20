@@ -402,6 +402,26 @@ class LoopBgm {
 }
 /*#end*/
 
+/*#if audio*/
+// ダブルクリックで開いたとき（file://）は、ブラウザが fetch での読み込みを止めるので Web Audio で鳴らせない。
+// <audio> で鳴らし、ループ位置は再生位置を見て戻す（継ぎ目はわずかにずれる）。頭の無音（MP3 にした音）も飛ばす
+const webAudioOk = () => !!(window.AudioContext || window.webkitAudioContext) && location.protocol !== "file:";
+class LoopAudio {
+  constructor(url, loop) {
+    const a = this.a = new Audio(url), start = loop.start || 0, off = loop.offset || 0;
+    a.preload = "auto";
+    if (off) { const skip = () => { if (a.currentTime < off) a.currentTime = off; }; a.addEventListener("loadedmetadata", skip, { once: true }); try { a.currentTime = off; } catch (e) {} }
+    a.addEventListener("ended", () => { a.currentTime = start; a.play().catch(() => {}); });
+    this.t = loop.end != null ? setInterval(() => { if (a.currentTime >= loop.end) a.currentTime = start + Math.min(a.currentTime - loop.end, 0.05); }, 10) : null;
+    if (loop.end == null && !off) a.loop = true;
+  }
+  get volume() { return this.a.volume; }
+  set volume(v) { this.a.volume = v; }
+  get position() { return this.a.currentTime; }
+  play() { return this.a.play(); }
+  pause() { clearInterval(this.t); this.a.pause(); }
+}
+/*#end*/
 // ---------- player ----------
 // 外から観察・操作するための口（on / snapshot / jumpTo / setTimeScale / setAuto）を持つ。
 // 画面やボタンなどのデバッグ用UIはエンジンには持たせず、エディタ側に置く。
@@ -2152,8 +2172,8 @@ class Player {
     const tm = this.cfg.trim && this.cfg.trim[file];
     if (tm) loop = { start: (loop ? loop.start : 0) + tm[0], end: (loop && loop.end != null ? loop.end : tm[1]) + tm[0], offset: tm[0] };
     // ループ位置があれば Web Audio で継ぎ目なく繰り返す（全体を読んでから鳴らす）。なければ <audio> で通信しながら流す
-    const au = loop && (window.AudioContext || window.webkitAudioContext)
-      ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new Audio(url);
+    const au = !loop ? new Audio(url) : webAudioOk()
+      ? new LoopBgm(url, loop, e => this.toast(`BGM: ${name}（読み込めませんでした: ${e && e.message || e}）`)) : new LoopAudio(url, loop);
     if (!loop) au.loop = true;
     au.volume = fade ? 0 : base; this.bgm = au; this.bgmBase = Math.min(1, vol);
     this.emit("bgm", { name, loop: loop && !tm ? [loop.start, loop.end] : this.cfg.bgmLoop && this.cfg.bgmLoop[name] ? [this.cfg.bgmLoop[name].start, this.cfg.bgmLoop[name].end] : null }, true);
@@ -2175,9 +2195,8 @@ class Player {
     const gen = this.tok, url = await this.url(sf);
     if (gen !== this.tok || this.seLoops.has(name)) return;
     if (!url) { this.toast(`効果音: ${name}（音声ファイル未読み込み）`); return; }
-    const au = (window.AudioContext || window.webkitAudioContext)
-      ? new LoopBgm(url, tm ? { start: tm[0], end: tm[0] + tm[1], offset: tm[0] } : { start: 0, end: null }, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`))
-      : Object.assign(new Audio(url), { loop: true });
+    const lp = tm ? { start: tm[0], end: tm[0] + tm[1], offset: tm[0] } : { start: 0, end: null };
+    const au = !webAudioOk() ? new LoopAudio(url, lp) : new LoopBgm(url, lp, e => this.toast(`効果音: ${name}（読み込めませんでした: ${e && e.message || e}）`));
     au.volume = base * this.volume("se");
     this.seLoops.set(name, { au, base });
     this.emit("se", { name, loop: true }, true);
