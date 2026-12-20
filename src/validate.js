@@ -7,7 +7,7 @@ function validate(prog, cfg) {
     const a0 = c.args[0];
     switch (c.name) {
       case "bg": if (!a0) P.push({ file, line: c.line, level: "error", msg: "背景の名前がありません" });
-        else if (!cfg.bg[a0] && !cfg.cg[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `背景「${a0}」が config.md の # 背景・# CG にありません（仮の画像で表示します）` }); break;
+        else if (!isNoBg(cfg, a0) && !cfg.bg[a0] && !cfg.cg[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `背景「${a0}」が config.md の # 背景・# CG にありません（仮の画像で表示します）` }); break;
       case "chara": {
         const ch = cfg.chars[a0];
         if (!ch) P.push({ file, line: c.line, level: "warn", msg: `キャラ「${a0 || ""}」が config.md にありません` });

@@ -20,6 +20,8 @@ function voicePath(cfg, n) {
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 // 書き出しで外した画像（立ち絵なし版の背景・CG など）の代わりに出す黒い画像
 const OMIT_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9'/%3E%3C/svg%3E";
+// @背景 なし：背景を消して黒い画面にする（そういう名前の背景を登録していれば、そちらを出す）
+const isNoBg = (cfg, n) => /^(なし|none)$/i.test(n || "") && !(n in cfg.bg) && !(cfg.cg && n in cfg.cg);
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 // 立ち絵：体（服装）があるキャラは、体の上に顔だけの画像を重ねる。ないキャラは表情ごとの1枚絵
 const hasBody = ch => !!(ch && ch.costumes && ch.costumes.length);
@@ -1102,13 +1104,13 @@ class Player {
   // ----- visuals -----
   async setBg(name, fade) {
     const gen = this.tok; // 待っている間に再生し直されたら、古い再生は画面に触らない
-    const file = bgFileOf(this.cfg, name);
-    const url = (await this.url(file)) || phBg(name);
-    this.markSeen(name);
+    const none = isNoBg(this.cfg, name), file = none ? null : bgFileOf(this.cfg, name);
+    const url = none ? null : (await this.url(file)) || phBg(name);
+    if (!none) this.markSeen(name);
     if (gen !== this.tok) return;
-    this.bgName = name;
+    this.bgName = none ? null : name; // なしなら CG の間でもなくなる
     const layer = document.createElement("div");
-    layer.className = "bgimg"; layer.style.backgroundImage = `url("${url}")`;
+    layer.className = "bgimg"; if (none) layer.style.backgroundColor = "#000"; else layer.style.backgroundImage = `url("${url}")`;
     layer.style.opacity = fade ? 0 : 1;
     this.bgLayer.append(layer);
     if (fade) { layer.getBoundingClientRect(); layer.style.transition = `opacity ${fade}ms ease`; layer.style.opacity = 1; await sleep(fade); }

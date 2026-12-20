@@ -1138,7 +1138,7 @@ code.tvl { cursor: pointer; text-decoration: underline dotted; }
 - レバー: 回転=0 時間=300</code></pre>
       <p>動きは上から順に再生し、行の最後に <code>同時</code> を付けると前の行と一緒に動きます。<code>回転+=360</code> のように今の値からの増減も書けます。見出しに <code>（くりかえし）</code> を付けるとずっと繰り返します。<code>中心=</code> は回転・拡大の中心（部品の中の %、または <code>下</code> <code>左上</code> など）です。画像に <code>→ 動作</code> を付けると画像そのものを押せます。シナリオからは <code>@アニメ 名前</code> で、レイヤー・背景・立ち絵を動かせます。動かす部分の画像を外部ツールで分けるときの決まりは、リポジトリの <code>docs/parts-tool.md</code> にあります。</p>
       <h3>CG ギャラリー</h3>
-      <p>config.md の <code># CG</code> に CG を登録します（<code>- 夕焼け: cg/sunset.webp</code>）。<code>## 告白</code> の下に並べたものは、1枚の CG の差分としてまとめます。シナリオでは <code>@CG 告白</code>（<code>@背景</code> と同じ）や <code>@レイヤー</code> で出します。出すと変数 <code>見た.名前</code> が自動で true になり、ブラウザに残ります。画面の部品 <code>- ギャラリー: 横=50 縦=45 幅=90 高さ=70 列=4</code> で一覧を出し、見た CG はサムネイル、まだの CG は「？？？」で表示します。押すと全画面で表示し、クリックで見た差分を順に送ります（Esc で戻る）。</p>
+      <p>config.md の <code># CG</code> に CG を登録します（<code>- 夕焼け: cg/sunset.webp</code>）。<code>## 告白</code> の下に並べたものは、1枚の CG の差分としてまとめます。シナリオでは <code>@CG 告白</code>（<code>@背景</code> と同じ）や <code>@レイヤー</code> で出します。出すと変数 <code>見た.名前</code> が自動で true になり、ブラウザに残ります。CG を背景に出している間は、台詞で立ち絵を自動では出しません。CG のあとは <code>@背景 通常の背景</code> か、背景を消して黒い画面にする <code>@背景 なし</code> で終わります。画面の部品 <code>- ギャラリー: 横=50 縦=45 幅=90 高さ=70 列=4</code> で一覧を出し、見た CG はサムネイル、まだの CG は「？？？」で表示します。押すと全画面で表示し、クリックで見た差分を順に送ります（Esc で戻る）。</p>
       <p>並べ方は <code>形式=</code> で選べます。<code>形式=ページ</code> は <code>列</code>×<code>行</code>（初期値 2行）ずつ見せて ◀ ▶ とページ番号でめくり、<code>形式=スライド</code> は横に並べて指のスワイプか ◀ ▶ で送ります。書かなければ縦にスクロールします。ギャラリーからタイトルに戻るには、ギャラリーを専用の画面に置き、<code>→ 戻る</code> のボタンを並べます。</p>
       <pre><code>## タイトル
 - ボタン: ギャラリー 縦=70 → 画面 ギャラリー
@@ -2078,6 +2078,8 @@ function voicePath(cfg, n) {
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 // 書き出しで外した画像（立ち絵なし版の背景・CG など）の代わりに出す黒い画像
 const OMIT_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9'/%3E%3C/svg%3E";
+// @背景 なし：背景を消して黒い画面にする（そういう名前の背景を登録していれば、そちらを出す）
+const isNoBg = (cfg, n) => /^(なし|none)$/i.test(n || "") && !(n in cfg.bg) && !(cfg.cg && n in cfg.cg);
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 // 立ち絵：体（服装）があるキャラは、体の上に顔だけの画像を重ねる。ないキャラは表情ごとの1枚絵
 const hasBody = ch => !!(ch && ch.costumes && ch.costumes.length);
@@ -3154,13 +3156,13 @@ class Player {
   // ----- visuals -----
   async setBg(name, fade) {
     const gen = this.tok; // 待っている間に再生し直されたら、古い再生は画面に触らない
-    const file = bgFileOf(this.cfg, name);
-    const url = (await this.url(file)) || phBg(name);
-    this.markSeen(name);
+    const none = isNoBg(this.cfg, name), file = none ? null : bgFileOf(this.cfg, name);
+    const url = none ? null : (await this.url(file)) || phBg(name);
+    if (!none) this.markSeen(name);
     if (gen !== this.tok) return;
-    this.bgName = name;
+    this.bgName = none ? null : name; // なしなら CG の間でもなくなる
     const layer = document.createElement("div");
-    layer.className = "bgimg"; layer.style.backgroundImage = `url("${url}")`;
+    layer.className = "bgimg"; if (none) layer.style.backgroundColor = "#000"; else layer.style.backgroundImage = `url("${url}")`;
     layer.style.opacity = fade ? 0 : 1;
     this.bgLayer.append(layer);
     if (fade) { layer.getBoundingClientRect(); layer.style.transition = `opacity ${fade}ms ease`; layer.style.opacity = 1; await sleep(fade); }
@@ -5106,6 +5108,8 @@ function voicePath(cfg, n) {
 // 背景として出せる画像：# 背景、# CG、またはファイル名
 // 書き出しで外した画像（立ち絵なし版の背景・CG など）の代わりに出す黒い画像
 const OMIT_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='9'%3E%3Crect width='16' height='9'/%3E%3C/svg%3E";
+// @背景 なし：背景を消して黒い画面にする（そういう名前の背景を登録していれば、そちらを出す）
+const isNoBg = (cfg, n) => /^(なし|none)$/i.test(n || "") && !(n in cfg.bg) && !(cfg.cg && n in cfg.cg);
 const bgFileOf = (cfg, n) => cfg.bg[n] ?? (cfg.cg && cfg.cg[n]) ?? (looksFile(n) ? n : null);
 // 立ち絵：体（服装）があるキャラは、体の上に顔だけの画像を重ねる。ないキャラは表情ごとの1枚絵
 const hasBody = ch => !!(ch && ch.costumes && ch.costumes.length);
@@ -6188,13 +6192,13 @@ class Player {
   // ----- visuals -----
   async setBg(name, fade) {
     const gen = this.tok; // 待っている間に再生し直されたら、古い再生は画面に触らない
-    const file = bgFileOf(this.cfg, name);
-    const url = (await this.url(file)) || phBg(name);
-    this.markSeen(name);
+    const none = isNoBg(this.cfg, name), file = none ? null : bgFileOf(this.cfg, name);
+    const url = none ? null : (await this.url(file)) || phBg(name);
+    if (!none) this.markSeen(name);
     if (gen !== this.tok) return;
-    this.bgName = name;
+    this.bgName = none ? null : name; // なしなら CG の間でもなくなる
     const layer = document.createElement("div");
-    layer.className = "bgimg"; layer.style.backgroundImage = `url("${url}")`;
+    layer.className = "bgimg"; if (none) layer.style.backgroundColor = "#000"; else layer.style.backgroundImage = `url("${url}")`;
     layer.style.opacity = fade ? 0 : 1;
     this.bgLayer.append(layer);
     if (fade) { layer.getBoundingClientRect(); layer.style.transition = `opacity ${fade}ms ease`; layer.style.opacity = 1; await sleep(fade); }
@@ -7639,7 +7643,7 @@ function validate(prog, cfg) {
     const a0 = c.args[0];
     switch (c.name) {
       case "bg": if (!a0) P.push({ file, line: c.line, level: "error", msg: "背景の名前がありません" });
-        else if (!cfg.bg[a0] && !cfg.cg[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `背景「${a0}」が config.md の # 背景・# CG にありません（仮の画像で表示します）` }); break;
+        else if (!isNoBg(cfg, a0) && !cfg.bg[a0] && !cfg.cg[a0] && !looksFile(a0)) P.push({ file, line: c.line, level: "warn", msg: `背景「${a0}」が config.md の # 背景・# CG にありません（仮の画像で表示します）` }); break;
       case "chara": {
         const ch = cfg.chars[a0];
         if (!ch) P.push({ file, line: c.line, level: "warn", msg: `キャラ「${a0 || ""}」が config.md にありません` });
@@ -8674,7 +8678,7 @@ scnLoad();
 // ---------- 書く人の補助：入力補完・検索と置換・コメントの切り替え ----------
 // 命令の一覧（補完の候補と、その説明）。名前は CMD に登録した日本語名
 const CMD_HELP = [
-  ["背景", "背景 名前（時間=ミリ秒）"], ["キャラ", "キャラ 名前 服装 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
+  ["背景", "背景 名前（時間=ミリ秒。なし で黒い画面）"], ["キャラ", "キャラ 名前 服装 表情 位置"], ["退場", "退場 名前"], ["全退場", "立ち絵をすべて消す"],
   ["BGM", "BGM 名前／停止"], ["BGM停止", "BGM を止める"], ["効果音", "効果音 名前（ループ で止めるまで繰り返す）"], ["効果音停止", "効果音停止 名前 時間（ループ中の効果音を止める）"], ["待つ", "待つ ミリ秒"],
   ["揺れ", "画面を揺らす"], ["フラッシュ", "画面を光らせる"], ["暗転", "暗くする"], ["明転", "明るくする"],
   ["ジャンプ", "ジャンプ ラベル"], ["場面", "場面 名前（config.md の # 場面）"], ["終了", "ゲームを終える"],
@@ -9557,7 +9561,7 @@ function detectFeatures(prog, cfg, u) {
       const imf = im && (cfg.images[im] ?? cfg.cg[im] ?? (looksFile(im) ? im : null));
       if (c.name === "layer" && im && !(imf && resolveFile(imf))) mark("placeholders", `画像「${im}」がない（${where}）`);
     }
-    if (c.name === "bg" && !(bgFileOf(cfg, c.args[0]) && resolveFile(bgFileOf(cfg, c.args[0]))))
+    if (c.name === "bg" && !isNoBg(cfg, c.args[0]) && !(bgFileOf(cfg, c.args[0]) && resolveFile(bgFileOf(cfg, c.args[0]))))
       mark("placeholders", `背景「${c.args[0] || ""}」の画像がない（${where}）`);
     if (c.name === "chara") {
       const ch = cfg.chars[c.args[0]], r = charaArgs(ch, c.args.slice(1));

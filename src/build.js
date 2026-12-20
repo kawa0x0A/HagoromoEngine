@@ -147,7 +147,7 @@ function detectFeatures(prog, cfg, u) {
       const imf = im && (cfg.images[im] ?? cfg.cg[im] ?? (looksFile(im) ? im : null));
       if (c.name === "layer" && im && !(imf && resolveFile(imf))) mark("placeholders", `画像「${im}」がない（${where}）`);
     }
-    if (c.name === "bg" && !(bgFileOf(cfg, c.args[0]) && resolveFile(bgFileOf(cfg, c.args[0]))))
+    if (c.name === "bg" && !isNoBg(cfg, c.args[0]) && !(bgFileOf(cfg, c.args[0]) && resolveFile(bgFileOf(cfg, c.args[0]))))
       mark("placeholders", `背景「${c.args[0] || ""}」の画像がない（${where}）`);
     if (c.name === "chara") {
       const ch = cfg.chars[c.args[0]], r = charaArgs(ch, c.args.slice(1));

@@ -708,6 +708,23 @@ test("コメント欄：チャット欄に名前と本文が増え、待ち・�
   expect(errors).toEqual([]);
 });
 
+test("@背景 なし：背景を消して黒い画面にし、CG の間を終えて台詞で立ち絵が出る", async ({ page }) => {
+  const errors = await openEditor(page);
+  await page.uncheck("#autoPreview");
+  await setSources(page, ["@背景 夕日CG", "あかね「CG中」", "# 次の場面", "あかね「まだCG」", "@背景 なし 0", "あかね「黒い画面」"].join("\n"),
+    "# キャラクター\n## あかね\n### 表情\n- 通常: a.png\n# CG\n- 夕日CG: cg.png\n");
+  await expect(page.locator("#problems")).toContainText("問題は見つかりませんでした");
+  const st = () => page.evaluate(() => ({ bg: player.snapshot().bg, charas: player.snapshot().charas.map(c => c.name), imgs: [...document.querySelectorAll("#stage .bgimg")].map(e => e.style.backgroundImage ? "img" : e.style.backgroundColor) }));
+  await page.click("#playTop");
+  await expect.poll(() => stageText(page)).toBe("「CG中」");
+  expect((await st()).charas).toEqual([]);
+  await advanceUntil(page, async () => (await stageText(page)) === "「まだCG」", { max: 4 });
+  expect((await st()).charas).toEqual([]); // ラベルを越えても、背景が CG のままなら出さない
+  await advanceUntil(page, async () => (await stageText(page)) === "「黒い画面」", { max: 4 });
+  await expect.poll(st).toEqual({ bg: null, charas: ["あかね"], imgs: ["rgb(0, 0, 0)"] });
+  expect(errors).toEqual([]);
+});
+
 test("BGM のループ位置・動画（飛ばす／飛ばせない）・音声と動画の診断", async ({ page }) => {
   const errors = await openEditor(page);
   await page.uncheck("#autoPreview");
