@@ -3079,7 +3079,15 @@ class Player {
     this.onLine && this.onLine(null);
     this.emit("end", { line: this.pos && this.pos.line, to: "title" });
     const go = this.onTitle || this.onRestart;
-    return go ? go() : this.showTitle(this.prog, this.cfg);
+    const r = go ? go() : this.showTitle(this.prog, this.cfg);
+    if (ms) {
+      // 暗転したまま戻ったので、タイトル画面を同じ時間でフェードインする（標準のタイトルは画面の外の要素なので、それも）
+      const ov = this.overlay; ov.style.transition = "none"; ov.style.opacity = 1; ov.getBoundingClientRect();
+      this.fade(0, ms);
+      const t = this.el.ownerDocument.getElementById("title");
+      if (t && !t.hidden && t.animate) t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease" });
+    }
+    return r;
   }
 
   async exec(c, tok, inst) {
@@ -6127,7 +6135,15 @@ class Player {
     this.onLine && this.onLine(null);
     this.emit("end", { line: this.pos && this.pos.line, to: "title" });
     const go = this.onTitle || this.onRestart;
-    return go ? go() : this.showTitle(this.prog, this.cfg);
+    const r = go ? go() : this.showTitle(this.prog, this.cfg);
+    if (ms) {
+      // 暗転したまま戻ったので、タイトル画面を同じ時間でフェードインする（標準のタイトルは画面の外の要素なので、それも）
+      const ov = this.overlay; ov.style.transition = "none"; ov.style.opacity = 1; ov.getBoundingClientRect();
+      this.fade(0, ms);
+      const t = this.el.ownerDocument.getElementById("title");
+      if (t && !t.hidden && t.animate) t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease" });
+    }
+    return r;
   }
 
   async exec(c, tok, inst) {
@@ -9572,6 +9588,7 @@ function detectFeatures(prog, cfg, u) {
     if (["bgm", "stopbgm", "se", "stopse"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
+    if (c.name === "end" && /^(タイトル|title)$/i.test(c.args[0] || "") && (c.args[1] || c.opts.time || c.opts.fade)) mark("effects", `@${c.head} タイトル の暗転（${where}）`);
     if (c.name === "commentbox" || c.name === "comment") mark("comments", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
     if (c.name === "anime") { mark("anime", `@${c.head}（${where}）`); mark("layers", `@${c.head}（${where}。動きの仕組みを使う）`); }

@@ -133,6 +133,7 @@ function detectFeatures(prog, cfg, u) {
     if (["bgm", "stopbgm", "se", "stopse"].includes(c.name)) mark("audio", `@${c.head}（${where}）`);
     if (["shake", "flash", "fadeout", "fadein"].includes(c.name)) mark("effects", `@${c.head}（${where}）`);
     if (c.name === "timer" || c.name === "stoptimer") mark("timer", `@${c.head}（${where}）`);
+    if (c.name === "end" && /^(タイトル|title)$/i.test(c.args[0] || "") && (c.args[1] || c.opts.time || c.opts.fade)) mark("effects", `@${c.head} タイトル の暗転（${where}）`);
     if (c.name === "commentbox" || c.name === "comment") mark("comments", `@${c.head}（${where}）`);
     if (c.name === "video") mark("video", `@${c.head}（${where}）`);
     if (c.name === "anime") { mark("anime", `@${c.head}（${where}）`); mark("layers", `@${c.head}（${where}。動きの仕組みを使う）`); }

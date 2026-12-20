@@ -386,15 +386,20 @@ test("コメント欄：使う作品だけに入り、書き出したゲーム�
 
 test("@終了 タイトル：書き出したゲームで標準のタイトル画面に戻る", async ({ page, context }) => {
   await openEditor(page);
-  await setSources(page, "本編。\n@終了 タイトル", "");
+  await setSources(page, "本編。\n@終了 タイトル 600", "");
   const out = await exportGame(page, "endtitle");
+  expect(gameData(out.dir).features).toContain("effects"); // 暗転を使わない作品でも、暗転とフェードインを入れる
   const game = await context.newPage();
   const errors = []; game.on("pageerror", e => errors.push(e.message));
   await game.goto(out.url); await game.waitForTimeout(400);
   await game.click("#startBtn");
   await expect.poll(() => stageText(game)).toBe("本編。");
+  await game.evaluate(() => { const t = document.getElementById("title"), f = t.animate.bind(t); t.animate = (k, o) => { window.__titleFade = o.duration; return f(k, o); }; });
   await game.click("#stage .msg", { force: true });
+  await expect.poll(() => game.evaluate(() => +getComputedStyle(document.querySelector(".overlay")).opacity)).toBeGreaterThan(0.3); // 暗転していく
   await expect(game.locator("#startBtn")).toBeVisible();
+  await expect.poll(() => game.evaluate(() => window.__titleFade)).toBe(600); // タイトルを同じ時間でフェードイン
+  await expect.poll(() => game.evaluate(() => +getComputedStyle(document.querySelector(".overlay")).opacity)).toBe(0);
   await expect(game.locator(".endcard")).toBeHidden();
   expect(errors).toEqual([]);
 });

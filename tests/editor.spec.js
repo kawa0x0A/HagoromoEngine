@@ -737,6 +737,7 @@ test("@終了 タイトル：「おわり」を出さずにタイトル画面へ
   await clickStage(page);
   await expect(page.locator("#stage .screen")).toContainText("テストのタイトル");
   await expect(page.locator("#stage .endcard")).toBeHidden();
+  await expect.poll(() => page.evaluate(() => +getComputedStyle(document.querySelector("#stage .overlay")).opacity)).toBe(0); // 暗転から戻る
   // タイトル画面がなければ、最初から再生し直す
   await setSources(page, "本編。\n@終了 タイトル\n", "");
   await page.click("#playTop");

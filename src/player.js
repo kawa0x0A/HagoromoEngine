@@ -1027,7 +1027,15 @@ class Player {
     this.onLine && this.onLine(null);
     this.emit("end", { line: this.pos && this.pos.line, to: "title" });
     const go = this.onTitle || this.onRestart;
-    return go ? go() : this.showTitle(this.prog, this.cfg);
+    const r = go ? go() : this.showTitle(this.prog, this.cfg);
+    if (ms) {
+      // 暗転したまま戻ったので、タイトル画面を同じ時間でフェードインする（標準のタイトルは画面の外の要素なので、それも）
+      const ov = this.overlay; ov.style.transition = "none"; ov.style.opacity = 1; ov.getBoundingClientRect();
+      this.fade(0, ms);
+      const t = this.el.ownerDocument.getElementById("title");
+      if (t && !t.hidden && t.animate) t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: ms, easing: "ease" });
+    }
+    return r;
   }
 
   async exec(c, tok, inst) {
