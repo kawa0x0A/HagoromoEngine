@@ -61,10 +61,13 @@
   border-top: calc(var(--fs) * .4) solid #f4f1ea; animation: bob 1s ease-in-out infinite;
 }
 @keyframes bob { 50% { transform: translateY(30%); opacity: .6; } }
+/* 選択肢：画面全体に薄いカバーをかけ、ボタンはメッセージ枠より上（下の 30% を空けた残り）の真ん中に並べる */
 .choices {
-  position: absolute; inset: 0 0 30% 0; display: flex; flex-direction: column; justify-content: center; align-items: center;
+  position: absolute; inset: 0; padding-bottom: 30cqh; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: center;
   gap: calc(var(--fs) * .55); z-index: 4; background: rgba(0,0,0,.25);
 }
+/* 問いかけの文を読めるように、選んでいる間もメッセージ枠はカバーの上に出す */
+.stage:has(> .choices:not([hidden])) > .msg { z-index: 5; }
 .choices button {
   width: min(70%, 34em); font-size: calc(var(--fs) * .95); font-family: inherit; color: #fff;
   padding: calc(var(--fs) * .45) var(--fs); border-radius: 99px; border: 1px solid rgba(255,255,255,.4);

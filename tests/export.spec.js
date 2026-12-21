@@ -493,6 +493,23 @@ test("タイトル画面（# 画面）：大きな文字は、縦長の画面で
   }
 });
 
+test("選択肢のカバー：画面全体にかかり（メッセージ枠のまわりも暗くなる）、枠の文と枠の上のボタンはカバーの上に出る", async ({ page, context }) => {
+  await openEditor(page);
+  await setSources(page, "どうする？\n- 行く → A\n- やめる → A\n# A\nおわり", "");
+  const out = await exportGame(page, "choicecover");
+  const g = await context.newPage(); await g.goto(out.url); await g.click("#startBtn");
+  await advanceUntil(g, async () => (await g.locator(".choices button").count()) > 0);
+  const hit = await g.evaluate(() => {
+    const st = document.querySelector("#stage").getBoundingClientRect(), at = (x, y) => document.elementFromPoint(st.left + st.width * x, st.top + st.height * y);
+    const qm = document.querySelector(".qm button").getBoundingClientRect(), msg = document.querySelector(".msg").getBoundingClientRect();
+    return { corner: at(.01, .99).className, side: at(.01, .8).className, msg: !!document.elementFromPoint(msg.left + 20, msg.top + 20).closest(".msg"),
+      qm: !!document.elementFromPoint(qm.left + qm.width / 2, qm.top + qm.height / 2).closest(".qm") };
+  });
+  expect(hit).toEqual({ corner: "choices", side: "choices", msg: true, qm: true });
+  await g.locator(".choices button").first().click();
+  await expect.poll(() => stageText(g)).toBe("おわり");
+});
+
 test("ダブルクリックで開いたとき（file://）も、ループ位置つきの BGM・MP3 にした音・ループする効果音が鳴る", async ({ page, browser }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", png(64, 36, () => [200, 100, 50, 255])], ["theme.wav", wav(3000, 44100, 2), "audio/wav"], ["rain.wav", wav(1000, 44100, 1), "audio/wav"]]);
