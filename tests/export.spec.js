@@ -474,6 +474,25 @@ test("タイトル画面：小さい・背の低い画面（16:9 の埋め込み
   }
 });
 
+test("タイトル画面（# 画面）：大きな文字は、縦長の画面でも画面の幅に収まるように小さくなる。横長では書いた大きさのまま", async ({ page, browser }) => {
+  await openEditor(page);
+  await setSources(page, "こんにちは", "# 設定\n- タイトル: 特別移籍の秘密\n# 画面\n## タイトル\n- 文字: 特別移籍の秘密 縦=35 大きさ=4\n- 文字: 左の文字 横=20 縦=50 大きさ=2\n- ボタン: はじめる 縦=60 → 開始\n- ボタン: 設定 縦=72 → 設定");
+  const out = await exportGame(page, "titletext");
+  for (const [w, h] of [[340, 670], [360, 200], [1280, 720]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const g = await ctx.newPage(); await g.goto(out.url);
+    const t = g.locator(".scr-text").first(); await expect(t).toHaveText("特別移籍の秘密");
+    await g.waitForTimeout(300);
+    const r = await g.evaluate(() => {
+      const st = document.querySelector("#stage").getBoundingClientRect(), fs = parseFloat(getComputedStyle(document.querySelector("#stage")).getPropertyValue("--fs")) || 0;
+      return { st: [st.left, st.right], texts: [...document.querySelectorAll(".scr-text")].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.right, parseFloat(getComputedStyle(e).fontSize)]; }), h: st.height };
+    });
+    for (const [l, rt] of r.texts) { expect(l, `${w}x${h}`).toBeGreaterThanOrEqual(r.st[0] - 0.5); expect(rt, `${w}x${h}`).toBeLessThanOrEqual(r.st[1] + 0.5); }
+    if (w === 1280) expect(r.texts[0][2]).toBeCloseTo(r.h * 0.041 * 4, 0); // 横長の全画面では、書いた大きさ（4倍）のまま
+    await ctx.close();
+  }
+});
+
 test("ダブルクリックで開いたとき（file://）も、ループ位置つきの BGM・MP3 にした音・ループする効果音が鳴る", async ({ page, browser }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", png(64, 36, () => [200, 100, 50, 255])], ["theme.wav", wav(3000, 44100, 2), "audio/wav"], ["rain.wav", wav(1000, 44100, 1), "audio/wav"]]);

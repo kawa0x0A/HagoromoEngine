@@ -1710,7 +1710,7 @@ class Player {
       else if (it.kind === "recalls") { el = await this.buildRecalls(it, x => picked(x)); place(el, it); }
       else if (it.kind === "text") {
         el = document.createElement("div"); el.className = "scr-text"; el.textContent = interp(it.text, this.vars);
-        if (it.opts.size) el.style.fontSize = `calc(var(--fs) * ${num(it.opts.size, 1)})`;
+        el.dataset.fs = it.opts.size ? `calc(var(--fs) * ${num(it.opts.size, 1)})` : "var(--fs)"; el.style.fontSize = el.dataset.fs;
         if (it.opts.color) el.style.color = it.opts.color;
         place(el, it);
       } else {
@@ -1738,13 +1738,28 @@ class Player {
       box.append(el);
     }
     // 変数や 表示・隠す が変わったら、「もし」と表示を当て直す
+    // 1行の文字は、画面（縦長の画面や小さい枠）の幅に収まるように小さくする。文字の幅を 1文字の大きさとの比で測り、
+    // 大きさを「置いた位置から画面の端まで（幅= があればその幅）」に入る値までに抑える。画面の大きさが変わっても CSS だけで追いつく
+    const fitTexts = () => {
+      if (!box.isConnected) return;
+      for (const { it, el } of els) {
+        if (!el.classList.contains("scr-text") || el.hidden) continue;
+        el.style.fontSize = el.dataset.fs;
+        const px = parseFloat(getComputedStyle(el).fontSize), wd = el.scrollWidth;
+        if (!px || !wd) continue;
+        const x = parseFloat(el.style.left) || 50, room = it.opts.w ? num(it.opts.w, 100) : 2 * Math.min(x, 100 - x) - 6;
+        el.style.fontSize = `min(${el.dataset.fs}, ${Math.max(room, 1).toFixed(2)}cqw / ${(wd / px).toFixed(4)})`;
+      }
+    };
     ctx.refresh = () => {
       for (const { it, el, pn } of els) el.hidden = (it.cond && !evalExpr(it.cond, this.vars)) || !!(pn && state.hidden[pn]);
       this.layoutGroups(def, els, ctx);
+      fitTexts();
     };
     ctx.refresh();
     if (gen !== this.tok) return { type: "back" };
     this.el.append(box); this.el.classList.add("screen-open"); this.setState("screen");
+    fitTexts(); if (document.fonts) document.fonts.ready.then(() => { if (!ctx.closed) fitTexts(); });
     this.emit("screen", { line, name });
     // フォーカスがゲームの中にあるときだけ、最初のボタンに移す（エディタで入力中にプレビューが出し直しても、入力を邪魔しない）
     const first = [...box.querySelectorAll("button")].find(b => !b.hidden); if (first && this.ownsFocus()) first.focus({ preventScroll: true });
