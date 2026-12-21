@@ -453,6 +453,27 @@ test("素材を軽くする：PNG は透明があれば WebP・なければ JPEG
   expect(errors).toEqual([]);
 });
 
+test("タイトル画面：小さい・背の低い画面（16:9 の埋め込みや横向きのスマホ）でも切れず、ボタンとリンクが重ならない", async ({ page, browser }) => {
+  const out = await exportSample(page, "titlefit");
+  for (const [w, h] of [[360, 200], [750, 340], [390, 844], [1280, 720], [1920, 1080]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: h } });
+    const g = await ctx.newPage(); await g.goto(out.url);
+    await expect(g.locator("#offlineBtn")).toBeVisible(); await expect(g.locator("#settingsBtn")).toBeVisible();
+    const boxes = await g.evaluate(() => [...document.querySelectorAll("#title > :not([hidden]):not(.note)")].map(e => { const r = e.getBoundingClientRect(); return { id: e.id, top: r.top, bottom: r.bottom, left: r.left, right: r.right }; }));
+    expect(boxes.map(b => b.id)).toEqual(["gameTitle", "startBtn", "offlineBtn", "settingsBtn", "reportBtn"]);
+    for (const b of boxes) { // 画面の中に収まる
+      expect(b.top, `${w}x${h} ${b.id}`).toBeGreaterThanOrEqual(0); expect(b.bottom, `${w}x${h} ${b.id}`).toBeLessThanOrEqual(h);
+      expect(b.left, `${w}x${h} ${b.id}`).toBeGreaterThanOrEqual(0); expect(b.right, `${w}x${h} ${b.id}`).toBeLessThanOrEqual(w);
+    }
+    for (let i = 1; i < boxes.length; i++) expect(boxes[i].top, `${w}x${h} ${boxes[i].id}`).toBeGreaterThanOrEqual(boxes[i - 1].bottom); // 上から順に並び、重ならない
+    if (w >= 1280 || h >= 800) { // 全画面の PC・縦持ちのスマホでは、今までどおり 17px のボタンで、リンクは画面の下
+      expect(await g.locator("#startBtn").evaluate(e => getComputedStyle(e).fontSize)).toBe("17px");
+      expect(h - boxes[4].bottom).toBeCloseTo(12, 0);
+    }
+    await ctx.close();
+  }
+});
+
 test("ダブルクリックで開いたとき（file://）も、ループ位置つきの BGM・MP3 にした音・ループする効果音が鳴る", async ({ page, browser }) => {
   await openEditor(page);
   await addAssets(page, [["road.png", png(64, 36, () => [200, 100, 50, 255])], ["theme.wav", wav(3000, 44100, 2), "audio/wav"], ["rain.wav", wav(1000, 44100, 1), "audio/wav"]]);
